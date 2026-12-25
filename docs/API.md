@@ -35,3 +35,8 @@ These endpoints are read-only. They do not approve, return, clear, switch, isola
 | POST /api/notifications/{id}/read | Any authenticated role | Mark one of the caller's own notifications as read |
 
 Notification ownership is enforced by the authenticated session. Attempts to access another user's notification return 404. Notification creation is part of the same SQLite transaction as the successful workflow event; if notification persistence fails, the workflow transaction rolls back. Notifications are informational and never change permit state.
+
+
+## Notifications UI (Phase 5B)
+
+The shared authenticated header provides a notification control for lineman, operator and crew accounts. It displays the caller's unread count, opens a recent notification list, and allows the caller to mark individual notifications as read. The UI refreshes the list every 15 seconds while the session is active and stops polling/removes the panel on logout or session expiry. The API remains the source of truth for ownership and read state; the client does not infer or change permit state. Notification content is rendered as text, not trusted HTML.
