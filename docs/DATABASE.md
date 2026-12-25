@@ -14,4 +14,4 @@ The `notifications` table stores per-user workflow notifications with optional p
 
 ## Account lifecycle (Phase 6A)
 
-The `users.active` column is added through an idempotent SQLite schema upgrade with a default of 1, preserving existing account IDs, PIN hashes, salts and permit history. Deactivation invalidates sessions and prevents login. PIN reset replaces the salted scrypt hash, clears lockout state and invalidates sessions. Administrative actions are appended to the immutable `events` audit log; no historical permit or crew rows are rewritten.
+The `users.active` column is added through an idempotent SQLite schema upgrade with a default of 1, preserving existing account IDs, PIN hashes, salts and permit history. Deactivation invalidates sessions and prevents login. PIN reset replaces the salted scrypt hash, clears lockout state and invalidates sessions. Successful administrative actions and blocked deactivation attempts are appended to the immutable `events` audit log. Blocked deactivation detail identifies the target account and reason; no credentials are recorded and no historical permit or crew rows are rewritten.
