@@ -108,3 +108,23 @@ The first Windows full-suite run after Phase 5A returned 103 passed and 1 failed
 - Implementation commit: `76beed55ce89cce4d8981ea4ec1b41bd4208c736` (`feat: add role-private notification center`).
 - Documentation commit: `dc103419107d9e982da4e77759a510216595460d`.
 - Status: implementation committed to `main`; browser/manual role acceptance and post-Phase-5B regression verification pending.
+## Phase 5B acceptance — 25 December 2026
+
+The Phase 5B notification interface is accepted following owner-reported local verification.
+
+**Automated verification on the owner's Windows environment:**
+- Pulled the latest `main` using `git pull --ff-only origin main`.
+- `git status --short` returned no changes.
+- `node --check .\static\auth.js` passed with no syntax errors.
+- Full regression suite: **104 passed**, one non-blocking Starlette/httpx deprecation warning.
+
+**Browser/manual acceptance reported passed by the project owner:**
+- Notification button and panel display correctly for the authenticated operator.
+- Unread count and individual mark-as-read behavior work; unread count changed from 1 to 0 after marking the notification read.
+- Operator received the new LC request notification for Permit #6.
+- Demo Lineman received the approval notification for Permit #6.
+- Crew notification privacy was manually checked for Ramesh, Suresh and Mahesh; each account sees only its own notifications.
+- Automatic notification refresh was manually verified.
+- Notification panel cleanup on logout was manually verified.
+
+**Status: Phase 5B accepted.** This acceptance covers the notification interface and the checks listed above. It does not mean all Phase 4.4–9 backlog items are complete. No deployment, external utility integration or electrical control functionality is included.
