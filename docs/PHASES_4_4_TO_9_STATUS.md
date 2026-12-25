@@ -14,8 +14,8 @@
 
 This is an integration increment, not a claim that all Phase 4.4–9 work is finished. The following remain before the milestone can be called complete:
 
-1. Session-expiry UX: visible countdown/warning and safe unsaved-recording handling. The existing server-side 15-minute expiry remains unchanged.
-2. Fully integrated operator UI for permit history, feeder board, filters, audit search and export links.
+1. **Session-expiry UX: accepted** — visible countdown/warning and safe unsent-recording handling; server-side 15-minute expiry unchanged.
+2. **Next: fully integrated operator UI** for permit history, feeder board, filters, audit search and export links.
 3. Notification persistence, per-user delivery/read state and notification UI.
 4. Operator-managed user/crew account administration and crew assignment workflows, with audit coverage.
 5. PDF reports and validated report layouts.
@@ -48,4 +48,4 @@ The first Phase 4.4–9 backlog item has an implementation increment on `main`:
 - The field screen registers a cleanup handler. If the session expires or the user logs out while microphone recording is still active, the recording is stopped and discarded rather than submitted under an expired session.
 - A server 401 still immediately expires the local session and stops background polling through the shared API wrapper.
 
-**Acceptance is pending.** Run the full Windows pytest suite and manually verify countdown persistence across refresh, warning visibility, expiry during an active recording, and expiry on the operator dashboard. The browser-side behavior is not covered by the existing Python tests. Do not mark this item complete until those checks pass.
+**Acceptance reported passed by the project owner on 25 December 2026.** The owner confirmed local Git synchronization and successful browser acceptance of the session-expiry behavior. The full Windows pytest run also reported 98 passed, with one non-blocking Starlette/httpx deprecation warning. Browser acceptance was manually performed and is not represented by the Python test suite.
