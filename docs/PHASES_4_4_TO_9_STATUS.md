@@ -169,3 +169,21 @@ Implemented directly on `main`:
 - The operator audit projection exposes detail only for these two blocked-deactivation event types; the audit UI displays and searches the safe detail.
 - Added automated coverage for both blocked paths and verifies that the target account remains active.
 - Implementation committed to existing `main`; owner pull, full regression and browser verification remain pending.
+
+## Phase 6C — dynamic permit crew assignment (25 December 2026)
+
+Implemented directly on the existing `main` branch as one complete Phase 6C delivery:
+
+- Added operator-only candidate, current-roster and roster-replacement APIs.
+- Added an operator interface inside Account Management to inspect and replace the latest permit's crew roster.
+- Roster changes accept 1–20 unique account IDs and require each account to be an active crew-role account.
+- Changes are permitted only in READBACK or APPROVAL. The roster is locked after operator approval.
+- The existing `permit_crew` table remains authoritative for each permit; retained crew confirmation timestamps are preserved.
+- Workflow parsing now uses the permit-specific assigned crew names for individual voice confirmations.
+- Existing self-only confirmation enforcement and all-assigned-members completion requirement remain in place.
+- Added private assignment/unassignment notifications and safe audit detail projection.
+- Added `test_phase6c.py` covering roster replacement, duplicate/non-crew rejection, post-approval lock, inactive account rejection, private notifications and individual confirmation completion.
+
+**Verification status:** implementation and test cases are committed to `main`. The owner must pull the latest main and run the complete Windows regression suite plus the Phase 6C API/browser acceptance checks before Phase 6C can be marked accepted. No local Windows test execution or browser verification is claimed here.
+
+**Safety:** this is synthetic workflow roster management only. Assignment or confirmation status is not proof that a person is physically clear of electrical equipment. No electrical control or production integration was added.
