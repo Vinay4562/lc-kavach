@@ -15,3 +15,7 @@ The `notifications` table stores per-user workflow notifications with optional p
 ## Account lifecycle (Phase 6A)
 
 The `users.active` column is added through an idempotent SQLite schema upgrade with a default of 1, preserving existing account IDs, PIN hashes, salts and permit history. Deactivation invalidates sessions and prevents login. PIN reset replaces the salted scrypt hash, clears lockout state and invalidates sessions. Successful administrative actions and blocked deactivation attempts are appended to the immutable `events` audit log. Blocked deactivation detail identifies the target account and reason; no credentials are recorded and no historical permit or crew rows are rewritten.
+
+## Dynamic crew assignment (Phase 6C)
+
+The existing `permit_crew` table is the authoritative roster for each permit. Operator roster replacement is permitted only in READBACK or APPROVAL, validates unique active crew-role accounts, and preserves per-member `cleared_at` records for retained members. Added and removed members are recorded in an append-only audit event and receive private notifications. Historical permits and their roster records are not rewritten. Confirmation rules use the latest permit's assigned names rather than treating the global demo roster as authoritative.
