@@ -15,7 +15,7 @@
 .login-submit{width:100%;height:45px;border:0;border-radius:10px;background:linear-gradient(100deg,#2463d8,#174cae);color:#fff;font-weight:800;font-size:13px;margin-top:9px;cursor:pointer;box-shadow:0 7px 16px #1b56b52b}
 .login-submit:disabled{opacity:.65;cursor:wait}.login-submit span{float:right;font-size:17px;line-height:12px}
 .login-message{min-height:16px;margin:0;color:#b33a43;font-size:11px}.login-foot{border-top:1px solid #edf1f6;margin-top:14px;padding-top:13px;color:#8492a3;font-size:10px}.login-lock{color:#26966a;margin-right:6px}
-.session-badge{display:flex;align-items:center;justify-content:flex-end;gap:14px;color:#e4edf8;font-size:12px}.logout-link{background:transparent;border:0;color:#a9c9ff;font:inherit;font-weight:800;cursor:pointer}
+.session-badge{display:flex;align-items:center;justify-content:flex-end;gap:14px;color:#e4edf8;font-size:12px}.session-countdown{font-size:10px;color:#c7d8ed;font-variant-numeric:tabular-nums}.session-countdown.urgent{color:#ffd28a;font-weight:850}.logout-link{background:transparent;border:0;color:#a9c9ff;font:inherit;font-weight:800;cursor:pointer}
 .content{display:grid;grid-template-columns:1fr 390px;gap:50px;align-items:center;min-height:570px}
 .hero{padding:24px 0}.hero-tag{display:inline-flex;padding:7px 11px;border:1px solid #d7e4f4;background:#ffffffb8;border-radius:999px;color:#3d6fae;font-size:10px;font-weight:850;letter-spacing:1px}
 .hero h1{font-size:42px;line-height:1.12;letter-spacing:-1.5px;color:#132d49;margin:18px 0 14px;max-width:560px}.hero p{font-size:14px;line-height:1.8;color:#6d7f94;max-width:510px}
@@ -52,7 +52,8 @@
 </div></div>
 <script src="/auth.js"></script>
 <script>
-const $=id=>document.getElementById(id);let rec,timer,crewPoll,roleNow='lineman',crewStatus=null;
+const $=id=>document.getElementById(id);let rec,timer,crewPoll,roleNow='lineman',crewStatus=null,activeStream=null,discardRecording=false;
+registerSessionCleanup(()=>{discardRecording=true;clearTimeout(timer);if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null}if(rec&&rec.state==='recording'){try{rec.stop()}catch(_){}}$('b').disabled=true;$('b').textContent='Recording discarded — sign in again';});
 function setMessage(msg,kind=''){
   $('crew-state').hidden=!msg;$('crew-state').className='crew-state '+kind;$('crew-state').textContent=msg;
 }
@@ -135,10 +136,10 @@ $('b').onclick=async()=>{
   if(roleNow==='crew'&&(!crewStatus?.confirmation_required||crewStatus?.confirmed))return;
   try{
     if(!navigator.mediaDevices?.getUserMedia)throw new Error('This browser does not support microphone recording.');
-    const stream=await navigator.mediaDevices.getUserMedia({audio:true}),chunks=[];
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true}),chunks=[];activeStream=stream;discardRecording=false;
     rec=new MediaRecorder(stream);
     rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-    rec.onstop=()=>{clearTimeout(timer);stream.getTracks().forEach(t=>t.stop());$('b').className='';$('b').textContent=roleNow==='crew'?'Processing voice…':'Tap to talk';send(chunks)};
+    rec.onstop=()=>{clearTimeout(timer);if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null}$('b').className='';if(discardRecording){chunks.length=0;discardRecording=false;return}$('b').textContent=roleNow==='crew'?'Processing voice…':'Tap to talk';send(chunks)};
     rec.start();$('b').className='on';$('b').textContent='Tap to stop';
     $('h').textContent=$('r').textContent='';$('s').textContent='Listening…';
     timer=setTimeout(()=>{if(rec&&rec.state==='recording')rec.stop()},12000);
