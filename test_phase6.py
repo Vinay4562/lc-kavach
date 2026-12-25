@@ -109,7 +109,6 @@ def test_account_admin_actions_are_audited(setup):
         row = db.execute(
             "SELECT actor, action, actor_id FROM events WHERE action='account_pin_reset' ORDER BY id DESC LIMIT 1"
         ).fetchone()
-    operator_id = db.execute if False else None
     assert row[0] == "Demo Operator" and row[1] == "account_pin_reset" and row[2] is not None
 
 
