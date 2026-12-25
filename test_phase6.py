@@ -112,6 +112,38 @@ def test_account_admin_actions_are_audited(setup):
     assert row[0] == "Demo Operator" and row[1] == "account_pin_reset" and row[2] is not None
 
 
+
+@pytest.mark.parametrize(
+    ("account_name", "expected_action", "expected_reason"),
+    [
+        ("Demo Operator", "account_deactivation_blocked_last_operator", "last_active_operator"),
+        ("Ramesh", "account_deactivation_blocked_active_permit", "active_permit_assignment"),
+    ],
+)
+def test_blocked_deactivation_attempts_are_audited(setup, account_name, expected_action, expected_reason):
+    store, http, headers = setup
+    if account_name == "Ramesh":
+        lineman = store.login("Demo Lineman", PINS["Demo Lineman"])["token"]
+        store.voice_as(lineman, "feeder number two pole 5 ki LC kavali")
+    accounts = store.accounts_as(store.login("Demo Operator", PINS["Demo Operator"])["token"])["items"]
+    target = next(x for x in accounts if x["name"] == account_name)
+    response = http.post(f"/api/operator/users/{target['id']}/deactivate",
+                         headers=headers("Demo Operator"))
+    assert response.status_code == 409
+    with sqlite3.connect(store.path) as db:
+        row = db.execute(
+            "SELECT actor, action, actor_id, detail FROM events WHERE action=? ORDER BY id DESC LIMIT 1",
+            (expected_action,),
+        ).fetchone()
+        active = db.execute("SELECT active FROM users WHERE id=?", (target["id"],)).fetchone()[0]
+    assert row is not None
+    assert row[0] == "Demo Operator" and row[1] == expected_action and row[2] is not None
+    assert f"target_account_id={target['id']}" in row[3]
+    assert f"target_account={account_name}" in row[3]
+    assert f"reason={expected_reason}" in row[3]
+    assert active == 1
+
+
 def test_invalid_pin_and_unknown_account_are_rejected(setup):
     store, http, headers = setup
     assert http.post("/api/operator/users/999/pin",
