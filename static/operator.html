@@ -130,6 +130,15 @@ footer{margin-top:22px;text-align:center;color:#8a97a6;font-size:10px;line-heigh
     <div id="account-table" class="table-wrap"><div class="table-empty">Open this section to load accounts…</div></div>
     <div id="account-error" class="error" role="alert"></div>
     <div id="account-message" role="status" aria-live="polite" style="font-size:12px;color:var(--green);margin-top:8px"></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
+    <div class="card-head"><div><h2 class="card-title">Latest permit crew assignment</h2><div class="card-kicker">Select active crew accounts before operator approval</div></div><button class="refresh" type="button" onclick="loadPermitCrew()">Refresh roster</button></div>
+    <div class="safety" style="margin:0 0 12px">Assignments are frozen after approval. Every assigned member must confirm individually. This is a synthetic workflow roster, not proof of field clearance.</div>
+    <div id="permit-crew-state" class="table-empty">Select Refresh roster to load the latest permit.</div>
+    <div id="permit-crew-options" class="table-wrap"></div>
+    <div class="export-row"><button class="approve" type="button" onclick="savePermitCrew()">Save crew assignment</button></div>
+    <div id="permit-crew-error" class="error" role="alert"></div>
+    <div id="permit-crew-message" role="status" aria-live="polite" style="font-size:12px;color:var(--green);margin-top:8px"></div>
+
    </section>
   </section>
   <section id="reports-panel" class="section-panel" hidden>
@@ -227,6 +236,32 @@ async function loadReports(){
   const tiles=[['Total permits',d.permit_count,'All synthetic permit records'],['Open permits',d.open_permit_count,'Workflow states not closed'],['Audit events',d.audit_event_count,'Recorded event count'],...Object.entries(states).sort().map(([k,v])=>[k,v,'Permits in this state'])];
   $('report-metrics').innerHTML=tiles.map(t=>'<div class="report-tile"><div class="report-label">'+esc(t[0])+'</div><div class="report-value">'+esc(t[1])+'</div><div class="report-note">'+esc(t[2])+'</div></div>').join('')+'<div class="report-tile"><div class="report-label">Data scope</div><div class="report-value" style="font-size:16px">Synthetic only</div><div class="report-note">No electrical safety assessment</div></div>';
  }catch(e){$('report-metrics').innerHTML='<div class="table-empty">Report summary could not be loaded.</div>';$('report-error').textContent=e.message}
+}
+
+let permitCrewCandidates=[],permitCrewCurrent=null;
+async function loadPermitCrew(){
+ $('permit-crew-error').textContent='';$('permit-crew-message').textContent='';
+ try{
+  const [roster,candidates]=await Promise.all([getJson('/api/operator/permit-crew'),getJson('/api/operator/crew-candidates')]);
+  permitCrewCurrent=roster;permitCrewCandidates=candidates.items||[];
+  $('permit-crew-state').textContent=roster.permit_id?'Permit #'+roster.permit_id+' · '+roster.state:'No permit exists yet.';
+  const current=new Set((roster.items||[]).map(x=>x.id));
+  const editable=['READBACK','APPROVAL'].includes(roster.state);
+  $('permit-crew-options').innerHTML=permitCrewCandidates.length?'<div style="padding:10px">'+permitCrewCandidates.map(a=>'<label style="display:flex;gap:10px;align-items:center;padding:9px;border-bottom:1px solid var(--line)"><input type="checkbox" value="'+Number(a.id)+'" '+(current.has(a.id)?'checked':'')+' '+(!a.active||!editable?'disabled':'')+'><span>'+esc(a.name)+'</span><span class="state-tag '+(a.active?'good':'danger')+'">'+(a.active?'Active':'Inactive')+'</span></label>').join('')+'</div>':'<div class="table-empty">No crew accounts available.</div>';
+  if(!editable)$('permit-crew-error').textContent='Assignments are locked unless the latest permit is in READBACK or APPROVAL.';
+ }catch(e){$('permit-crew-error').textContent=e.message||'Unable to load crew roster.'}
+}
+async function savePermitCrew(){
+ if(!permitCrewCurrent||!['READBACK','APPROVAL'].includes(permitCrewCurrent.state)){ $('permit-crew-error').textContent='Load an editable permit roster before saving.';return; }
+ const ids=[...$('permit-crew-options').querySelectorAll('input[type=checkbox]:checked')].map(x=>Number(x.value));
+ if(!ids.length){$('permit-crew-error').textContent='Assign at least one crew member.';return;}
+ if(!confirm('Save this crew roster for permit #'+permitCrewCurrent.permit_id+'? Removed members will no longer be able to confirm this permit.'))return;
+ try{
+  const r=await api('/api/operator/permit-crew',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_ids:ids})});
+  const j=await r.json();if(!r.ok)throw new Error(j.detail||'Assignment update failed.');
+  $('permit-crew-message').textContent='Crew assignment saved and audit recorded.';
+  await loadPermitCrew();await loadDashboard();
+ }catch(e){$('permit-crew-error').textContent=e.message||'Assignment update failed.'}
 }
 let accountRows=[];
 async function loadAccounts(){
