@@ -15,7 +15,7 @@
 This is an integration increment, not a claim that all Phase 4.4–9 work is finished. The following remain before the milestone can be called complete:
 
 1. **Session-expiry UX: accepted** — visible countdown/warning and safe unsent-recording handling; server-side 15-minute expiry unchanged.
-2. **Next: fully integrated operator UI** for permit history, feeder board, filters, audit search and export links.
+2. **Operator UI implementation on `main`; acceptance pending** — overview, permit history search/state filter, feeder board, audit search/action filter, report summary and CSV downloads are integrated with the existing read-only operator APIs. Complete Windows regression and browser acceptance before marking this item accepted.
 3. Notification persistence, per-user delivery/read state and notification UI.
 4. Operator-managed user/crew account administration and crew assignment workflows, with audit coverage.
 5. PDF reports and validated report layouts.
@@ -49,3 +49,17 @@ The first Phase 4.4–9 backlog item has an implementation increment on `main`:
 - A server 401 still immediately expires the local session and stops background polling through the shared API wrapper.
 
 **Acceptance reported passed by the project owner on 25 December 2026.** The owner confirmed local Git synchronization and successful browser acceptance of the session-expiry behavior. The full Windows pytest run also reported 98 passed, with one non-blocking Starlette/httpx deprecation warning. Browser acceptance was manually performed and is not represented by the Python test suite.
+
+## Operator console UI implementation update (25 December 2026)
+
+The operator page now includes five sections:
+
+- Overview: existing latest-permit view, explicit operator decision controls, crew confirmations and recent audit trail.
+- Permit history: bounded API retrieval, text search, state filter and selectable result limit.
+- Feeder board: open/returning permit and crew confirmation counts, with a persistent warning that these are workflow indicators only.
+- Audit log: bounded event retrieval, text search and action filter. The UI consumes the safe audit projection and does not request raw transcripts or credential fields.
+- Reports: summary tiles and authenticated permit/audit CSV downloads.
+
+The page uses the existing operator-authenticated read-only endpoints. No schema changes, database writes, new workflow transitions or electrical control behavior were introduced. The existing five-second overview refresh and explicit approval/rejection actions remain in place.
+
+Static source checks found no duplicate HTML IDs and confirmed all five panel identifiers and the API route references. **Acceptance remains pending** until the owner pulls the latest `main`, runs the full pytest suite, and manually tests all five sections, filters, empty/error states, CSV downloads, mobile layout and operator-only authorization.
