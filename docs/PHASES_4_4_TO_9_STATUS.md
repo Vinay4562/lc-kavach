@@ -16,7 +16,7 @@ This is an integration increment, not a claim that all Phase 4.4–9 work is fin
 
 1. **Session-expiry UX: accepted** — visible countdown/warning and safe unsent-recording handling; server-side 15-minute expiry unchanged.
 2. **Operator UI: accepted** — five sections, filters, CSV exports, 98/98 regression tests, non-operator API authorization (403) and 390 × 844 mobile layout including horizontal table scrolling verified by owner.
-3. Notification persistence, per-user delivery/read state and notification UI.
+3. **Phase 5A implementation on `main`; tests pending** — notification persistence, per-user delivery/read state and authenticated API. Notification UI remains Phase 5B.
 4. Operator-managed user/crew account administration and crew assignment workflows, with audit coverage.
 5. PDF reports and validated report layouts.
 6. Expanded analytics and multi-permit edge-case coverage.
@@ -63,3 +63,19 @@ The operator page now includes five sections:
 The page uses the existing operator-authenticated read-only endpoints. No schema changes, database writes, new workflow transitions or electrical control behavior were introduced. The existing five-second overview refresh and explicit approval/rejection actions remain in place.
 
 Static source checks found no duplicate HTML IDs and confirmed all five panel identifiers and the API route references. **Acceptance status (25 December 2026):** owner-reported Windows regression passed (98/98); all five sections visually verified; permit and audit filters passed; both CSV exports downloaded and were inspected; non-operator authorization was verified with `/dashboard`, `/api/operator/permits` and `/api/operator/audit` all returning 403 for Demo Lineman; mobile screenshots show the five-section layout rendering at 390 × 844 with responsive cards and horizontally scrollable navigation. **Final small-screen check passed:** owner confirmed horizontal scrolling works correctly inside both wide tables. The Operator Dashboard milestone is accepted.
+
+
+## Phase 5A — notification persistence and API (25 December 2026)
+
+Implemented on `main`:
+
+- Added a `notifications` table with per-user ownership, permit reference, event kind, safe title/message, UTC creation timestamp and nullable read timestamp.
+- Added an index for per-user newest-first notification retrieval.
+- Added authenticated list/unread-count and mark-one-read endpoints for lineman, operator and crew roles.
+- Notification records are written in the same SQLite transaction as the successful workflow event. A notification storage failure rolls back that workflow transaction.
+- Initial event routing: new request to operators; approval/rejection to permit holder and assigned crew; return request to assigned crew; crew confirmations to holder and operators; completed return to holder, assigned crew and operators.
+- Notification text is system-authored and does not include raw speech transcripts, credentials or AI-generated instructions.
+- Users cannot retrieve or mark another user's notification; inaccessible IDs return 404.
+- No notification operation changes permit state or represents electrical safety clearance.
+
+**Acceptance pending:** run the complete Windows pytest suite, verify API tests and perform a read-only manual role-isolation check. The notification UI, unread badge and notification history are Phase 5B and are not yet implemented.
