@@ -83,19 +83,6 @@ footer{margin-top:22px;text-align:center;color:#8a97a6;font-size:10px;line-heigh
  <div class="page-head"><div><div class="eyebrow">Operations console / Overview</div><h1>Permit command center</h1><div class="subtitle">A clear operational view of permit status, crew confirmations and recorded decisions.</div></div><button class="refresh" id="refresh" type="button" onclick="load()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M20 7v5h-5M4 17v-5h5M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> Refresh data</button></div>
  <div class="safety"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 3 22 20H2L12 3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 9v5m0 3h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><div><strong>Safety boundary:</strong> LC Kavach is a hackathon prototype. It does not perform switching, isolation, testing, earthing or energization. Dashboard status is not proof of field safety. Always follow the authorized utility procedure and independent field verification.</div></div>
  <div id="app" hidden>
-  <section class="metrics" aria-label="Permit summary">
-   <div class="metric"><div class="metric-label">Latest permit</div><div class="metric-value" id="metric-state">No permit</div><div class="metric-note">Current prototype workflow state</div></div>
-   <div class="metric"><div class="metric-label">Crew confirmations</div><div class="metric-value" id="metric-crew">—</div><div class="metric-note" id="metric-crew-note">No active crew assignment</div></div>
-   <div class="metric"><div class="metric-label">Audit records</div><div class="metric-value" id="metric-audit">0</div><div class="metric-note">Recorded events for latest permit</div></div>
-  </section>
-  <div class="layout">
-   <section class="card" aria-labelledby="permit-heading"><div class="card-head"><h2 class="card-title" id="permit-heading">Latest permit</h2><span class="card-kicker" id="permit-ref">WORKFLOW STATUS</span></div>
-    <div id="permit-content"></div>
-    <div id="actions" class="actions" hidden><button class="approve" id="approve" type="button" onclick="act('approve')">Approve request</button><button class="reject" id="reject" type="button" onclick="act('reject')">Reject request</button></div>
-    <div id="error" class="error" role="alert"></div>
-   </section>
-   <section class="card" aria-labelledby="crew-heading"><div class="card-head"><h2 class="card-title" id="crew-heading">Crew confirmations</h2><span class="card-kicker">FIELD TEAM</span></div><div id="crew"></div><div class="crew-foot" id="crew-summary"></div></section>
-  </div>
   <nav class="section-nav" aria-label="Operator sections">
    <button type="button" class="section-tab active" data-panel="overview-panel">Overview</button>
    <button type="button" class="section-tab" data-panel="permits-panel">Permit history</button>
