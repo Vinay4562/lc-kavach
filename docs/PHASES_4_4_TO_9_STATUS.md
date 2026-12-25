@@ -144,4 +144,19 @@ Implemented directly on the existing `main` branch:
 
 **Scope boundary:** account creation and editable crew assignment are deferred to a subsequent Phase 6 increment. The current permit workflow uses a fixed crew roster and must be converted to a validated dynamic roster before newly created crew members can safely participate. No permit state transitions or electrical-control behavior were added.
 
-**Status:** backend implementation committed to `main`; owner Windows test and browser acceptance pending. Do not mark Phase 6 complete until the backend tests, operator UI and crew assignment acceptance are complete.
+**Phase 6A status:** backend implementation committed to `main`; owner Windows regression passed with 113/113 tests. Browser acceptance of the account lifecycle endpoints and UI remains pending.
+
+## Phase 6B — operator account management UI (25 December 2026)
+
+Implemented directly on `main`:
+
+- Added an Account Management section to the existing operator console navigation.
+- Lists account name, role and active/inactive status using the operator-only account API.
+- Provides explicit confirmation before PIN reset or deactivation.
+- PIN entry is handled as a one-time browser prompt, validated client-side for 6–12 digits, sent only over the authenticated local API request, and never rendered into the page or shown again.
+- Shows success and failure messages and refreshes the account list after a successful operation.
+- Inactive accounts have both actions disabled.
+- Server-side safeguards remain authoritative: last-active-operator protection, active-permit assignment protection, role checks and session invalidation.
+- No account creation or crew assignment controls are exposed in this increment.
+
+**Status:** UI implementation committed to `main`; owner pull, JavaScript syntax check, full regression and browser acceptance pending. No account changes should be exercised against any real operational identities. Use synthetic demo accounts only.
