@@ -79,6 +79,39 @@ class AuthStore(Store):
             ).fetchall())
         return ids
 
+    def _notify_workflow_events(self, db, previous_event):
+        """Route every workflow event created by one operation to its recipients."""
+        events = db.execute(
+            "SELECT permit_id, action FROM events WHERE id>? ORDER BY id",
+            (previous_event,)
+        ).fetchall()
+        for pid, action in events:
+            if pid is None:
+                continue
+            if action == "request":
+                self._notify_roles(db, ("operator",), pid, "permit_request",
+                                   "New LC request", f"Permit #{pid} is awaiting operator review.")
+            elif action == "return_requested":
+                crew_ids = self._notify_permit_people(db, pid, include_holder=False)
+                self._notify_users(db, crew_ids, pid, "crew_confirmation_required",
+                                   "Crew confirmation required",
+                                   f"Permit #{pid} is waiting for your individual confirmation.")
+            elif action == "crew_confirmed":
+                self._notify_roles(db, ("operator",), pid, "crew_confirmation",
+                                   "Crew confirmation recorded",
+                                   f"A crew member confirmed permit #{pid}.")
+                holder_ids = self._notify_permit_people(db, pid, include_holder=True, include_crew=False)
+                self._notify_users(db, holder_ids, pid, "crew_confirmation",
+                                   "Crew confirmation recorded",
+                                   f"A crew member confirmed permit #{pid}.")
+            elif action == "returned":
+                recipients = self._notify_permit_people(db, pid)
+                recipients.extend(row[0] for row in db.execute(
+                    "SELECT id FROM users WHERE role='operator'").fetchall())
+                self._notify_users(db, recipients, pid, "permit_returned",
+                                   "LC return workflow completed",
+                                   f"All required crew confirmations were recorded for permit #{pid}.")
+
     def notifications_as(self, token, limit=50):
         limit = max(1, min(int(limit), 100))
         def work(db, uid, name, role):
@@ -220,38 +253,8 @@ class AuthStore(Store):
 
             # a new permit's holder is Demo Lineman, the only lineman account
             reply, state = self._voice(db, heard, name, uid, allow, gate)
-            events = db.execute(
-                "SELECT permit_id, action FROM events WHERE id>? ORDER BY id",
-                (previous_event,)
-            ).fetchall()
-            # One workflow operation may append multiple audit events (for example,
-            # the final crew confirmation also transitions the permit to RETURNED).
-            for pid, action in events:
-                if pid is None:
-                    continue
-                if action == "request":
-                    self._notify_roles(db, ("operator",), pid, "permit_request",
-                                       "New LC request", f"Permit #{pid} is awaiting operator review.")
-                elif action == "return_requested":
-                    crew_ids = self._notify_permit_people(db, pid, include_holder=False)
-                    self._notify_users(db, crew_ids, pid, "crew_confirmation_required",
-                                       "Crew confirmation required",
-                                       f"Permit #{pid} is waiting for your individual confirmation.")
-                elif action == "crew_confirmed":
-                    self._notify_roles(db, ("operator",), pid, "crew_confirmation",
-                                       "Crew confirmation recorded",
-                                       f"A crew member confirmed permit #{pid}.")
-                    holder_ids = self._notify_permit_people(db, pid, include_holder=True, include_crew=False)
-                    self._notify_users(db, holder_ids, pid, "crew_confirmation",
-                                       "Crew confirmation recorded",
-                                       f"A crew member confirmed permit #{pid}.")
-                elif action == "returned":
-                    recipients = self._notify_permit_people(db, pid)
-                    recipients.extend(row[0] for row in db.execute(
-                        "SELECT id FROM users WHERE role='operator'").fetchall())
-                    self._notify_users(db, recipients, pid, "permit_returned",
-                                       "LC return workflow completed",
-                                       f"All required crew confirmations were recorded for permit #{pid}.")
+            # Route all audit events emitted by this voice operation.
+            self._notify_workflow_events(db, previous_event)
             return reply, state
 
         reply, state = self._run(token, ("lineman", "crew"), work)
@@ -265,7 +268,10 @@ class AuthStore(Store):
             if state != "RETURNING":
                 self._log(db, name, uid, "blocked")
                 return None, state
-            return self._voice(db, f"{name} clear", name, uid)
+            previous_event = db.execute("SELECT COALESCE(MAX(id),0) FROM events").fetchone()[0]
+            reply, after = self._voice(db, f"{name} clear", name, uid)
+            self._notify_workflow_events(db, previous_event)
+            return reply, after
 
         reply, state = self._run(token, ("crew",), work)
         if reply is None:
