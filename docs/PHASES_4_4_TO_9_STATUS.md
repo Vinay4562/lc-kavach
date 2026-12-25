@@ -160,3 +160,12 @@ Implemented directly on `main`:
 - No account creation or crew assignment controls are exposed in this increment.
 
 **Status:** UI implementation committed to `main`; owner pull, JavaScript syntax check, full regression and browser acceptance pending. No account changes should be exercised against any real operational identities. Use synthetic demo accounts only.
+
+
+## Phase 6B audit hardening — 25 December 2026
+
+- Blocked deactivation attempts now create append-only audit events for the active-permit-assignment and last-active-operator safeguards.
+- Each event records the acting operator, target account ID/name and blocking reason in the audit detail field. No PIN, hash, salt, token or other credential is recorded.
+- The operator audit projection exposes detail only for these two blocked-deactivation event types; the audit UI displays and searches the safe detail.
+- Added automated coverage for both blocked paths and verifies that the target account remains active.
+- Implementation committed to existing `main`; owner pull, full regression and browser verification remain pending.
