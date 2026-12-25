@@ -40,8 +40,9 @@ def feeder_board(db):
 
 def audit_history(db, limit=250):
     limit=max(1,min(int(limit),1000))
-    rows=db.execute("SELECT id,permit_id,actor,action,from_state,to_state,created_at FROM events ORDER BY id DESC LIMIT ?",(limit,)).fetchall()
-    return [dict(id=r[0],permit_id=r[1],actor=r[2],action=r[3],from_state=r[4],to_state=r[5],created_at=r[6]) for r in rows]
+    rows=db.execute("SELECT id,permit_id,actor,action,from_state,to_state,created_at,detail FROM events ORDER BY id DESC LIMIT ?",(limit,)).fetchall()
+    return [dict(id=r[0],permit_id=r[1],actor=r[2],action=r[3],from_state=r[4],to_state=r[5],created_at=r[6],
+                 detail=r[7] if str(r[3]).startswith("account_deactivation_blocked_") else None) for r in rows]
 
 
 def report_summary(db):
