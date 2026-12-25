@@ -36,6 +36,80 @@ class AuthStore(Store):
         with self._tx() as db:
             db.execute("CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, "
                        "user_id INTEGER NOT NULL REFERENCES users(id), expires_at TEXT NOT NULL)")
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS notifications(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL REFERENCES users(id),
+                    permit_id INTEGER REFERENCES permits(id),
+                    kind TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    message TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    read_at TEXT
+                )
+            """)
+            db.execute("CREATE INDEX IF NOT EXISTS notifications_user_created "
+                       "ON notifications(user_id, created_at DESC, id DESC)")
+
+    def _notify_users(self, db, user_ids, permit_id, kind, title, message):
+        """Persist one private notification per recipient in the workflow transaction."""
+        stamp = utcnow().isoformat()
+        db.executemany(
+            "INSERT INTO notifications(user_id, permit_id, kind, title, message, created_at) "
+            "VALUES(?,?,?,?,?,?)",
+            [(uid, permit_id, kind, title, message, stamp) for uid in sorted(set(user_ids))]
+        )
+
+    def _notify_roles(self, db, roles, permit_id, kind, title, message):
+        marks = ",".join("?" for _ in roles)
+        ids = [row[0] for row in db.execute(
+            f"SELECT id FROM users WHERE role IN ({marks})", tuple(roles)
+        ).fetchall()]
+        self._notify_users(db, ids, permit_id, kind, title, message)
+
+    def _notify_permit_people(self, db, permit_id, include_holder=True, include_crew=True):
+        ids = []
+        if include_holder:
+            row = db.execute("SELECT holder_id FROM permits WHERE id=?", (permit_id,)).fetchone()
+            if row:
+                ids.append(row[0])
+        if include_crew:
+            ids.extend(row[0] for row in db.execute(
+                "SELECT user_id FROM permit_crew WHERE permit_id=?", (permit_id,)
+            ).fetchall())
+        return ids
+
+    def notifications_as(self, token, limit=50):
+        limit = max(1, min(int(limit), 100))
+        def work(db, uid, name, role):
+            rows = db.execute(
+                "SELECT id, permit_id, kind, title, message, created_at, read_at "
+                "FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT ?", (uid, limit)
+            ).fetchall()
+            unread = db.execute(
+                "SELECT COUNT(*) FROM notifications WHERE user_id=? AND read_at IS NULL", (uid,)
+            ).fetchone()[0]
+            return {"items": [
+                {"id": n, "permit_id": pid, "kind": kind, "title": title,
+                 "message": message, "created_at": created, "read_at": read}
+                for n, pid, kind, title, message, created, read in rows
+            ], "unread_count": unread}
+        return self._run(token, ("lineman", "operator", "crew"), work)
+
+    def mark_notification_read_as(self, token, notification_id):
+        def work(db, uid, name, role):
+            row = db.execute(
+                "SELECT id FROM notifications WHERE id=? AND user_id=?",
+                (notification_id, uid)
+            ).fetchone()
+            if not row:
+                return False
+            db.execute(
+                "UPDATE notifications SET read_at=? WHERE id=? AND user_id=? AND read_at IS NULL",
+                (utcnow().isoformat(), notification_id, uid)
+            )
+            return True
+        return self._run(token, ("lineman", "operator", "crew"), work)
 
     def set_pin(self, name, pin):
         if not (pin.isdigit() and len(pin) >= 6):
@@ -126,6 +200,7 @@ class AuthStore(Store):
 
     def voice_as(self, token, heard, gate=None):
         def work(db, uid, name, role):
+            previous_event = db.execute("SELECT COALESCE(MAX(id),0) FROM events").fetchone()[0]
             def allow(pid, before, cleared, after):
                 named = {n for n, aliases in CREW.items() if any(a in heard.lower() for a in aliases)}
                 added = [n for n in after.get("cleared", []) if n not in cleared]
@@ -144,7 +219,37 @@ class AuthStore(Store):
                 return holder == uid
 
             # a new permit's holder is Demo Lineman, the only lineman account
-            return self._voice(db, heard, name, uid, allow, gate)
+            reply, state = self._voice(db, heard, name, uid, allow, gate)
+            event = db.execute(
+                "SELECT permit_id, action FROM events WHERE id>? ORDER BY id LIMIT 1",
+                (previous_event,)
+            ).fetchone()
+            if event and event[0] is not None:
+                pid, action = event
+                if action == "request":
+                    self._notify_roles(db, ("operator",), pid, "permit_request",
+                                       "New LC request", f"Permit #{pid} is awaiting operator review.")
+                elif action == "return_requested":
+                    crew_ids = self._notify_permit_people(db, pid, include_holder=False)
+                    self._notify_users(db, crew_ids, pid, "crew_confirmation_required",
+                                       "Crew confirmation required",
+                                       f"Permit #{pid} is waiting for your individual confirmation.")
+                elif action == "crew_confirmed":
+                    self._notify_roles(db, ("operator",), pid, "crew_confirmation",
+                                       "Crew confirmation recorded",
+                                       f"A crew member confirmed permit #{pid}.")
+                    holder_ids = self._notify_permit_people(db, pid, include_holder=True, include_crew=False)
+                    self._notify_users(db, holder_ids, pid, "crew_confirmation",
+                                       "Crew confirmation recorded",
+                                       f"A crew member confirmed permit #{pid}.")
+                elif action == "returned":
+                    recipients = self._notify_permit_people(db, pid)
+                    recipients.extend(row[0] for row in db.execute(
+                        "SELECT id FROM users WHERE role='operator'").fetchall())
+                    self._notify_users(db, recipients, pid, "permit_returned",
+                                       "LC return workflow completed",
+                                       f"All required crew confirmations were recorded for permit #{pid}.")
+            return reply, state
 
         reply, state = self._run(token, ("lineman", "crew"), work)
         if reply is None:
@@ -183,8 +288,24 @@ class AuthStore(Store):
         return self._run(token, ("crew",), work)
 
     def decide_as(self, token, action):
-        return self._run(token, ("operator",),
-                         lambda db, uid, name, role: self._decide(db, action, name, uid))
+        def work(db, uid, name, role):
+            previous_event = db.execute("SELECT COALESCE(MAX(id),0) FROM events").fetchone()[0]
+            ok = self._decide(db, action, name, uid)
+            event = db.execute(
+                "SELECT permit_id, action FROM events WHERE id>? ORDER BY id LIMIT 1",
+                (previous_event,)
+            ).fetchone()
+            if ok and event and event[0] is not None:
+                pid, label = event
+                recipients = self._notify_permit_people(db, pid)
+                if label == "approval":
+                    self._notify_users(db, recipients, pid, "permit_approved",
+                                       "LC request approved", f"Permit #{pid} was approved by the operator.")
+                elif label == "rejection":
+                    self._notify_users(db, recipients, pid, "permit_rejected",
+                                       "LC request rejected", f"Permit #{pid} was rejected by the operator.")
+            return ok
+        return self._run(token, ("operator",), work)
 
     def dashboard_as(self, token):
         """Read-only operator dashboard data; never mutates permit or audit state."""
