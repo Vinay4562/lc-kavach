@@ -118,7 +118,8 @@ class Store:
             pid, session = self._load(db)
             before = session.get("state", "IDLE")
             cleared = list(session.get("cleared", []))
-            reply = handle(session, heard)
+            roster = [n for (n,) in db.execute("SELECT u.name FROM permit_crew c JOIN users u ON u.id=c.user_id WHERE c.permit_id=? ORDER BY u.name", (pid,)).fetchall()] if pid is not None else list(CREW)
+            reply = handle(session, heard, roster)
             if allow and not allow(pid, before, cleared, session):
                 self._event(db, pid, actor, "denied", heard, before, before, actor_id)
                 return None, before
