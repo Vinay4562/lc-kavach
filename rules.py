@@ -54,7 +54,7 @@ def handle(session, heard, crew_names=None):
             return "స్పష్టంగా లేదు. ఒక్కొక్కరి పేరు చెప్పి clear అనండి."
         if named[0] not in session["cleared"]:
             session["cleared"].append(named[0])
-        left = [n for n in CREW if n not in session["cleared"]]
+        left = [n for n in roster if n not in session["cleared"]]
         if left:
             return f"{named[0]} క్లియర్. ఇంకా మిగిలారు: {', '.join(left)}. LC రిటర్న్ కాలేదు."
         session["state"] = "RETURNED"
