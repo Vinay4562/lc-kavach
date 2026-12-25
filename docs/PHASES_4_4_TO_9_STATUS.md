@@ -37,3 +37,15 @@ Rerun the complete suite after applying this revision, including `test_wire_requ
 ## Safety
 
 All new endpoints are read-only and operator-authenticated. Feeder board status is a workflow summary, not a safety clearance. This prototype does not perform switching, isolation, testing, earthing or energization and must not replace official procedures.
+
+## Session-expiry UX implementation update (25 December 2026)
+
+The first Phase 4.4–9 backlog item has an implementation increment on `main`:
+
+- The shared sign-in header displays a live countdown based on the server-issued `expires_in` value.
+- At two minutes remaining, the countdown is visually emphasized and its accessible label/title advises the user to finish or discard unsent work.
+- At the 15-minute client countdown boundary, the UI returns to sign-in. The server-side 15-minute expiry remains authoritative and unchanged.
+- The field screen registers a cleanup handler. If the session expires or the user logs out while microphone recording is still active, the recording is stopped and discarded rather than submitted under an expired session.
+- A server 401 still immediately expires the local session and stops background polling through the shared API wrapper.
+
+**Acceptance is pending.** Run the full Windows pytest suite and manually verify countdown persistence across refresh, warning visibility, expiry during an active recording, and expiry on the operator dashboard. The browser-side behavior is not covered by the existing Python tests. Do not mark this item complete until those checks pass.
