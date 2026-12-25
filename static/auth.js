@@ -13,6 +13,7 @@ function stopSessionTicker(){
   if(sessionTicker!==null){clearInterval(sessionTicker);sessionTicker=null}
 }
 function keep(t,w,expiresIn=0){
+  if(!t&&token&&!authExpired){try{sessionCleanup()}catch(_){}}
   token=t;who=w;authExpired=!t;
   expiresAt=t?Date.now()+Math.max(0,Number(expiresIn)||0)*1000:0;
   try{
