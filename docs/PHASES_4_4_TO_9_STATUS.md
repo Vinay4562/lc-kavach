@@ -106,5 +106,5 @@ The first Windows full-suite run after Phase 5A returned 103 passed and 1 failed
 - Stops polling and removes the notification panel when the session ends or expires.
 - Notification strings are escaped before rendering; API ownership checks remain authoritative.
 - Implementation commit: `76beed55ce89cce4d8981ea4ec1b41bd4208c736` (`feat: add role-private notification center`).
-- Documentation commit: `[API documentation commit recorded separately]`.
+- Documentation commit: `dc103419107d9e982da4e77759a510216595460d`.
 - Status: implementation committed to `main`; browser/manual role acceptance and post-Phase-5B regression verification pending.
