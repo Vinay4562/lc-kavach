@@ -1,9 +1,48 @@
 let token='';
 let authExpired=false;
-try{token=sessionStorage.getItem('t')||''}catch{}
+let expiresAt=0;
+let sessionTicker=null;
+let sessionCleanup=()=>{};
+try{
+  token=sessionStorage.getItem('t')||'';
+  expiresAt=Number(sessionStorage.getItem('exp')||0);
+}catch{}
 let who=null;
 const el=id=>document.getElementById(id);
-function keep(t,w){token=t;who=w;authExpired=!t;try{sessionStorage.setItem('t',t);sessionStorage.setItem('w',JSON.stringify(w))}catch{}}
+function stopSessionTicker(){
+  if(sessionTicker!==null){clearInterval(sessionTicker);sessionTicker=null}
+}
+function keep(t,w,expiresIn=0){
+  token=t;who=w;authExpired=!t;
+  expiresAt=t?Date.now()+Math.max(0,Number(expiresIn)||0)*1000:0;
+  try{
+    if(t){sessionStorage.setItem('t',t);sessionStorage.setItem('w',JSON.stringify(w));sessionStorage.setItem('exp',String(expiresAt))}
+    else{sessionStorage.removeItem('t');sessionStorage.removeItem('w');sessionStorage.removeItem('exp')}
+  }catch{}
+  if(!t)stopSessionTicker();
+}
+function registerSessionCleanup(fn){sessionCleanup=typeof fn==='function'?fn:()=>{}}
+function expireSession(message='Your session has expired. Please sign in again.'){
+  if(authExpired)return;
+  authExpired=true;
+  stopSessionTicker();
+  try{sessionCleanup()}catch(_){}
+  keep('',null);
+  again(message);
+}
+function updateSessionClock(){
+  if(!token||!expiresAt)return;
+  const remaining=Math.max(0,Math.ceil((expiresAt-Date.now())/1000));
+  const clock=el('session-countdown');
+  if(clock){
+    const mins=Math.floor(remaining/60),secs=remaining%60;
+    clock.textContent=remaining<=120?'Session expires in '+mins+':'+String(secs).padStart(2,'0'):'Session '+mins+':'+String(secs).padStart(2,'0');
+    clock.classList.toggle('urgent',remaining<=120);
+    clock.setAttribute('aria-label',remaining<=120?'Session expires in '+mins+' minutes and '+secs+' seconds':'Session time remaining '+mins+' minutes and '+secs+' seconds');
+    clock.title=remaining<=120?'Finish or discard any unsent recording before the session expires.':'Session automatically expires after 15 minutes.';
+  }
+  if(remaining<=0)expireSession('Your 15-minute session has expired. Any recording that was still in progress was discarded. Please sign in again.');
+}
 const accounts=[
   {name:'Demo Lineman',role:'lineman'},
   {name:'Demo Operator',role:'operator'},
@@ -40,28 +79,30 @@ function showLogin(roles,ready,msg=''){
       const j=await r.json();
       if(!r.ok){el('m').textContent=j.detail||'Sign-in failed. Check the account and PIN.';return}
       if(!roles.includes(j.role)){el('m').textContent='This account cannot access this workspace.';return}
-      keep(j.token,{name:j.name,role:j.role});enter(roles,ready);
+      keep(j.token,{name:j.name,role:j.role},j.expires_in);enter(roles,ready);
     }catch(_){el('m').textContent='Unable to reach the local service. Please try again.'}
     finally{submit.disabled=false;submit.innerHTML='Sign in <span aria-hidden="true">→</span>'}
   };
 }
 let again=()=>{};
 function enter(roles,ready){
+  stopSessionTicker();
   el('who').innerHTML='';
   const badge=document.createElement('div');badge.className='session-badge';
   const label=document.createElement('span');label.textContent='Signed in as '+who.name;
+  const clock=document.createElement('span');clock.id='session-countdown';clock.className='session-countdown';clock.setAttribute('aria-live','polite');
   const out=document.createElement('button');out.type='button';out.className='logout-link';out.textContent='Log out';
   out.onclick=async()=>{try{await fetch('/logout',{method:'POST',headers:{Authorization:'Bearer '+token}})}finally{again()}};
-  badge.append(label,out);el('who').append(badge);el('app').hidden=false;ready(who.role);
+  badge.append(label,clock,out);el('who').append(badge);
+  el('app').hidden=false;
+  updateSessionClock();sessionTicker=setInterval(updateSessionClock,1000);
+  ready(who.role);
 }
 async function api(url,opts={}){
-  // Stop background polling after the first 401. Otherwise a stale page can
-  // keep sending unauthorized requests and flood the append-only audit trail.
   if(authExpired)throw new Error('Please sign in again.');
   const r=await fetch(url,{...opts,headers:{...(opts.headers||{}),Authorization:'Bearer '+token}});
   if(r.status===401){
-    authExpired=true;
-    again('Your session has expired. Please sign in again.');
+    expireSession('Your session has expired. Please sign in again.');
     throw new Error('Please sign in again.');
   }
   return r;
@@ -69,5 +110,7 @@ async function api(url,opts={}){
 function start(roles,ready){
   again=msg=>showLogin(roles,ready,msg);
   try{who=JSON.parse(sessionStorage.getItem('w'))}catch{}
-  if(token&&who&&roles.includes(who.role))enter(roles,ready);else again();
+  if(token&&who&&roles.includes(who.role)&&expiresAt>Date.now()){
+    authExpired=false;enter(roles,ready);
+  }else again(token?'Your session is no longer valid. Please sign in again.':'');
 }
