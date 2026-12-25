@@ -91,3 +91,20 @@ The first Windows full-suite run after Phase 5A returned 103 passed and 1 failed
 - Added shared `_notify_workflow_events()` dispatch and invoked it from both `voice_as()` and `clear_as()`, within the same transaction.
 - Fix commit: `4b7c6425e99756b717b77510dc1574feb7cc1b90` (`fix: route notifications for crew clear actions`).
 - Status: implementation committed to `main`; local pull and focused/full test verification pending. Phase 5A remains unaccepted until tests pass.
+
+
+## Phase 5A acceptance — 25 December 2026
+- Owner pulled the notification routing correction on `main`; working tree was clean.
+- Focused notification suite: **6 passed**.
+- Full Windows pytest suite: **104 passed**, one non-blocking Starlette/httpx deprecation warning.
+- The final crew confirmation notification regression is resolved. Phase 5A backend is accepted.
+
+## Phase 5B — notification interface implementation
+- Added a shared notification center to the authenticated header for lineman, operator and crew roles.
+- Displays unread count and up to 30 recent private notifications; panel opens on demand.
+- Supports marking an individual notification as read and refreshes the list every 15 seconds while signed in.
+- Stops polling and removes the notification panel when the session ends or expires.
+- Notification strings are escaped before rendering; API ownership checks remain authoritative.
+- Implementation commit: `76beed55ce89cce4d8981ea4ec1b41bd4208c736` (`feat: add role-private notification center`).
+- Documentation commit: `[API documentation commit recorded separately]`.
+- Status: implementation committed to `main`; browser/manual role acceptance and post-Phase-5B regression verification pending.
