@@ -84,3 +84,10 @@ Implemented on `main`:
 ### Phase 5A regression correction (25 December 2026)
 
 The first Windows full-suite run after Phase 5A returned 103 passed and 1 failed. The failure showed that the final crew confirmation can append both `crew_confirmed` and `returned` audit events in one transaction, while the notification router inspected only the first new event. Updated `auth.py` to process every newly appended event in order, so both notifications are persisted. The correction is committed as `0ba83a90c7a24abf8f52f4be549d21153832d274`. **Re-test required; Phase 5A acceptance remains pending until the full Windows suite passes.**
+
+
+### Phase 5A regression follow-up — clear-action notification routing
+- Reproduced after commit `0ba83a9`: the event loop in `voice_as()` was correct, but crew confirmations from `clear_as()` called `_voice()` directly and bypassed notification routing.
+- Added shared `_notify_workflow_events()` dispatch and invoked it from both `voice_as()` and `clear_as()`, within the same transaction.
+- Fix commit: `4b7c6425e99756b717b77510dc1574feb7cc1b90` (`fix: route notifications for crew clear actions`).
+- Status: implementation committed to `main`; local pull and focused/full test verification pending. Phase 5A remains unaccepted until tests pass.
