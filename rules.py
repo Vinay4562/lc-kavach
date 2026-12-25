@@ -36,7 +36,7 @@ def parse(text):
     return (feeder if feeder in FEEDERS else None), section
 
 
-def handle(session, heard):
+def handle(session, heard, crew_names=None):
     """Advance the session and return the Telugu reply."""
     w = set(words(heard))
     if "?" in heard:  # a question is never a confirmation
@@ -48,7 +48,8 @@ def handle(session, heard):
             return "రిటర్న్ ఆపి ఉంచాను. ప్రతి సిబ్బంది పేరు చెప్పి clear అనండి."
         return "ఈ LC ఇప్పటికే యాక్టివ్‌లో ఉంది. మార్పు చేయలేదు."
     if state == "RETURNING":
-        named = [n for n, aliases in CREW.items() if any(x in w for x in aliases)]
+        roster = {n: (CREW[n] if n in CREW else [n.lower()]) for n in (crew_names if crew_names is not None else CREW)}
+        named = [n for n, aliases in roster.items() if any(x in w for x in aliases)]
         if len(named) != 1 or not w & CLEAR or w & (NEGATIONS | CANCEL):
             return "స్పష్టంగా లేదు. ఒక్కొక్కరి పేరు చెప్పి clear అనండి."
         if named[0] not in session["cleared"]:
