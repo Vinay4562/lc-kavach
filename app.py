@@ -174,6 +174,27 @@ def mark_notification_read(notification_id: int, token: str = Depends(require("l
     return {"ok": True, "id": notification_id}
 
 
+# Phase 6A account lifecycle. These routes are operator-only.
+@app.get("/api/operator/users")
+def operator_users(token: str = Depends(require("operator"))):
+    return store.accounts_as(token)
+
+
+@app.post("/api/operator/users/{account_id}/deactivate")
+def deactivate_operator_user(account_id: int, token: str = Depends(require("operator"))):
+    if account_id < 1:
+        raise HTTPException(404, "Account not found.")
+    return store.deactivate_account_as(token, account_id)
+
+
+@app.post("/api/operator/users/{account_id}/pin")
+def reset_operator_user_pin(account_id: int, pin: str = Body(embed=True),
+                            token: str = Depends(require("operator"))):
+    if account_id < 1:
+        raise HTTPException(404, "Account not found.")
+    return store.reset_account_pin_as(token, account_id, pin)
+
+
 # Phase 5–9 read-only operator projections. These endpoints do not approve,
 # return, clear, switch, energize, or otherwise mutate a permit.
 import reporting
