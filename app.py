@@ -195,6 +195,24 @@ def reset_operator_user_pin(account_id: int, pin: str = Body(embed=True),
     return store.reset_account_pin_as(token, account_id, pin)
 
 
+
+# Phase 6C — operator-managed crew roster for the latest synthetic permit.
+@app.get("/api/operator/crew-candidates")
+def operator_crew_candidates(token: str = Depends(require("operator"))):
+    return store.crew_candidates_as(token)
+
+
+@app.get("/api/operator/permit-crew")
+def operator_permit_crew(token: str = Depends(require("operator"))):
+    return store.permit_crew_as(token)
+
+
+@app.put("/api/operator/permit-crew")
+def update_operator_permit_crew(account_ids: list[int] = Body(embed=True),
+                                token: str = Depends(require("operator"))):
+    return store.replace_permit_crew_as(token, account_ids)
+
+
 # Phase 5–9 read-only operator projections. These endpoints do not approve,
 # return, clear, switch, energize, or otherwise mutate a permit.
 import reporting
