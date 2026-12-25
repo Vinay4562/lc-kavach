@@ -15,7 +15,7 @@
 This is an integration increment, not a claim that all Phase 4.4–9 work is finished. The following remain before the milestone can be called complete:
 
 1. **Session-expiry UX: accepted** — visible countdown/warning and safe unsent-recording handling; server-side 15-minute expiry unchanged.
-2. **Operator UI implementation on `main`; acceptance pending** — overview, permit history search/state filter, feeder board, audit search/action filter, report summary and CSV downloads are integrated with the existing read-only operator APIs. Complete Windows regression and browser acceptance before marking this item accepted.
+2. **Operator UI: accepted** — five sections, filters, CSV exports, 98/98 regression tests, non-operator API authorization (403) and 390 × 844 mobile layout including horizontal table scrolling verified by owner.
 3. Notification persistence, per-user delivery/read state and notification UI.
 4. Operator-managed user/crew account administration and crew assignment workflows, with audit coverage.
 5. PDF reports and validated report layouts.
@@ -62,4 +62,4 @@ The operator page now includes five sections:
 
 The page uses the existing operator-authenticated read-only endpoints. No schema changes, database writes, new workflow transitions or electrical control behavior were introduced. The existing five-second overview refresh and explicit approval/rejection actions remain in place.
 
-Static source checks found no duplicate HTML IDs and confirmed all five panel identifiers and the API route references. **Acceptance status (25 December 2026):** owner-reported Windows regression passed (98/98); all five sections visually verified; permit and audit filters passed; both CSV exports downloaded and were inspected; non-operator authorization was verified with `/dashboard`, `/api/operator/permits` and `/api/operator/audit` all returning 403 for Demo Lineman; mobile screenshots show the five-section layout rendering at 390 × 844 with responsive cards and horizontally scrollable navigation. **Remaining small-screen check:** confirm horizontal scrolling within the wide permit/audit tables. After that check, mark this milestone fully accepted.
+Static source checks found no duplicate HTML IDs and confirmed all five panel identifiers and the API route references. **Acceptance status (25 December 2026):** owner-reported Windows regression passed (98/98); all five sections visually verified; permit and audit filters passed; both CSV exports downloaded and were inspected; non-operator authorization was verified with `/dashboard`, `/api/operator/permits` and `/api/operator/audit` all returning 403 for Demo Lineman; mobile screenshots show the five-section layout rendering at 390 × 844 with responsive cards and horizontally scrollable navigation. **Final small-screen check passed:** owner confirmed horizontal scrolling works correctly inside both wide tables. The Operator Dashboard milestone is accepted.
