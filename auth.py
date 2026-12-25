@@ -171,29 +171,6 @@ class AuthStore(Store):
                               for i, n, r, a in rows]}
         return self._run(token, ("operator",), work)
 
-    def create_account_as(self, token, name, role, pin):
-        name = name.strip() if isinstance(name, str) else ""
-        if not name or len(name) > 60 or any(ord(ch) < 32 for ch in name):
-            raise AuthError(422, "Account name must be 1–60 printable characters.")
-        if role not in ("lineman", "crew"):
-            raise AuthError(422, "Only lineman and crew accounts can be created here.")
-        if not self._valid_pin(pin):
-            raise AuthError(422, "PIN must contain 6–12 digits.")
-        salt = secrets.token_hex(16)
-        def work(db, uid, actor, actor_role):
-            try:
-                cur = db.execute(
-                    "INSERT INTO users(name, role, pin_hash, salt, active) VALUES(?,?,?,?,1)",
-                    (name, role, pin_hash(pin, salt), salt)
-                )
-            except Exception as exc:
-                if "UNIQUE" in str(exc).upper():
-                    raise AuthError(409, "An account with that name already exists.")
-                raise
-            self._log(db, actor, uid, "account_created")
-            return {"id": cur.lastrowid, "name": name, "role": role, "active": True}
-        return self._run(token, ("operator",), work)
-
     def deactivate_account_as(self, token, account_id):
         def work(db, uid, actor, actor_role):
             row = db.execute("SELECT id, name, role, active FROM users WHERE id=?", (account_id,)).fetchone()
