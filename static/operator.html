@@ -266,7 +266,7 @@ async function savePermitCrew(){
   const r=await api('/api/operator/permit-crew',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_ids:ids})});
   const j=await r.json();if(!r.ok)throw new Error(j.detail||'Assignment update failed.');
   $('permit-crew-message').textContent='Crew assignment saved and audit recorded.';
-  await loadPermitCrew();await loadDashboard();
+  await loadPermitCrew();await load();
  }catch(e){$('permit-crew-error').textContent=e.message||'Assignment update failed.'}
 }
 
