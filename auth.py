@@ -184,7 +184,9 @@ class AuthStore(Store):
                     "SELECT COUNT(*) FROM users WHERE role='operator' AND active=1"
                 ).fetchone()[0]
                 if count <= 1:
-                    raise AuthError(409, "The last active operator cannot be deactivated.")
+                    detail = f"target_account_id={target_id}; target_account={target_name}; reason=last_active_operator"
+                    self._log_admin_detail(db, actor, uid, "account_deactivation_blocked_last_operator", detail)
+                    return {"blocked": "The last active operator cannot be deactivated."}
             live = db.execute(
                 "SELECT 1 FROM permits WHERE holder_id=? AND state IN "
                 "('READBACK','APPROVAL','ACTIVE','RETURNING') LIMIT 1", (target_id,)
@@ -195,12 +197,26 @@ class AuthStore(Store):
                 (target_id,)
             ).fetchone()
             if live or assigned:
-                raise AuthError(409, "Account is assigned to an active permit. Complete the workflow before deactivation.")
+                detail = f"target_account_id={target_id}; target_account={target_name}; reason=active_permit_assignment"
+                self._log_admin_detail(db, actor, uid, "account_deactivation_blocked_active_permit", detail)
+                return {"blocked": "Account is assigned to an active permit. Complete the workflow before deactivation."}
             db.execute("UPDATE users SET active=0 WHERE id=?", (target_id,))
             db.execute("DELETE FROM sessions WHERE user_id=?", (target_id,))
             self._log(db, actor, uid, "account_deactivated")
             return {"id": target_id, "active": False}
-        return self._run(token, ("operator",), work)
+        result = self._run(token, ("operator",), work)
+        if "blocked" in result:
+            raise AuthError(409, result["blocked"])
+        return result
+
+    def _log_admin_detail(self, db, actor, actor_id, action, detail):
+        pid, session = self._load(db)
+        state = session.get("state", "IDLE")
+        db.execute(
+            "INSERT INTO events(permit_id, actor, action, from_state, to_state, created_at, actor_id, detail) "
+            "VALUES(?,?,?,?,?,?,?,?)",
+            (pid, actor, action, state, state, utcnow().isoformat(), actor_id, detail)
+        )
 
     def reset_account_pin_as(self, token, account_id, pin):
         if not self._valid_pin(pin):
