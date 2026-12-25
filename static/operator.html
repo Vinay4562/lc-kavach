@@ -208,8 +208,8 @@ async function loadFeeders(){
 }
 function renderAuditTable(){
  const q=$('audit-search').value.trim().toLowerCase(),action=$('audit-action').value;
- const rows=auditRows.filter(e=>(!action||e.action===action)&&[e.id,e.permit_id,e.actor,e.action,e.from_state,e.to_state].some(v=>String(v??'').toLowerCase().includes(q)));
- $('audit-table').innerHTML=rows.length?'<table class="data-table"><thead><tr><th>Event</th><th>Permit</th><th>Actor</th><th>Action</th><th>Transition</th><th>Timestamp</th></tr></thead><tbody>'+rows.map(e=>'<tr><td>#'+esc(e.id)+'</td><td>'+(e.permit_id==null?'—':'#'+esc(e.permit_id))+'</td><td>'+esc(e.actor)+'</td><td>'+esc(String(e.action||'').replaceAll('_',' '))+'</td><td>'+esc(e.from_state||'—')+' → '+esc(e.to_state||'—')+'</td><td>'+esc(dateText(e.created_at))+'</td></tr>').join('')+'</tbody></table>':'<div class="table-empty">No audit events match these filters.</div>';
+ const rows=auditRows.filter(e=>(!action||e.action===action)&&[e.id,e.permit_id,e.actor,e.action,e.detail,e.from_state,e.to_state].some(v=>String(v??'').toLowerCase().includes(q)));
+ $('audit-table').innerHTML=rows.length?'<table class="data-table"><thead><tr><th>Event</th><th>Permit</th><th>Actor</th><th>Action</th><th>Transition</th><th>Details</th><th>Timestamp</th></tr></thead><tbody>'+rows.map(e=>'<tr><td>#'+esc(e.id)+'</td><td>'+(e.permit_id==null?'—':'#'+esc(e.permit_id))+'</td><td>'+esc(e.actor)+'</td><td>'+esc(String(e.action||'').replaceAll('_',' '))+'</td><td>'+esc(e.from_state||'—')+' → '+esc(e.to_state||'—')+'</td><td>'+esc(e.detail||'—')+'</td><td>'+esc(dateText(e.created_at))+'</td></tr>').join('')+'</tbody></table>':'<div class="table-empty">No audit events match these filters.</div>';
 }
 async function loadAudit(){
  $('audit-error').textContent='';$('audit-table').innerHTML='<div class="table-empty">Loading audit log…</div>';
