@@ -48,3 +48,13 @@ The shared authenticated header provides a notification control for lineman, ope
 | POST /api/operator/users/{id}/pin (pin) | Operator | Reset an active account PIN and invalidate its sessions |
 
 The account list never returns PINs, salts, PIN hashes, lockout details or session tokens. PINs must contain 6–12 digits. The last active operator cannot be deactivated. Accounts attached as holder or crew to an active permit cannot be deactivated. Successful administrative actions and blocked deactivation attempts are recorded in the append-only audit event table. Blocked events identify the target account and blocking reason without recording credentials. Deactivated accounts cannot log in or continue using existing sessions. Account creation and editable crew assignment are intentionally deferred until the workflow can use dynamic crew rosters safely.
+
+## Dynamic permit crew assignment (Phase 6C)
+
+| Method and path | Role | Purpose |
+| --- | --- | --- |
+| GET /api/operator/crew-candidates | Operator | List crew accounts and active status |
+| GET /api/operator/permit-crew | Operator | Read the latest permit's assigned roster and individual confirmation status |
+| PUT /api/operator/permit-crew (account_ids) | Operator | Replace the latest permit's roster before approval |
+
+The assignment endpoint accepts 1–20 unique account IDs. Every selected account must exist, have the crew role and be active. Roster changes are allowed only while the latest permit is in READBACK or APPROVAL. The existing permit_crew records remain the source of truth for individual confirmations; a removed member cannot confirm that permit. The return workflow still requires every currently assigned member to confirm individually. Assignment changes are audited and added/removed members receive private notifications. No assignment operation changes permit state or indicates field clearance.
