@@ -128,3 +128,20 @@ The Phase 5B notification interface is accepted following owner-reported local v
 - Notification panel cleanup on logout was manually verified.
 
 **Status: Phase 5B accepted.** This acceptance covers the notification interface and the checks listed above. It does not mean all Phase 4.4–9 backlog items are complete. No deployment, external utility integration or electrical control functionality is included.
+
+## Phase 6A — operator account lifecycle backend (25 December 2026)
+
+Implemented directly on the existing `main` branch:
+
+- Added an idempotent `users.active` schema upgrade. Existing user IDs, PIN hashes, salts, permit history and crew rows are preserved.
+- Added operator-only account listing that returns only ID, name, role and active status; credential and session fields are never returned.
+- Added account deactivation with active-session invalidation and login denial for inactive accounts.
+- Added operator PIN reset with salted scrypt hashing, lockout reset and invalidation of all target sessions.
+- Prevents deactivation of the last active operator.
+- Prevents deactivation of an account referenced as holder or crew on an active permit.
+- Account lifecycle actions are recorded in the existing append-only audit event table.
+- Added `test_phase6.py` covering account-list secrecy, operator authorization, deactivation/session invalidation, last-operator protection, active-permit protection, PIN reset and audit records.
+
+**Scope boundary:** account creation and editable crew assignment are deferred to a subsequent Phase 6 increment. The current permit workflow uses a fixed crew roster and must be converted to a validated dynamic roster before newly created crew members can safely participate. No permit state transitions or electrical-control behavior were added.
+
+**Status:** backend implementation committed to `main`; owner Windows test and browser acceptance pending. Do not mark Phase 6 complete until the backend tests, operator UI and crew assignment acceptance are complete.
