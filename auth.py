@@ -218,6 +218,60 @@ class AuthStore(Store):
             (pid, actor, action, state, state, utcnow().isoformat(), actor_id, detail)
         )
 
+
+    def crew_candidates_as(self, token):
+        def work(db, uid, name, role):
+            rows = db.execute("SELECT id, name, active FROM users WHERE role='crew' ORDER BY name").fetchall()
+            return {"items":[{"id":i,"name":n,"active":bool(a)} for i,n,a in rows]}
+        return self._run(token, ("operator",), work)
+
+    def permit_crew_as(self, token):
+        def work(db, uid, name, role):
+            row = db.execute("SELECT id,state FROM permits ORDER BY id DESC LIMIT 1").fetchone()
+            if not row:
+                return {"permit_id":None,"state":"IDLE","items":[]}
+            pid,state=row
+            rows=db.execute("SELECT u.id,u.name,u.active,c.cleared_at FROM permit_crew c JOIN users u ON u.id=c.user_id WHERE c.permit_id=? ORDER BY u.name",(pid,)).fetchall()
+            return {"permit_id":pid,"state":state,"items":[{"id":i,"name":n,"active":bool(a),"confirmed":cleared is not None,"confirmed_at":cleared} for i,n,a,cleared in rows]}
+        return self._run(token, ("operator",), work)
+
+    def replace_permit_crew_as(self, token, account_ids):
+        if not isinstance(account_ids,list) or not account_ids or len(account_ids)>20:
+            raise AuthError(422,"Select between 1 and 20 crew members.")
+        if any(type(i) is not int or i<1 for i in account_ids) or len(set(account_ids))!=len(account_ids):
+            raise AuthError(422,"Crew selections must be unique valid account IDs.")
+        def work(db, uid, actor, role):
+            permit=db.execute("SELECT id,state FROM permits ORDER BY id DESC LIMIT 1").fetchone()
+            if not permit:
+                raise AuthError(409,"There is no permit to assign crew to.")
+            pid,state=permit
+            if state not in ("READBACK","APPROVAL"):
+                self._log_admin_detail(db,actor,uid,"crew_assignment_blocked_state",f"permit_id={pid}; state={state}")
+                raise AuthError(409,"Crew assignments can only change before operator approval.")
+            marks=",".join("?" for _ in account_ids)
+            rows=db.execute(f"SELECT id,name,active FROM users WHERE role='crew' AND id IN ({marks})",tuple(account_ids)).fetchall()
+            if len(rows)!=len(account_ids):
+                raise AuthError(422,"Every selected account must be an existing crew account.")
+            inactive=[n for _,n,a in rows if not a]
+            if inactive:
+                raise AuthError(409,"Inactive crew accounts cannot be assigned.")
+            old=db.execute("SELECT user_id FROM permit_crew WHERE permit_id=?",(pid,)).fetchall()
+            old_ids={r[0] for r in old}; new_ids=set(account_ids)
+            removed=old_ids-new_ids; added=new_ids-old_ids
+            if removed:
+                marks2=",".join("?" for _ in removed)
+                db.execute(f"DELETE FROM permit_crew WHERE permit_id=? AND user_id IN ({marks2})",(pid,*sorted(removed)))
+            for account_id in sorted(added):
+                db.execute("INSERT INTO permit_crew(permit_id,user_id) VALUES(?,?)",(pid,account_id))
+            names=", ".join(n for _,n,_ in sorted(rows,key=lambda x:x[1]))
+            self._log_admin_detail(db,actor,uid,"crew_assignment_updated",f"permit_id={pid}; assigned_account_ids={','.join(map(str,sorted(new_ids)))}; added={','.join(map(str,sorted(added)))}; removed={','.join(map(str,sorted(removed)))}")
+            if added:
+                self._notify_users(db,added,pid,"crew_assigned","Assigned to an LC permit",f"You have been assigned to synthetic permit #{pid}.")
+            if removed:
+                self._notify_users(db,removed,pid,"crew_unassigned","Removed from an LC permit",f"You are no longer assigned to synthetic permit #{pid}.")
+            return {"permit_id":pid,"state":state,"assigned":[{"id":i,"name":n} for i,n,_ in sorted(rows,key=lambda x:x[1])]}
+        return self._run(token,("operator",),work)
+
     def reset_account_pin_as(self, token, account_id, pin):
         if not self._valid_pin(pin):
             raise AuthError(422, "PIN must contain 6–12 digits.")
