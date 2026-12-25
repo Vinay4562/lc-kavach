@@ -89,6 +89,7 @@ footer{margin-top:22px;text-align:center;color:#8a97a6;font-size:10px;line-heigh
    <button type="button" class="section-tab" data-panel="feeders-panel">Feeder board</button>
    <button type="button" class="section-tab" data-panel="audit-panel">Audit log</button>
    <button type="button" class="section-tab" data-panel="reports-panel">Reports</button>
+   <button type="button" class="section-tab" data-panel="accounts-panel">Account management</button>
   </nav>
   <section id="overview-panel" class="section-panel active">
    <section class="metrics" aria-label="Permit summary">
@@ -120,6 +121,15 @@ footer{margin-top:22px;text-align:center;color:#8a97a6;font-size:10px;line-heigh
    <section class="card"><div class="card-head"><div><h2 class="card-title">Audit log</h2><div class="card-kicker">Event projection excludes raw transcripts and credentials</div></div><button class="refresh" type="button" onclick="loadAudit()">Refresh</button></div>
     <div class="filters"><label>Search<input id="audit-search" type="search" placeholder="Actor, action, permit or state"></label><label>Action<select id="audit-action"><option value="">All actions</option></select></label><label>Rows<select id="audit-limit"><option>250</option><option>500</option><option>1000</option></select></label></div>
     <div id="audit-table" class="table-wrap"><div class="audit-empty">Loading audit log…</div></div><div id="audit-error" class="error" role="alert"></div>
+   </section>
+  </section>
+  <section id="accounts-panel" class="section-panel" hidden>
+   <section class="card">
+    <div class="card-head"><div><h2 class="card-title">Account management</h2><div class="card-kicker">Operator-only account status and credential administration</div></div><button class="refresh" type="button" onclick="loadAccounts()">Refresh accounts</button></div>
+    <div class="safety" style="margin:0 0 16px"><strong>Security:</strong> PIN resets invalidate the account's existing sessions. Deactivation is blocked for accounts assigned to an active permit and for the last active operator. PINs are never displayed after submission.</div>
+    <div id="account-table" class="table-wrap"><div class="table-empty">Open this section to load accounts…</div></div>
+    <div id="account-error" class="error" role="alert"></div>
+    <div id="account-message" role="status" aria-live="polite" style="font-size:12px;color:var(--green);margin-top:8px"></div>
    </section>
   </section>
   <section id="reports-panel" class="section-panel" hidden>
@@ -173,7 +183,7 @@ let permitRows=[],auditRows=[];
 function showPanel(id){
  document.querySelectorAll('.section-tab').forEach(b=>b.classList.toggle('active',b.dataset.panel===id));
  document.querySelectorAll('.section-panel').forEach(p=>{const active=p.id===id;p.hidden=!active;p.classList.toggle('active',active)});
- if(id==='permits-panel')loadPermits();if(id==='feeders-panel')loadFeeders();if(id==='audit-panel')loadAudit();if(id==='reports-panel')loadReports();
+ if(id==='permits-panel')loadPermits();if(id==='feeders-panel')loadFeeders();if(id==='audit-panel')loadAudit();if(id==='reports-panel')loadReports();if(id==='accounts-panel')loadAccounts();
 }
 document.querySelectorAll('.section-tab').forEach(b=>b.addEventListener('click',()=>showPanel(b.dataset.panel)));
 async function getJson(url){const r=await api(url);if(!r.ok){let j={};try{j=await r.json()}catch{}throw new Error(j.detail||'Request failed ('+r.status+')')}return r.json()}
@@ -218,6 +228,36 @@ async function loadReports(){
   $('report-metrics').innerHTML=tiles.map(t=>'<div class="report-tile"><div class="report-label">'+esc(t[0])+'</div><div class="report-value">'+esc(t[1])+'</div><div class="report-note">'+esc(t[2])+'</div></div>').join('')+'<div class="report-tile"><div class="report-label">Data scope</div><div class="report-value" style="font-size:16px">Synthetic only</div><div class="report-note">No electrical safety assessment</div></div>';
  }catch(e){$('report-metrics').innerHTML='<div class="table-empty">Report summary could not be loaded.</div>';$('report-error').textContent=e.message}
 }
+let accountRows=[];
+async function loadAccounts(){
+ $('account-error').textContent='';$('account-message').textContent='';
+ $('account-table').innerHTML='<div class="table-empty">Loading accounts…</div>';
+ try{
+  const data=await getJson('/api/operator/users');accountRows=data.items||[];
+  $('account-table').innerHTML=accountRows.length?'<table class="data-table"><thead><tr><th>Account</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead><tbody>'+accountRows.map(a=>'<tr><td>'+esc(a.name)+'</td><td>'+esc(a.role)+'</td><td>'+(a.active?'<span class="state-tag good">Active</span>':'<span class="state-tag danger">Inactive</span>')+'</td><td><div class="export-row" style="margin:0"><button class="refresh" type="button" data-account-pin="'+Number(a.id)+'" '+(!a.active?'disabled':'')+'>Reset PIN</button><button class="reject" type="button" data-account-deactivate="'+Number(a.id)+'" '+(!a.active?'disabled':'')+'>Deactivate</button></div></td></tr>').join('')+'</tbody></table>':'<div class="table-empty">No accounts found.</div>';
+ }catch(e){$('account-table').innerHTML='<div class="table-empty">Account list could not be loaded.</div>';$('account-error').textContent=e.message||'Unable to load accounts.'}
+}
+$('account-table').addEventListener('click',async event=>{
+ const pinButton=event.target.closest('[data-account-pin]');
+ const deactivateButton=event.target.closest('[data-account-deactivate]');
+ if(pinButton){
+  const id=Number(pinButton.dataset.accountPin),account=accountRows.find(a=>a.id===id);if(!account)return;
+  const pin=prompt('Enter a new 6–12 digit PIN for '+account.name+'. The PIN will not be shown again.');
+  if(pin===null)return;
+  if(!/^\\d{6,12}$/.test(pin)){$('account-error').textContent='PIN must contain 6–12 digits.';return;}
+  if(!confirm('Reset the PIN for '+account.name+'? Their existing sessions will be signed out.'))return;
+  pinButton.disabled=true;
+  try{const r=await api('/api/operator/users/'+id+'/pin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin})});if(!r.ok){let j={};try{j=await r.json()}catch{}throw new Error(j.detail||'PIN reset failed.')} $('account-message').textContent='PIN reset completed. Existing sessions were invalidated.';await loadAccounts();}
+  catch(e){$('account-error').textContent=e.message||'PIN reset failed.';pinButton.disabled=false;}
+ }
+ if(deactivateButton){
+  const id=Number(deactivateButton.dataset.accountDeactivate),account=accountRows.find(a=>a.id===id);if(!account)return;
+  if(!confirm('Deactivate '+account.name+'? This will invalidate their sessions. Historical permits and audit records will be preserved.'))return;
+  deactivateButton.disabled=true;
+  try{const r=await api('/api/operator/users/'+id+'/deactivate',{method:'POST'});if(!r.ok){let j={};try{j=await r.json()}catch{}throw new Error(j.detail||'Account deactivation failed.')} $('account-message').textContent=account.name+' has been deactivated.';await loadAccounts();}
+  catch(e){$('account-error').textContent=e.message||'Account deactivation failed.';deactivateButton.disabled=false;}
+ }
+});
 async function downloadReport(kind){
  $('report-error').textContent='';
  try{
