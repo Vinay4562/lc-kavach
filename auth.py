@@ -414,13 +414,15 @@ class AuthStore(Store):
             assigned = db.execute("SELECT 1 FROM permit_crew WHERE permit_id=? AND user_id=?", (pid, uid)).fetchone()
             if not assigned:
                 self._log_admin_detail(db, name, uid, "crew_confirmation_blocked_unassigned", f"permit_id={pid}; reason=not_assigned")
-                return "You are not assigned to this permit.", state
+                return None, state
             previous_event = db.execute("SELECT COALESCE(MAX(id),0) FROM events").fetchone()[0]
             reply, after = self._voice(db, f"{name} clear", name, uid)
             self._notify_workflow_events(db, previous_event)
             return reply, after
 
         reply, state = self._run(token, ("crew",), work)
+        if reply is None and state == "RETURNING":
+            raise AuthError(403, "You are not assigned to this permit.")
         if reply is None:
             raise AuthError(409, "No LC return is waiting for confirmation.")
         return reply, state
