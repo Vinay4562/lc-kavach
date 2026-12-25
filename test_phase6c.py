@@ -69,4 +69,4 @@ def test_assignment_notifications_are_private(setup):
     s.replace_permit_crew_as(op,ids(s,["Ramesh","Mahesh"]))
     assert s.notifications_as(t("Ramesh"))["items"][0]["kind"]=="crew_assigned"
     assert s.notifications_as(t("Mahesh"))["items"][0]["kind"]=="crew_assigned"
-    assert s.notifications_as(t("Suresh"))["items"]==[]
+    assert s.notifications_as(t("Suresh"))["items"][0]["kind"]=="crew_unassigned"
