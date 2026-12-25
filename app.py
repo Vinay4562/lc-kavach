@@ -162,6 +162,18 @@ def decision(action: str, token: str = Depends(require("operator"))):
         raise HTTPException(409, "No verified request is waiting.")
     return store.status()
 
+@app.get("/api/notifications")
+def notifications(limit: int = 50, token: str = Depends(require("lineman", "operator", "crew"))):
+    return store.notifications_as(token, limit)
+
+
+@app.post("/api/notifications/{notification_id}/read")
+def mark_notification_read(notification_id: int, token: str = Depends(require("lineman", "operator", "crew"))):
+    if notification_id < 1 or not store.mark_notification_read_as(token, notification_id):
+        raise HTTPException(404, "Notification not found.")
+    return {"ok": True, "id": notification_id}
+
+
 # Phase 5–9 read-only operator projections. These endpoints do not approve,
 # return, clear, switch, energize, or otherwise mutate a permit.
 import reporting
