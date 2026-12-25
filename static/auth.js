@@ -20,7 +20,7 @@ function keep(t,w,expiresIn=0){
     if(t){sessionStorage.setItem('t',t);sessionStorage.setItem('w',JSON.stringify(w));sessionStorage.setItem('exp',String(expiresAt))}
     else{sessionStorage.removeItem('t');sessionStorage.removeItem('w');sessionStorage.removeItem('exp')}
   }catch{}
-  if(!t)stopSessionTicker();
+  if(!t){stopSessionTicker();stopNotificationPolling();}
 }
 function registerSessionCleanup(fn){sessionCleanup=typeof fn==='function'?fn:()=>{}}
 function expireSession(message='Your session has expired. Please sign in again.'){
@@ -51,6 +51,94 @@ const accounts=[
   {name:'Suresh',role:'crew'},
   {name:'Mahesh',role:'crew'}
 ];
+
+const notificationStyle = document.createElement('style');
+notificationStyle.textContent = `
+.notification-trigger{position:relative;background:#244b73;color:#fff;border:1px solid #ffffff35;border-radius:9px;padding:8px 11px;font-size:11px;font-weight:800}
+.notification-trigger .notification-count{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:5px;padding:0 5px;border-radius:99px;background:#e8a23a;color:#17283d;font-size:10px}
+.notification-trigger:focus-visible,.notification-close:focus-visible,.notification-read:focus-visible{outline:3px solid #f3c66d;outline-offset:2px}
+.notification-panel{position:fixed;z-index:1000;top:76px;right:18px;width:min(390px,calc(100vw - 24px));max-height:min(70vh,620px);overflow:hidden;background:#fff;color:#17283d;border:1px solid #dce5ef;border-radius:15px;box-shadow:0 18px 55px #071a2b35}
+.notification-panel[hidden]{display:none}
+.notification-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 15px;border-bottom:1px solid #e8edf3}
+.notification-head strong{font-size:13px}.notification-sub{font-size:10px;color:#7b8b9d;margin-top:3px}
+.notification-close{border:1px solid #dce5ef;background:#f7f9fc;color:#40566e;padding:7px 9px;border-radius:8px}
+.notification-list{overflow:auto;max-height:calc(min(70vh,620px) - 60px);padding:5px 12px 12px}
+.notification-item{padding:12px 4px;border-bottom:1px solid #edf1f5}
+.notification-item:last-child{border-bottom:0}
+.notification-item.unread{border-left:3px solid #3977d5;padding-left:9px}
+.notification-title{font-size:12px;font-weight:800;color:#243b55}
+.notification-message{font-size:11px;line-height:1.5;color:#64778d;margin-top:4px}
+.notification-time{font-size:9px;color:#8996a5;margin-top:6px}
+.notification-read{margin-top:8px;padding:6px 9px;background:#edf4ff;color:#2459a5;border:1px solid #d8e6fb;border-radius:7px;font-size:10px}
+.notification-empty,.notification-error{padding:25px 12px;text-align:center;color:#8290a1;font-size:11px;line-height:1.5}
+.notification-error{color:#a8313b}
+@media(max-width:560px){.notification-panel{top:70px;right:12px}.session-badge{flex-wrap:wrap;gap:8px}}
+`;
+document.head.appendChild(notificationStyle);
+let notificationPoll=null,notificationBusy=false,notificationItems=[];
+function notificationTime(value){
+  const d=new Date(value);return Number.isNaN(d.getTime())?'':d.toLocaleString();
+}
+function notificationPanel(){
+  if(el('notification-panel'))return;
+  const panel=document.createElement('section');
+  panel.id='notification-panel';panel.className='notification-panel';panel.hidden=true;
+  panel.setAttribute('aria-label','Notifications');
+  panel.innerHTML='<div class="notification-head"><div><strong>Notifications</strong><div id="notification-summary" class="notification-sub">Private updates for this account</div></div><button id="notification-close" class="notification-close" type="button">Close</button></div><div id="notification-list" class="notification-list" aria-live="polite"><div class="notification-empty">Loading notifications…</div></div>';
+  document.body.appendChild(panel);
+  el('notification-close').onclick=()=>{panel.hidden=true;el('notification-trigger')?.setAttribute('aria-expanded','false')};
+  panel.addEventListener('click',async event=>{
+    const button=event.target.closest('[data-notification-read]');
+    if(!button)return;
+    const id=Number(button.dataset.notificationRead);
+    button.disabled=true;
+    try{
+      const response=await api('/api/notifications/'+id+'/read',{method:'POST'});
+      if(!response.ok){let data={};try{data=await response.json()}catch{}throw new Error(data.detail||'Unable to mark notification as read.')}
+      await loadNotifications();
+    }catch(error){
+      button.disabled=false;
+      const status=el('notification-summary');if(status)status.textContent=error.message||'Notification update failed.';
+    }
+  });
+}
+function renderNotifications(data){
+  const count=Number(data.unread_count)||0;
+  const badge=el('notification-count');if(badge){badge.textContent=count>99?'99+':String(count);badge.hidden=count===0}
+  const summary=el('notification-summary');if(summary)summary.textContent=count+' unread · '+(data.items||[]).length+' recent';
+  const list=el('notification-list');if(!list)return;
+  const items=data.items||[];
+  list.innerHTML=items.length?items.map(n=>'<article class="notification-item '+(n.read_at?'':'unread')+'"><div class="notification-title">'+safeText(n.title)+'</div><div class="notification-message">'+safeText(n.message)+'</div><div class="notification-time">'+safeText(notificationTime(n.created_at))+'</div>'+(n.read_at?'':'<button type="button" class="notification-read" data-notification-read="'+Number(n.id)+'">Mark as read</button>')+'</article>').join(''):'<div class="notification-empty">You’re all caught up. New workflow updates will appear here.</div>';
+}
+function safeText(value){
+  return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+async function loadNotifications(){
+  if(!token||authExpired||notificationBusy)return;
+  notificationBusy=true;
+  try{
+    const response=await api('/api/notifications?limit=30');
+    if(!response.ok)throw new Error('Notifications are temporarily unavailable.');
+    renderNotifications(await response.json());
+  }catch(error){
+    const list=el('notification-list');if(list)list.innerHTML='<div class="notification-error">Notifications could not be loaded. '+safeText(error.message)+'</div>';
+  }finally{notificationBusy=false}
+}
+function stopNotificationPolling(){
+  if(notificationPoll!==null){clearInterval(notificationPoll);notificationPoll=null}
+  const panel=el('notification-panel');if(panel)panel.remove();
+}
+function startNotifications(){
+  stopNotificationPolling();notificationPanel();
+  const badge=document.createElement('button');badge.type='button';badge.id='notification-trigger';badge.className='notification-trigger';badge.setAttribute('aria-controls','notification-panel');badge.setAttribute('aria-expanded','false');badge.innerHTML='Notifications <span id="notification-count" class="notification-count" hidden>0</span>';
+  badge.onclick=async()=>{
+    const panel=el('notification-panel');panel.hidden=!panel.hidden;badge.setAttribute('aria-expanded',String(!panel.hidden));
+    if(!panel.hidden)await loadNotifications();
+  };
+  const clock=el('session-countdown');clock?.parentElement?.insertBefore(badge,clock);
+  loadNotifications();notificationPoll=setInterval(loadNotifications,15000);
+}
+
 function showLogin(roles,ready,msg=''){
   keep('',null);el('app').hidden=true;
   const allowed=accounts.filter(a=>roles.includes(a.role));
@@ -97,6 +185,7 @@ function enter(roles,ready){
   badge.append(label,clock,out);el('who').append(badge);
   el('app').hidden=false;
   updateSessionClock();sessionTicker=setInterval(updateSessionClock,1000);
+  startNotifications();
   ready(who.role);
 }
 async function api(url,opts={}){
