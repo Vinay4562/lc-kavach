@@ -1,93 +1,362 @@
 # LC Kavach
 
-Telugu + English voice check for electricity Line Clear (LC) permits.
+**A Telugu–English voice-assisted Line Clear (LC) permit workflow prototype.**
 
-**Prototype only.** It switches no equipment, uses made-up data and does not replace official LC procedure.
+> **Safety notice:** LC Kavach is a hackathon/research prototype using synthetic feeder, pole and crew data. It is not an electrical safety system and must not replace approved utility procedures. It does not connect to SCADA or utility infrastructure and cannot switch, isolate, test, earth, energize or certify any equipment as safe.
 
-## Works today
-- Voice request with feeder and pole read-back; mismatches are blocked
-- Operator approve / reject
-- LC return held until all three crew names are confirmed
-- Questions and negations are not accepted as confirmation
-- Permit state saved in SQLite with an append-only audit log
+## 1. What LC Kavach is
 
-## Not built yet
-Speaker verification and deployment. This prototype remains local-only and does not integrate with real utility systems.
+LC Kavach helps demonstrate a safer communication workflow around an LC permit by requiring clear, matching information and explicit human actions at each stage.
 
-## Sarvam 105B check
-A new lineman request is also sent to `sarvam-105b` through Chat Completions V2 (`POST /v2/chat/completions`) for structured extraction. The result can only block a request. `rules.py` decides, and read-back and operator approval still apply.
+**Project principle:** No line gets charged while someone may still be on it, checked in the language the crew speaks.
 
-| Testing | Status |
+The prototype supports Telugu, English and code-mixed speech. Speech and language models help interpret a request, but **deterministic application rules control permit state changes**. AI output cannot approve, return or otherwise advance a permit.
+
+### Intended demo roles
+
+- **Lineman:** requests an LC, confirms the feeder/section read-back and initiates the return workflow.
+- **Operator:** reviews the request and explicitly approves or rejects it; views synthetic permit and audit information.
+- **Crew member:** signs in with their own demo account and records their own return acknowledgment.
+
+All names, feeder identifiers, pole/section values and accounts are synthetic.
+
+## 2. Implemented workflow
+
+The current single-permit prototype uses these states:
+
+`IDLE → READBACK → APPROVAL → ACTIVE → RETURNING → RETURNED`
+
+1. The lineman submits a Telugu/English voice request.
+2. The application transcribes the audio and checks the request with deterministic parsing and, when enabled, Sarvam 105B structured extraction.
+3. The application asks for a feeder/section read-back. A mismatch, missing value, ambiguous feeder or conflicting interpretation is blocked.
+4. An authenticated operator must explicitly approve or reject the request.
+5. The lineman initiates the return workflow.
+6. Each crew member signs in separately and confirms their own status. One account cannot confirm on behalf of another.
+7. The workflow reaches `RETURNED` only after all assigned demo crew members have individually confirmed.
+
+Questions, negations, silence and unclear speech must not be treated as positive confirmation. A voice saying another person's name is not authentication.
+
+## 3. Technology
+
+| Area | Technology |
 | --- | --- |
-| Automated | 97 tests passed in the latest user-provided Windows run; rerun `python -m pytest -v` after applying any further changes |
-| Live Sarvam 105B | Not independently verified in the latest acceptance evidence; run `python check_sarvam.py` to verify (uses API credits) |
-| Live speech pipeline | Saaras STT and Bulbul TTS still require a separate end-to-end microphone test |
+| Backend/API | Python, FastAPI, Uvicorn |
+| Workflow and safety rules | Deterministic Python state machine (`rules.py`) |
+| Persistence | SQLite, transactional updates and append-only audit events |
+| Authentication | PIN login, salted scrypt hashes, hashed session tokens and role checks |
+| Speech-to-text | Sarvam Saaras v4, code-mixed mode, Telugu locale |
+| Structured request extraction | Sarvam 105B through Chat Completions V2 |
+| Text-to-speech | Sarvam Bulbul v4 Flash |
+| Browser UI | HTML, CSS and JavaScript under `static/` |
+| Tests | pytest, FastAPI TestClient and mocked provider tests |
 
-Run `python check_sarvam.py` for six live cases (uses credits, touches no permit). `EXTRACTION=off` uses rules only. Details: `docs/SARVAM.md`.
+### Sarvam configuration
 
-Optional `.env` settings: `MAX_AUDIO_BYTES`, `RATE_LOGIN_PER_MIN`, `RATE_VOICE_PER_MIN`, `RATE_API_PER_MIN`, `LOG_FILE`.
+The current defaults documented and exercised by the project are:
 
-## Run
-    python -m venv .venv
-    .venv\Scripts\activate          (Mac/Linux: source .venv/bin/activate)
-    pip install -r requirements.txt
-    copy .env.example .env          (Mac/Linux: cp)
-    python manage.py               (creates PINs, shown once)
-    uvicorn app:app --reload
+- STT: `saaras:v4`, `mode=codemix`, `language_code=te-IN`
+- TTS: `bulbul:v4-flash`, `language_code=te-IN`, speaker `kavitha_te_conversation`
+- Structured extraction: `sarvam-105b` through `POST /v2/chat/completions`
 
-Add your key to `.env`. Data is saved in `lc_kavach.db` (set `LC_DB` to change).
-Tests: `pip install -r requirements-dev.txt` then `pytest`. Field screen: http://localhost:8000 · Operator: http://localhost:8000/operator
+The Sarvam API key is read server-side from `SARVAM_API_KEY`. Never put it in browser code, commit it, paste it into an issue, or share it in screenshots. Live provider calls use API credits.
 
-## Demo script
-1. "Feeder number 2 pole 5 ki LC kavali"
-2. "Feeder 2 pole 5"
-3. Operator logs in and presses Approve
-4. "LC return"
-5. Each crew member logs in and says their own name with "clear", or presses the button
+See [Sarvam integration notes](docs/SARVAM.md) for request settings and known limitations.
 
-The lineman does steps 1, 2 and 4. Use a separate tab for each role. Sessions last 15 minutes.
+## 4. Repository layout
 
-## Documents
-See `docs/`: PRD, MVP, ARCHITECTURE, SARVAM, API, DATABASE, SECURITY, DEVELOPMENT, TESTING.
+```text
+lc-kavach/
+├── app.py                 # FastAPI routes, voice pipeline and API responses
+├── auth.py                # PIN authentication, sessions and role checks
+├── rules.py               # Deterministic parsing and permit state machine
+├── extraction.py          # Sarvam 105B structured extraction and validation
+├── store.py               # SQLite persistence and audit events
+├── security.py            # Security helpers
+├── reporting.py           # Operator reporting projections and exports
+├── manage.py              # Creates/resets synthetic demo PINs
+├── check_sarvam.py        # Six live 105B checks; uses no permit database
+├── static/
+│   ├── index.html         # Lineman and crew field interface
+│   ├── operator.html      # Operator dashboard
+│   └── auth.js            # Shared browser authentication behavior
+├── docs/                  # Product, architecture, API, security and phase notes
+├── test_*.py              # Automated unit and API tests
+├── requirements.txt       # Runtime dependencies
+├── requirements-dev.txt   # Test dependencies
+├── .env.example           # Environment-variable template; no real key
+└── .gitignore             # Excludes local secrets and generated data
+```
 
-## Phase 4 operator dashboard
+## 5. Requirements
 
-The responsive premium operator dashboard is available at `/operator`. The lineman/crew voice screen at `/` and the operator dashboard share a polished, role-filtered sign-in experience. It uses the operator-only, read-only `/dashboard` endpoint to display the latest permit, crew confirmations, and recent audit events. Raw transcripts are not returned. Explicit approve/reject controls are shown only when the permit is waiting in `APPROVAL`.
+- Windows 11, macOS or Linux
+- Python 3.11+ recommended; the project has been exercised on Python 3.13
+- Internet access for live Sarvam STT, TTS and extraction calls
+- A Sarvam API subscription key for live voice/model features
+- A modern browser with microphone permission for voice interaction
 
-See [`docs/PHASE4.md`](docs/PHASE4.md) for scope, safety boundaries, verification notes, and local run instructions. This remains a synthetic-data prototype and is not an electrical safety system.
+The deterministic workflow and automated tests can be exercised without making live Sarvam requests by using the test suite and mocked provider fixtures.
 
+## 6. Local setup
 
-## Phase 4.1 — crew confirmation UX and audit clarity
+### Windows PowerShell
 
-- Lineman and crew accounts now see distinct workspaces. The lineman sees the voice assistant and an explicit reminder that speaking another person's name does not authenticate that person.
-- Crew accounts see a personal confirmation panel with their authenticated name and their own status only.
-- `GET /crew-status` is crew-role protected and returns only the signed-in crew member's own confirmation record. It does not expose other crew members' status.
-- `POST /clear` returns the authenticated crew member's confirmation result and timestamp. The UI displays a durable success state and hides the action after confirmation.
-- Operator dashboard rows show individual confirmation timestamps and explain the remaining crew count.
-- Audit events use readable labels and explanations while retaining the original append-only event data. Raw voice transcripts remain excluded from the dashboard response.
-- Added tests for crew-status role restrictions, privacy between crew accounts, confirmation state persistence, duplicate submission behavior and the full synthetic workflow.
+Run from the repository root:
 
-### Phase 4.1 validation
+```powershell
+cd D:\Projects\lc-kavach
 
-Local isolated suite: 88 passed, 1 deselected. The deselected test exercises the real Sarvam SDK wire request and must be run in the developer's Windows virtual environment with the installed SDK. No live Sarvam API, microphone, field equipment or production utility system was used in this isolated test run.
+# Create and activate a virtual environment
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
 
-### Manual verification
+# Upgrade packaging tools and install dependencies
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+pip install -r requirements-dev.txt
 
-1. Sign in as Demo Lineman and complete a synthetic request, read-back and operator approval.
-2. From Demo Lineman, say `LC return`. The lineman screen should explain that crew members must confirm individually.
-3. Sign in as Ramesh. The page should show Ramesh's own confirmation status and the confirm button only while the return is waiting.
-4. Confirm once. The page should show a recorded success state. Refreshing should retain that state.
-5. Sign in as Suresh and Mahesh separately and repeat.
-6. Sign in as Demo Operator. Verify 3/3 confirmations, individual confirmation timestamps and the audit trail.
-7. Try `/crew-status` as a lineman or operator. It must return 403.
+# Create the local environment file
+Copy-Item .env.example .env
 
-The confirmation control records a prototype workflow acknowledgment only. It does not authenticate physical presence, verify actual field clearance, or replace official safety procedures.
+# Open .env in a local editor and set SARVAM_API_KEY.
+# Do not paste the key into a terminal transcript or commit it.
+notepad .env
+```
 
+If PowerShell blocks activation, use this only for the current terminal session:
 
-## Phase 4.3 — end-to-end workflow hardening
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+```
 
-See `docs/PHASE4_3.md` for the HTTP-level synthetic workflow tests and manual demo checklist. The automated provider is mocked; live Sarvam API behavior remains a separate verification.
+### macOS / Linux
 
-## Operator data and reporting APIs (Phase 4.4–9 work in progress)
+```bash
+cd lc-kavach
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+pip install -r requirements-dev.txt
+cp .env.example .env
+# Edit .env locally and set SARVAM_API_KEY; do not commit it.
+```
 
-The current extension provides operator-authenticated, read-only permit history, feeder overview, audit history, summary and CSV export endpoints. See `docs/PHASE4_3.md` for the routes and safety semantics. These are not electrical safety indicators. The broader Phase 4.4–9 milestone is not complete until the remaining UX, notification, user-management, PDF and integrated dashboard work has been implemented and verified.
+## 7. Configure environment
+
+The committed `.env.example` is a template only:
+
+```dotenv
+SARVAM_API_KEY=paste_your_key_here
+```
+
+Set the real value only in your ignored local `.env` file.
+
+Optional settings documented by the application include:
+
+| Variable | Purpose |
+| --- | --- |
+| `LC_DB` | SQLite database path; defaults to `lc_kavach.db` |
+| `MAX_AUDIO_BYTES` | Maximum accepted audio upload size |
+| `RATE_LOGIN_PER_MIN` | Login rate limit |
+| `RATE_VOICE_PER_MIN` | Voice endpoint rate limit |
+| `RATE_API_PER_MIN` | General API rate limit |
+| `LOG_FILE` | Optional server log destination |
+| `TTS_MODEL` | Override the default TTS model |
+| `TTS_SPEAKER` | Override the default TTS speaker |
+| `EXTRACTION` | Set to `off` to disable 105B extraction and use deterministic rules only |
+
+Do not assume an unset optional variable has a particular value; inspect the application defaults before changing deployment configuration.
+
+## 8. Create demo accounts and run the app
+
+### Create or reset synthetic demo PINs
+
+With the virtual environment active:
+
+```powershell
+python manage.py
+```
+
+The script creates fresh six-digit PINs for Demo Lineman, Demo Operator and the three demo crew accounts. **PINs are printed once in the terminal and stored as salted hashes.** Record them securely for the local demo. Running this script again resets those demo PINs.
+
+Do not use real employee names, real utility credentials or production PINs.
+
+### Start the development server
+
+```powershell
+uvicorn app:app --reload
+```
+
+Open:
+
+- Field / lineman / crew interface: http://127.0.0.1:8000/
+- Operator dashboard: http://127.0.0.1:8000/operator
+
+Use separate browser tabs or profiles to demonstrate the lineman, operator and individual crew accounts. The current server-side session lifetime is **15 minutes**.
+
+Stop the development server with `Ctrl+C`.
+
+## 9. Automated tests
+
+Install development dependencies if not already installed:
+
+```powershell
+pip install -r requirements-dev.txt
+```
+
+Run the complete suite:
+
+```powershell
+python -m pytest -v
+```
+
+A Windows run reported by the project owner on 25 December 2026 completed with **98 passed**. This is a recorded run, not a guarantee for every machine or later revision. Always rerun the suite after changing code.
+
+Useful focused commands:
+
+```powershell
+# Run all tests with a concise summary
+python -m pytest -q
+
+# Run one test module
+python -m pytest -v test_rules.py
+
+# Run tests matching a name
+python -m pytest -v -k "crew or feeder"
+
+# Compile-check Python modules
+python -m compileall -q .
+```
+
+Most automated provider tests use deterministic mocks. A passing mocked test suite does not prove live provider behavior, microphone performance or field reliability.
+
+## 10. Live Sarvam checks
+
+### Live 105B extraction check
+
+`check_sarvam.py` runs six synthetic request cases against the real Sarvam 105B endpoint:
+
+```powershell
+python check_sarvam.py
+```
+
+It requires `SARVAM_API_KEY`, consumes API credits and prints structured results. It creates an in-memory state object only; it does **not** open or modify the SQLite permit database.
+
+The owner reported **6/6 live cases passed** on 25 December 2026:
+- valid request accepted
+- unknown feeder blocked
+- missing pole blocked
+- ambiguous feeder blocked
+- conflicting feeder blocked
+- return wording blocked as a new request
+
+### Live STT and TTS checks
+
+The project owner separately verified:
+- Saaras v4 transcribed a synthetic Telugu voice test.
+- Bulbul v4 Flash generated Telugu speech.
+- Browser playback was audible and the voice response was heard clearly.
+
+These are limited acceptance checks using tested synthetic phrases. They do not establish accuracy across accents, speakers, microphones, noise conditions or all Telugu-English wording. Repeat live checks when changing SDK versions, prompts, models or audio handling.
+
+## 11. API overview
+
+Authenticated routes use:
+
+`Authorization: Bearer <session-token>`
+
+| Method | Route | Access | Purpose |
+| --- | --- | --- | --- |
+| POST | `/login` | Public | Authenticate demo name and PIN |
+| POST | `/logout` | Authenticated | End current session |
+| GET | `/status` | Authenticated | Read current workflow status |
+| POST | `/voice` | Lineman / Crew | Submit WAV speech for the role's permitted workflow |
+| POST | `/clear` | Crew | Confirm only the signed-in crew member |
+| POST | `/decide/approve` | Operator | Explicitly approve a pending request |
+| POST | `/decide/reject` | Operator | Reject a pending request |
+| GET | `/api/operator/permits` | Operator | Read permit history |
+| GET | `/api/operator/feeders` | Operator | Read feeder workflow overview |
+| GET | `/api/operator/audit` | Operator | Read filtered audit projection |
+| GET | `/api/operator/reports/summary` | Operator | Read synthetic summary totals |
+| GET | `/api/operator/reports/permits.csv` | Operator | Export permit history CSV |
+| GET | `/api/operator/reports/audit.csv` | Operator | Export audit CSV |
+
+See [API details](docs/API.md) for response behavior, limits and error codes.
+
+## 12. Security and safety design
+
+Implemented controls include:
+
+- PINs stored as salted scrypt hashes.
+- Five failed PIN attempts trigger a five-minute account lockout.
+- Session tokens expire after 15 minutes; only token hashes are stored.
+- Server-side role checks protect state-changing actions.
+- The authenticated account, not a spoken name or request-body identity, determines who is acting.
+- Audit writes are part of the state-change transaction; an audit failure rolls back the state change.
+- AI extraction can block a request but cannot advance the state machine.
+- Audio uploads are size-checked and WAV-validated.
+- Rate limits and provider error sanitization are applied.
+
+Known limitations include no HTTPS in the local development setup, in-memory rate limits, one current permit, one demo lineman account, and no proof of physical crew presence or actual electrical clearance. Do not expose this development server to the public internet.
+
+**Never interpret `ACTIVE`, `RETURNED`, a feeder-board label, a crew acknowledgment or any dashboard state as permission to energize equipment.** Follow the utility's approved permit, isolation, testing, earthing, communication and restoration procedures independently.
+
+## 13. Current project status and next work
+
+### Completed / demonstrated
+
+- Core deterministic permit workflow and SQLite persistence.
+- PIN authentication, role authorization and append-only audit trail.
+- Telugu-English voice request, read-back and operator approval flow.
+- Individual crew self-confirmation and return workflow.
+- Operator read-only permit history, feeder overview, audit projection, summary and CSV exports.
+- Automated Windows test run: 98 passed.
+- Limited live Sarvam 105B, STT and TTS acceptance checks.
+
+### Remaining Phase 4.4–9 work
+
+The later milestone is **in progress**, not complete. The tracked backlog is:
+
+1. Session-expiry UX: visible countdown/warning and safe handling of an in-progress recording. Keep the server-side 15-minute expiry unchanged unless a separate security decision is made.
+2. Fully integrated operator UI for permit history, feeder board, filters, audit search and export links.
+3. Notification persistence, per-user delivery/read state and notification UI.
+4. Operator-managed user/crew account administration and crew assignment workflows, with audit coverage.
+5. PDF reports and validated report layouts.
+6. Expanded analytics and multi-permit edge-case coverage.
+7. Repeated live Sarvam speech/105B/TTS checks and desktop/mobile manual acceptance.
+
+The current implementation status and acceptance notes are in [Phases 4.4–9 status](docs/PHASES_4_4_TO_9_STATUS.md). Do not mark an item complete without implementation and corresponding tests.
+
+## 14. Documentation
+
+- [Product requirements](docs/PRD.md)
+- [Architecture and state machine](docs/ARCHITECTURE.md)
+- [API reference](docs/API.md)
+- [Database design](docs/DATABASE.md)
+- [Security and safety](docs/SECURITY.md)
+- [Sarvam integration](docs/SARVAM.md)
+- [Development guide](docs/DEVELOPMENT.md)
+- [Testing guide](docs/TESTING.md)
+- [Phase 4 operator dashboard](docs/PHASE4.md)
+- [Phase 4.3 end-to-end workflow](docs/PHASE4_3.md)
+- [Phase 4.4–9 integration status](docs/PHASES_4_4_TO_9_STATUS.md)
+
+## 15. Hackathon demo walkthrough
+
+Use only synthetic data.
+
+1. Start the app and sign in as Demo Lineman.
+2. Say a request such as `Feeder number 2 pole 5 ki LC kavali`.
+3. Read back the exact feeder and pole/section requested by the application.
+4. Sign in as Demo Operator in a separate tab and explicitly approve the request.
+5. Return to the lineman tab and initiate the LC return workflow.
+6. Sign in separately as each demo crew member and submit their own confirmation.
+7. Return to the operator dashboard and inspect the final workflow state and audit sequence.
+
+Try a wrong feeder, missing pole, ambiguous feeder, question, negation and unclear/silent input. Each must fail closed rather than guess or treat uncertainty as confirmation.
+
+---
+
+**Project status:** Local-first hackathon prototype. Public source repository; no production deployment, utility integration, SCADA connection or real electrical control.
