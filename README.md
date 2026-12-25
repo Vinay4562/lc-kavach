@@ -319,7 +319,7 @@ Known limitations include no HTTPS in the local development setup, in-memory rat
 
 The later milestone is **in progress**, not complete. The tracked backlog is:
 
-1. Session-expiry UX implementation is on `main`: visible countdown/warning and active-recording discard on expiry/logout. **Acceptance testing is pending**; keep the server-side 15-minute expiry unchanged.
+1. Session-expiry UX is implemented and owner-reported accepted: visible countdown/warning and active-recording discard on expiry/logout. The server-side 15-minute expiry remains unchanged.
 2. Fully integrated operator UI for permit history, feeder board, filters, audit search and export links.
 3. Notification persistence, per-user delivery/read state and notification UI.
 4. Operator-managed user/crew account administration and crew assignment workflows, with audit coverage.
