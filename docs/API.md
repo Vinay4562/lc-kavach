@@ -25,3 +25,13 @@ Errors: 413 too large, 415 invalid audio, 400, 401 not logged in or expired, 403
 | GET /api/operator/reports/audit.csv | Operator | CSV audit export |
 
 These endpoints are read-only. They do not approve, return, clear, switch, isolate, test, earth, or energize equipment. All data is synthetic.
+
+
+## Notifications API (Phase 5A)
+
+| Method and path | Role | Purpose |
+| --- | --- | --- |
+| GET /api/notifications?limit=50 | Any authenticated role | Return only the caller's notifications and unread count; limit is clamped to 1–100 |
+| POST /api/notifications/{id}/read | Any authenticated role | Mark one of the caller's own notifications as read |
+
+Notification ownership is enforced by the authenticated session. Attempts to access another user's notification return 404. Notification creation is part of the same SQLite transaction as the successful workflow event; if notification persistence fails, the workflow transaction rolls back. Notifications are informational and never change permit state.
