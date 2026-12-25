@@ -8,7 +8,10 @@ Tables: feeders, users, permits, permit_crew, events, sessions. Schema is in sto
 - Ended permits are kept (RETURNED, MISMATCH, CANCELLED, REJECTED)
 - actor_id is the logged-in user; Phase 1 rows have none
 
-
 ## Notifications (Phase 5A)
 
 The `notifications` table stores per-user workflow notifications with optional permit association, kind, safe display title/message, UTC creation time and nullable read time. An index supports per-user chronological retrieval. Notification records are created transactionally with the corresponding authenticated workflow event. Each user can list and mark only their own notifications as read.
+
+## Account lifecycle (Phase 6A)
+
+The `users.active` column is added through an idempotent SQLite schema upgrade with a default of 1, preserving existing account IDs, PIN hashes, salts and permit history. Deactivation invalidates sessions and prevents login. PIN reset replaces the salted scrypt hash, clears lockout state and invalidates sessions. Administrative actions are appended to the immutable `events` audit log; no historical permit or crew rows are rewritten.
