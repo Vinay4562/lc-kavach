@@ -1,0 +1,183 @@
+"""SQLite state and append-only audit log. rules.py still makes every decision."""
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timezone
+
+from rules import CREW, FEEDERS, decide, handle
+
+LIVE = ("READBACK", "APPROVAL", "ACTIVE", "RETURNING", "RETURNED")
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS feeders(id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL, role TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS permits(id INTEGER PRIMARY KEY, feeder_id INTEGER NOT NULL REFERENCES feeders(id),
+  section INTEGER NOT NULL, state TEXT NOT NULL, holder_id INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS permit_crew(permit_id INTEGER NOT NULL REFERENCES permits(id),
+  user_id INTEGER NOT NULL REFERENCES users(id), cleared_at TEXT, PRIMARY KEY(permit_id, user_id));
+CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT, permit_id INTEGER REFERENCES permits(id),
+  actor TEXT NOT NULL, action TEXT NOT NULL, transcript TEXT, from_state TEXT NOT NULL,
+  to_state TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events
+  BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events
+  BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
+"""
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+class Store:
+    def __init__(self, path):
+        self.path = str(path)
+        db = self._connect()
+        try:
+            db.executescript(SCHEMA)
+            for table, column in (("events", "actor_id INTEGER"), ("events", "detail TEXT"), ("users", "pin_hash TEXT"),
+                                  ("users", "salt TEXT"), ("users", "failed INTEGER NOT NULL DEFAULT 0"),
+                                  ("users", "locked_until TEXT")):
+                have = [r[1] for r in db.execute(f"PRAGMA table_info({table})")]
+                if column.split()[0] not in have:
+                    db.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
+        finally:
+            db.close()
+        with self._tx() as db:  # synthetic data only
+            db.executemany("INSERT OR IGNORE INTO feeders VALUES(?,?)",
+                           [(i, names[0]) for i, names in FEEDERS.items()])
+            people = [("Demo Lineman", "lineman"), ("Demo Operator", "operator")]
+            people += [(name, "crew") for name in CREW]
+            db.executemany("INSERT OR IGNORE INTO users(name, role) VALUES(?,?)", people)
+
+    def _connect(self):
+        db = sqlite3.connect(self.path, timeout=5, isolation_level=None)
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute("PRAGMA recursive_triggers=ON")  # stops REPLACE bypassing the delete trigger
+        return db
+
+    @contextmanager
+    def _tx(self):
+        db = self._connect()
+        try:
+            db.execute("BEGIN IMMEDIATE")  # one writer at a time
+            yield db
+            db.execute("COMMIT")
+        except BaseException:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise
+        finally:
+            db.close()
+
+    def _load(self, db):
+        row = db.execute("SELECT id, feeder_id, section, state FROM permits ORDER BY id DESC LIMIT 1").fetchone()
+        if not row or row[3] not in LIVE:
+            return None, {}
+        pid, feeder, section, state = row
+        session = {"state": state, "feeder": feeder, "section": section}
+        if state in ("RETURNING", "RETURNED"):
+            session["cleared"] = [n for (n,) in db.execute(
+                "SELECT u.name FROM permit_crew c JOIN users u ON u.id=c.user_id "
+                "WHERE c.permit_id=? AND c.cleared_at IS NOT NULL ORDER BY c.cleared_at", (pid,))]
+        return pid, session
+
+    def _event(self, db, pid, actor, action, transcript, before, after, actor_id=None):
+        db.execute("INSERT INTO events(permit_id, actor, action, transcript, from_state, to_state, created_at, actor_id) "
+                   "VALUES(?,?,?,?,?,?,?,?)", (pid, actor, action, transcript, before, after, now(), actor_id))
+
+    def _detail(self, db, detail):
+        """Extra audit data as its own event, because events can never be updated."""
+        pid, session = self._load(db)
+        state = session.get("state", "IDLE")
+        db.execute("INSERT INTO events(permit_id, actor, action, from_state, to_state, created_at, detail) "
+                   "VALUES(?,'sarvam-105b','extraction',?,?,?,?)", (pid, state, state, now(), detail))
+
+    def _set_state(self, db, pid, state):
+        db.execute("UPDATE permits SET state=?, updated_at=? WHERE id=?", (state, now(), pid))
+
+    def status(self):
+        db = self._connect()
+        try:
+            return {"state": "IDLE", **self._load(db)[1]}
+        finally:
+            db.close()
+
+    def note(self, action, transcript=None):
+        """Log an attempt that never reached the rules."""
+        with self._tx() as db:
+            pid, session = self._load(db)
+            state = session.get("state", "IDLE")
+            self._event(db, pid, "Demo Lineman", action, transcript, state, state)
+
+    def voice(self, heard):
+        """Internal core with no authorization. The web app uses AuthStore."""
+        with self._tx() as db:
+            return self._voice(db, heard)
+
+    def _voice(self, db, heard, actor="Demo Lineman", actor_id=None, allow=None, gate=None):
+            pid, session = self._load(db)
+            before = session.get("state", "IDLE")
+            cleared = list(session.get("cleared", []))
+            reply = handle(session, heard)
+            if allow and not allow(pid, before, cleared, session):
+                self._event(db, pid, actor, "denied", heard, before, before, actor_id)
+                return None, before
+            detail = None
+            if gate and session.get("state") == "READBACK" and before in ("IDLE", "RETURNED"):
+                veto, detail = gate()
+                if veto:
+                    self._event(db, pid, actor, veto, heard, before, before, actor_id)
+                    self._detail(db, detail)
+                    return ("అభ్యర్థనను నిర్ధారించలేకపోయాను. ఏమీ మారలేదు. ఫీడర్, పోల్ నంబర్ స్పష్టంగా మళ్ళీ చెప్పండి.",
+                            before)
+            after = session.get("state", "IDLE")
+            new_cleared = [n for n in session.get("cleared", []) if n not in cleared]
+
+            if after == "READBACK" and before in ("IDLE", "RETURNED"):
+                stamp = now()
+                pid = db.execute(
+                    "INSERT INTO permits(feeder_id, section, state, holder_id, created_at, updated_at) "
+                    "VALUES(?,?,?,(SELECT id FROM users WHERE name='Demo Lineman'),?,?)",
+                    (session["feeder"], session["section"], after, stamp, stamp)).lastrowid
+                db.executemany("INSERT INTO permit_crew(permit_id, user_id) "
+                               "SELECT ?, id FROM users WHERE name=?", [(pid, n) for n in CREW])
+                action = "request"
+            elif after == before:
+                duplicate = before == "RETURNING" and any(
+                    n in cleared and any(a in heard.lower() for a in CREW[n]) for n in CREW)
+                action = "crew_confirmed" if new_cleared else (
+                    "duplicate_confirmation" if duplicate and reply.startswith(tuple(CREW)) else "blocked")
+            elif after == "IDLE" and before == "RETURNED":
+                action = "blocked"  # the returned permit stays as it is
+            elif after == "IDLE":
+                action = "cancelled" if "రద్దు చేశాను" in reply else "mismatch"
+                self._set_state(db, pid, action.upper())
+            else:
+                action = {"APPROVAL": "readback_ok", "RETURNING": "return_requested",
+                          "RETURNED": "returned"}[after]
+                self._set_state(db, pid, after)
+
+            for name in new_cleared:
+                db.execute("UPDATE permit_crew SET cleared_at=? WHERE permit_id=? AND "
+                           "user_id=(SELECT id FROM users WHERE name=?)", (now(), pid, name))
+            self._event(db, pid, actor, action, heard, before, after, actor_id)
+            if detail:
+                self._detail(db, detail)
+            return reply, after
+
+    def decide(self, action):
+        """Internal core with no authorization. The web app uses AuthStore."""
+        with self._tx() as db:
+            return self._decide(db, action)
+
+    def _decide(self, db, action, actor="Demo Operator", actor_id=None):
+            pid, session = self._load(db)
+            before = session.get("state", "IDLE")
+            ok = action in ("approve", "reject") and decide(session, action == "approve")
+            after = session.get("state", "IDLE")
+            if ok:
+                self._set_state(db, pid, "ACTIVE" if action == "approve" else "REJECTED")
+            label = {"approve": "approval", "reject": "rejection"}.get(action)
+            self._event(db, pid, actor, label if ok else "blocked_decision",
+                        None if ok else action[:40], before, after, actor_id)
+            return ok

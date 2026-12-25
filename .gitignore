@@ -1,0 +1,26 @@
+﻿cd D:\Projects\lc-kavach
+
+@'
+.env
+.env.*
+!.env.example
+
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+
+*.db
+*.sqlite
+*.sqlite3
+*.log
+*.wav
+
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+'@ | Set-Content -Encoding utf8 .gitignore
+gitleaks-report.json
+gitleaks-report.json

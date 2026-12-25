@@ -1,0 +1,147 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LC Kavach | Voice Permit Assistant</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#182b40;background:#f2f6fb}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 15% 10%,#dce9fb 0,transparent 42%),linear-gradient(145deg,#f7f9fc,#edf3fa)}
+.shell{max-width:1040px;margin:auto;padding:28px 24px 48px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0 30px}
+.identity{display:flex;align-items:center;gap:12px}.shield{width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#4387f5,#174fbd);display:grid;place-items:center;color:white;box-shadow:0 8px 20px #1d5ac333}
+.brand{font-size:18px;font-weight:850;color:#102942}.brand-sub{font-size:10px;letter-spacing:.55px;color:#71839a;margin-top:3px}
+#who{width:min(100%,390px)}.login-panel{background:#fff;border:1px solid #e1e8f1;border-radius:20px;padding:25px;box-shadow:0 18px 50px #183b6412;text-align:left}
+.login-heading{display:grid;gap:6px;margin-bottom:20px}.login-eyebrow{font-size:10px;letter-spacing:1.5px;color:#4675b7;font-weight:850}.login-heading strong{font-size:22px;letter-spacing:-.5px;color:#172d46}.login-help{font-size:12px;color:#7b8ba0}
+.login-form{display:grid;gap:8px}.login-form label{font-size:11px;font-weight:800;color:#425870;margin-top:5px}
+.login-form select,.login-form input{width:100%;height:44px;border:1px solid #dbe4ee;border-radius:10px;padding:0 12px;background:#fbfcfe;color:#20364d;font:inherit;font-size:13px;outline:none}
+.login-form select:focus,.login-form input:focus{border-color:#4d83db;box-shadow:0 0 0 3px #4d83db1c}
+.login-submit{width:100%;height:45px;border:0;border-radius:10px;background:linear-gradient(100deg,#2463d8,#174cae);color:#fff;font-weight:800;font-size:13px;margin-top:9px;cursor:pointer;box-shadow:0 7px 16px #1b56b52b}
+.login-submit:disabled{opacity:.65;cursor:wait}.login-submit span{float:right;font-size:17px;line-height:12px}
+.login-message{min-height:16px;margin:0;color:#b33a43;font-size:11px}.login-foot{border-top:1px solid #edf1f6;margin-top:14px;padding-top:13px;color:#8492a3;font-size:10px}.login-lock{color:#26966a;margin-right:6px}
+.session-badge{display:flex;align-items:center;justify-content:flex-end;gap:14px;color:#e4edf8;font-size:12px}.logout-link{background:transparent;border:0;color:#a9c9ff;font:inherit;font-weight:800;cursor:pointer}
+.content{display:grid;grid-template-columns:1fr 390px;gap:50px;align-items:center;min-height:570px}
+.hero{padding:24px 0}.hero-tag{display:inline-flex;padding:7px 11px;border:1px solid #d7e4f4;background:#ffffffb8;border-radius:999px;color:#3d6fae;font-size:10px;font-weight:850;letter-spacing:1px}
+.hero h1{font-size:42px;line-height:1.12;letter-spacing:-1.5px;color:#132d49;margin:18px 0 14px;max-width:560px}.hero p{font-size:14px;line-height:1.8;color:#6d7f94;max-width:510px}
+.hero-note{margin-top:25px;padding:13px 15px;border-left:3px solid #d39a28;background:#fff9e9;color:#765b23;font-size:11px;line-height:1.65;border-radius:0 9px 9px 0}
+#app{text-align:center}.voice-card{background:#fff;border:1px solid #e1e8f1;border-radius:20px;padding:28px 22px;box-shadow:0 18px 50px #183b6412}
+.voice-card h2{margin:0;color:#1b334e;font-size:18px}.voice-card .hint{font-size:11px;color:#8090a3;margin:8px 0 22px}
+#b{width:142px;height:142px;border-radius:50%;border:9px solid #e9f1ff;background:linear-gradient(145deg,#3278e8,#174cae);color:#fff;font-size:14px;font-weight:850;box-shadow:0 12px 26px #1b56b52b;cursor:pointer}
+#b.on{background:linear-gradient(145deg,#d34c56,#a82936);border-color:#ffeded}
+#c{width:auto;height:auto;border-radius:9px;padding:12px 15px;margin-top:12px;background:#e8f6ee;color:#176b49;font-size:12px;font-weight:800;border:1px solid #ccebd9;cursor:pointer}
+#s,#h,#r{font-size:12px;line-height:1.6;color:#64778d;text-align:left;overflow-wrap:anywhere}
+.crew-mark{font-size:9px;letter-spacing:1.6px;font-weight:900;color:#3d6fae;margin-bottom:10px}
+.crew-state{margin:0 auto 16px;padding:12px 14px;border-radius:11px;background:#fff8e7;border:1px solid #f0dfb3;color:#795c20;font-size:12px;line-height:1.6;text-align:left}
+.crew-state.success{background:#eaf7ef;border-color:#c8ead6;color:#176b49}
+.crew-state.neutral{background:#f3f6fa;border-color:#e0e7f0;color:#53677e}
+.voice-instruction{max-width:320px;margin:15px auto 0;color:#71839a;font-size:11px;line-height:1.6}
+#b:disabled{opacity:.6;cursor:wait}
+#s{color:#b23d47;font-weight:700}.result{margin-top:18px;padding:12px;border-radius:10px;background:#f6f8fb;text-align:left}
+.safety{margin-top:22px;font-size:10px;line-height:1.65;color:#8794a4;text-align:center}
+@media(max-width:760px){.shell{padding:16px 18px 32px}.topbar{align-items:flex-start;flex-direction:column;padding-bottom:18px}.content{grid-template-columns:1fr;gap:12px;min-height:0}.hero{padding:12px 0 0}.hero h1{font-size:32px}.hero p{font-size:13px}#who{width:100%}.session-badge{justify-content:flex-start}.voice-card{padding:23px 18px}}
+</style>
+<div class="shell">
+<header class="topbar"><div class="identity"><div class="shield" aria-hidden="true">◇</div><div><div class="brand">LC Kavach</div><div class="brand-sub">VOICE-ASSISTED PERMIT WORKFLOW · PROTOTYPE</div></div></div><div id="who"></div></header>
+<div class="content">
+<section class="hero"><span class="hero-tag">TELUGU + ENGLISH VOICE ASSISTANT</span><h1>Clear communication.<br>Controlled decisions.</h1><p>Capture a synthetic Line Clear request by voice, verify feeder and pole details through read-back, and keep every decision visible to the authorized operator.</p><div class="hero-note"><strong>Safety first:</strong> This prototype does not operate electrical equipment or replace official Line Clear procedures. Voice recognition is not proof of field clearance.</div></section>
+<div id="app" hidden><section class="voice-card">
+<div id="crew-mark" class="crew-mark" hidden>INDIVIDUAL CREW VOICE CONFIRMATION</div>
+<h2 id="voice-title">Voice permit assistant</h2><div class="hint" id="voice-hint">Use a clear voice recording in Telugu or English.</div>
+<div id="crew-state" class="crew-state" hidden aria-live="polite"></div>
+<button id="b" type="button">Tap to talk</button>
+<div id="voice-instruction" class="voice-instruction" hidden></div>
+<button id="c" type="button" hidden>Confirm I am clear</button>
+<div class="result"><p id="s" aria-live="polite"></p><p id="h"></p><p id="r"></p></div>
+</section><div class="safety">Synthetic demonstration data only · No switching, isolation, testing, earthing or energization controls.</div></div>
+</div></div>
+<script src="/auth.js"></script>
+<script>
+const $=id=>document.getElementById(id);let rec,timer,crewPoll,roleNow='lineman',crewStatus=null;
+function setMessage(msg,kind=''){
+  $('crew-state').hidden=!msg;$('crew-state').className='crew-state '+kind;$('crew-state').textContent=msg;
+}
+function renderCrewStatus(data){
+  crewStatus=data;
+  if(data.confirmed){
+    setMessage('Your voice acknowledgment has been recorded. Time: '+new Date(data.confirmed_at).toLocaleString(),'success');
+    $('b').disabled=true;$('b').textContent='Confirmation recorded';
+    $('voice-instruction').textContent='Your account has already confirmed this permit.';
+  }else if(data.confirmation_required){
+    setMessage('LC return is waiting for your individual voice acknowledgment.');
+    $('b').disabled=false;$('b').textContent='Tap to speak';
+    $('voice-instruction').textContent='Say your own name followed by “clear”. For example: “'+data.name+' clear”.';
+  }else{
+    setMessage(data.state==='RETURNED'?'This permit return is already complete.':'No crew confirmation is pending. Wait until the lineman initiates LC return.','neutral');
+    $('b').disabled=true;$('b').textContent='Voice confirmation unavailable';
+    $('voice-instruction').textContent='The microphone becomes available when a return confirmation is pending.';
+  }
+}
+async function refreshCrewStatus(){
+  const r=await api('/crew-status'),j=await r.json();
+  if(!r.ok)throw new Error(j.detail||'Unable to load crew status.');
+  renderCrewStatus(j);
+}
+async function toWav(blob){
+  const ac=new AudioContext();
+  try{
+    const buf=await ac.decodeAudioData(await blob.arrayBuffer());
+    const off=new OfflineAudioContext(1,Math.ceil(buf.duration*16000),16000),src=off.createBufferSource();
+    src.buffer=buf;src.connect(off.destination);src.start();
+    const d=(await off.startRendering()).getChannelData(0),v=new DataView(new ArrayBuffer(44+d.length*2));
+    const str=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+    str(0,'RIFF');v.setUint32(4,36+d.length*2,true);str(8,'WAVEfmt ');v.setUint32(16,16,true);
+    v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);
+    v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,d.length*2,true);
+    d.forEach((x,i)=>v.setInt16(44+i*2,Math.max(-1,Math.min(1,x))*32767,true));
+    return new Blob([v],{type:'audio/wav'});
+  }finally{await ac.close()}
+}
+async function send(chunks){
+  $('s').textContent='Processing your voice…';$('b').disabled=true;
+  try{
+    const f=new FormData();f.append('audio',await toWav(new Blob(chunks)),'speech.wav');
+    const res=await api('/voice',{method:'POST',body:f}),j=await res.json();
+    if(!res.ok)throw new Error(j.detail||'Voice request failed.');
+    $('h').textContent='Heard: '+(j.transcript||'(no speech recognized)');
+    $('r').textContent='Reply: '+(j.reply||'');$('s').textContent='';
+    if(roleNow==='crew'){
+      await refreshCrewStatus();
+      if(!crewStatus.confirmed && j.transcript){
+        setMessage('Not recorded. Please say your own name followed by “clear”: '+who.name+' clear.');
+      }
+    }
+    if(j.audio){try{await new Audio('data:audio/wav;base64,'+j.audio).play()}catch(_){}}
+  }catch(e){$('s').textContent=e.message}
+  finally{$('b').disabled=roleNow==='crew'&&(!crewStatus?.confirmation_required||crewStatus?.confirmed)}
+}
+$('c').onclick=async()=>{
+  if(!confirm('Are you off the line and clear?'))return;
+  try{const r=await api('/clear',{method:'POST'}),j=await r.json();$('s').textContent=r.ok?j.reply:j.detail}
+  catch(e){$('s').textContent=e.message}
+};
+start(['lineman','crew'],async role=>{
+  roleNow=role;
+  if(role==='crew'){
+    $('crew-mark').hidden=false;$('voice-title').textContent='Crew voice confirmation';
+    $('voice-hint').textContent='Speak your individual acknowledgment in Telugu or English.';
+    $('voice-instruction').hidden=false;$('c').hidden=true;
+    try{await refreshCrewStatus()}catch(e){setMessage(e.message)}
+    clearInterval(crewPoll);crewPoll=setInterval(()=>refreshCrewStatus().catch(()=>{}),5000);
+  }else{
+    $('crew-mark').hidden=true;$('voice-title').textContent='Voice permit assistant';
+    $('voice-hint').textContent='Use a clear voice recording in Telugu or English.';
+    $('voice-instruction').hidden=true;$('c').hidden=true;
+    $('b').disabled=false;$('b').textContent='Tap to talk';
+  }
+});
+$('b').onclick=async()=>{
+  if(rec&&rec.state==='recording'){rec.stop();return}
+  if(roleNow==='crew'&&(!crewStatus?.confirmation_required||crewStatus?.confirmed))return;
+  try{
+    if(!navigator.mediaDevices?.getUserMedia)throw new Error('This browser does not support microphone recording.');
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true}),chunks=[];
+    rec=new MediaRecorder(stream);
+    rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    rec.onstop=()=>{clearTimeout(timer);stream.getTracks().forEach(t=>t.stop());$('b').className='';$('b').textContent=roleNow==='crew'?'Processing voice…':'Tap to talk';send(chunks)};
+    rec.start();$('b').className='on';$('b').textContent='Tap to stop';
+    $('h').textContent=$('r').textContent='';$('s').textContent='Listening…';
+    timer=setTimeout(()=>{if(rec&&rec.state==='recording')rec.stop()},12000);
+  }catch(e){$('s').textContent='Microphone unavailable: '+e.message}
+};
+</script>
