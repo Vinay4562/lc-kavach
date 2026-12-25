@@ -79,3 +79,8 @@ Implemented on `main`:
 - No notification operation changes permit state or represents electrical safety clearance.
 
 **Acceptance pending:** run the complete Windows pytest suite, verify API tests and perform a read-only manual role-isolation check. The notification UI, unread badge and notification history are Phase 5B and are not yet implemented.
+
+
+### Phase 5A regression correction (25 December 2026)
+
+The first Windows full-suite run after Phase 5A returned 103 passed and 1 failed. The failure showed that the final crew confirmation can append both `crew_confirmed` and `returned` audit events in one transaction, while the notification router inspected only the first new event. Updated `auth.py` to process every newly appended event in order, so both notifications are persisted. The correction is committed as `0ba83a90c7a24abf8f52f4be549d21153832d274`. **Re-test required; Phase 5A acceptance remains pending until the full Windows suite passes.**
