@@ -220,12 +220,15 @@ class AuthStore(Store):
 
             # a new permit's holder is Demo Lineman, the only lineman account
             reply, state = self._voice(db, heard, name, uid, allow, gate)
-            event = db.execute(
-                "SELECT permit_id, action FROM events WHERE id>? ORDER BY id LIMIT 1",
+            events = db.execute(
+                "SELECT permit_id, action FROM events WHERE id>? ORDER BY id",
                 (previous_event,)
-            ).fetchone()
-            if event and event[0] is not None:
-                pid, action = event
+            ).fetchall()
+            # One workflow operation may append multiple audit events (for example,
+            # the final crew confirmation also transitions the permit to RETURNED).
+            for pid, action in events:
+                if pid is None:
+                    continue
                 if action == "request":
                     self._notify_roles(db, ("operator",), pid, "permit_request",
                                        "New LC request", f"Permit #{pid} is awaiting operator review.")
