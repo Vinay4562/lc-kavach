@@ -50,6 +50,9 @@ class AuthStore(Store):
             """)
             db.execute("CREATE INDEX IF NOT EXISTS notifications_user_created "
                        "ON notifications(user_id, created_at DESC, id DESC)")
+            user_columns = {row[1] for row in db.execute("PRAGMA table_info(users)")}
+            if "active" not in user_columns:
+                db.execute("ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1")
 
     def _notify_users(self, db, user_ids, permit_id, kind, title, message):
         """Persist one private notification per recipient in the workflow transaction."""
@@ -157,6 +160,90 @@ class AuthStore(Store):
             db.execute("DELETE FROM sessions WHERE user_id=?", (row[0],))
             self._log(db, "setup", row[0], "pin_set")
 
+    @staticmethod
+    def _valid_pin(pin):
+        return isinstance(pin, str) and pin.isdigit() and 6 <= len(pin) <= 12
+
+    def accounts_as(self, token):
+        def work(db, uid, name, role):
+            rows = db.execute("SELECT id, name, role, active FROM users ORDER BY role, name").fetchall()
+            return {"items": [{"id": i, "name": n, "role": r, "active": bool(a)}
+                              for i, n, r, a in rows]}
+        return self._run(token, ("operator",), work)
+
+    def create_account_as(self, token, name, role, pin):
+        name = name.strip() if isinstance(name, str) else ""
+        if not name or len(name) > 60 or any(ord(ch) < 32 for ch in name):
+            raise AuthError(422, "Account name must be 1–60 printable characters.")
+        if role not in ("lineman", "crew"):
+            raise AuthError(422, "Only lineman and crew accounts can be created here.")
+        if not self._valid_pin(pin):
+            raise AuthError(422, "PIN must contain 6–12 digits.")
+        salt = secrets.token_hex(16)
+        def work(db, uid, actor, actor_role):
+            try:
+                cur = db.execute(
+                    "INSERT INTO users(name, role, pin_hash, salt, active) VALUES(?,?,?,?,1)",
+                    (name, role, pin_hash(pin, salt), salt)
+                )
+            except Exception as exc:
+                if "UNIQUE" in str(exc).upper():
+                    raise AuthError(409, "An account with that name already exists.")
+                raise
+            self._log(db, actor, uid, "account_created")
+            return {"id": cur.lastrowid, "name": name, "role": role, "active": True}
+        return self._run(token, ("operator",), work)
+
+    def deactivate_account_as(self, token, account_id):
+        def work(db, uid, actor, actor_role):
+            row = db.execute("SELECT id, name, role, active FROM users WHERE id=?", (account_id,)).fetchone()
+            if not row:
+                raise AuthError(404, "Account not found.")
+            target_id, target_name, target_role, active = row
+            if not active:
+                return {"id": target_id, "active": False}
+            if target_role == "operator":
+                count = db.execute(
+                    "SELECT COUNT(*) FROM users WHERE role='operator' AND active=1"
+                ).fetchone()[0]
+                if count <= 1:
+                    raise AuthError(409, "The last active operator cannot be deactivated.")
+            live = db.execute(
+                "SELECT 1 FROM permits WHERE holder_id=? AND state IN "
+                "('READBACK','APPROVAL','ACTIVE','RETURNING') LIMIT 1", (target_id,)
+            ).fetchone()
+            assigned = db.execute(
+                "SELECT 1 FROM permits p JOIN permit_crew c ON c.permit_id=p.id "
+                "WHERE c.user_id=? AND p.state IN ('READBACK','APPROVAL','ACTIVE','RETURNING') LIMIT 1",
+                (target_id,)
+            ).fetchone()
+            if live or assigned:
+                raise AuthError(409, "Account is assigned to an active permit. Complete the workflow before deactivation.")
+            db.execute("UPDATE users SET active=0 WHERE id=?", (target_id,))
+            db.execute("DELETE FROM sessions WHERE user_id=?", (target_id,))
+            self._log(db, actor, uid, "account_deactivated")
+            return {"id": target_id, "active": False}
+        return self._run(token, ("operator",), work)
+
+    def reset_account_pin_as(self, token, account_id, pin):
+        if not self._valid_pin(pin):
+            raise AuthError(422, "PIN must contain 6–12 digits.")
+        salt = secrets.token_hex(16)
+        def work(db, uid, actor, actor_role):
+            row = db.execute("SELECT id, active FROM users WHERE id=?", (account_id,)).fetchone()
+            if not row:
+                raise AuthError(404, "Account not found.")
+            if not row[1]:
+                raise AuthError(409, "Cannot reset the PIN of a deactivated account.")
+            db.execute(
+                "UPDATE users SET pin_hash=?, salt=?, failed=0, locked_until=NULL WHERE id=?",
+                (pin_hash(pin, salt), salt, account_id)
+            )
+            db.execute("DELETE FROM sessions WHERE user_id=?", (account_id,))
+            self._log(db, actor, uid, "account_pin_reset")
+            return {"id": account_id, "pin_reset": True, "sessions_invalidated": True}
+        return self._run(token, ("operator",), work)
+
     def _log(self, db, actor, actor_id, action):
         pid, session = self._load(db)
         state = session.get("state", "IDLE")
@@ -165,14 +252,17 @@ class AuthStore(Store):
     def login(self, name, pin):
         error = token = None
         with self._tx() as db:
-            row = db.execute("SELECT id, name, role, pin_hash, salt, failed, locked_until "
+            row = db.execute("SELECT id, name, role, pin_hash, salt, failed, locked_until, active "
                              "FROM users WHERE name=?", (name,)).fetchone()
             if not row or not row[3]:
                 self._log(db, "anonymous", None, "login_failed")
                 error = AuthError(401, "Wrong name or PIN.")
             else:
-                uid, name, role, stored, salt, failed, locked = row
-                if locked and datetime.fromisoformat(locked) > utcnow():
+                uid, name, role, stored, salt, failed, locked, active = row
+                if not active:
+                    self._log(db, name, uid, "login_inactive")
+                    error = AuthError(401, "Account is inactive. Contact an operator.")
+                elif locked and datetime.fromisoformat(locked) > utcnow():
                     self._log(db, name, uid, "login_locked")
                     error = AuthError(429, "Account locked. Try again later.")
                 elif not hmac.compare_digest(pin_hash(pin, salt), stored):
@@ -200,6 +290,11 @@ class AuthStore(Store):
             self._log(db, "anonymous", None, "unauthenticated")
             return None, AuthError(401, "Please log in.")
         uid, name, role, expires = row
+        active = db.execute("SELECT active FROM users WHERE id=?", (uid,)).fetchone()[0]
+        if not active:
+            db.execute("DELETE FROM sessions WHERE token_hash=?", (digest(token),))
+            self._log(db, name, uid, "session_inactive")
+            return None, AuthError(401, "Account is inactive. Contact an operator.")
         if datetime.fromisoformat(expires) <= utcnow():
             self._log(db, name, uid, "session_expired")
             return None, AuthError(401, "Session expired. Log in again.")
