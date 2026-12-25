@@ -265,8 +265,8 @@ class AuthStore(Store):
                 db.execute("INSERT INTO permit_crew(permit_id,user_id) VALUES(?,?)",(pid,account_id))
             names=", ".join(n for _,n,_ in sorted(rows,key=lambda x:x[1]))
             self._log_admin_detail(db,actor,uid,"crew_assignment_updated",f"permit_id={pid}; assigned_account_ids={','.join(map(str,sorted(new_ids)))}; added={','.join(map(str,sorted(added)))}; removed={','.join(map(str,sorted(removed)))}")
-            if added:
-                self._notify_users(db,added,pid,"crew_assigned","Assigned to an LC permit",f"You have been assigned to synthetic permit #{pid}.")
+            if added or removed:
+                self._notify_users(db,new_ids,pid,"crew_assigned","Assigned to an LC permit",f"You are on the crew roster for synthetic permit #{pid}.")
             if removed:
                 self._notify_users(db,removed,pid,"crew_unassigned","Removed from an LC permit",f"You are no longer assigned to synthetic permit #{pid}.")
             return {"permit_id":pid,"state":state,"assigned":[{"id":i,"name":n} for i,n,_ in sorted(rows,key=lambda x:x[1])]}
@@ -410,6 +410,11 @@ class AuthStore(Store):
             if state != "RETURNING":
                 self._log(db, name, uid, "blocked")
                 return None, state
+            pid = self._load(db)[0]
+            assigned = db.execute("SELECT 1 FROM permit_crew WHERE permit_id=? AND user_id=?", (pid, uid)).fetchone()
+            if not assigned:
+                self._log_admin_detail(db, name, uid, "crew_confirmation_blocked_unassigned", f"permit_id={pid}; reason=not_assigned")
+                return "You are not assigned to this permit.", state
             previous_event = db.execute("SELECT COALESCE(MAX(id),0) FROM events").fetchone()[0]
             reply, after = self._voice(db, f"{name} clear", name, uid)
             self._notify_workflow_events(db, previous_event)
