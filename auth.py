@@ -291,6 +291,15 @@ class AuthStore(Store):
             return {"id": account_id, "pin_reset": True, "sessions_invalidated": True}
         return self._run(token, ("operator",), work)
 
+    def operator_event_as(self, token, action):
+        """Write a fixed operator audit event without storing user-supplied text."""
+        allowed = {"mayura_translation_completed"}
+        if action not in allowed:
+            raise AuthError(422, "Unsupported operator audit event.")
+        def work(db, uid, actor, role):
+            self._log_admin_detail(db, actor, uid, action, "provider=mayura:v1; content=not_stored")
+        return self._run(token, ("operator",), work)
+
     def _log(self, db, actor, actor_id, action):
         pid, session = self._load(db)
         state = session.get("state", "IDLE")

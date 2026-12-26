@@ -4,6 +4,7 @@ import sqlite3
 from dotenv import load_dotenv
 from fastapi import Body, Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field
 from sarvamai import SarvamAI
 import extraction
 from auth import AuthError, AuthStore
@@ -260,3 +261,55 @@ def export_audit(token: str = Depends(require("operator"))):
     body = _operator_read(token, reporting.audit_csv)
     return Response(body, media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": "attachment; filename=lc-kavach-audit.csv"})
+
+
+# Mayura translation is operator-only, advisory text assistance. It never touches permit state.
+import translation
+
+class TranslationRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+    source_language_code: str = Field(default="auto", max_length=8)
+    target_language_code: str = Field(min_length=5, max_length=5)
+    mode: str = Field(default="formal", max_length=32)
+    output_script: str = Field(default="fully-native", max_length=32)
+    numerals_format: str = Field(default="international", max_length=16)
+    speaker_gender: str | None = Field(default=None, max_length=6)
+
+@app.get("/api/operator/translation/config")
+def operator_translation_config(token: str = Depends(require("operator"))):
+    enabled = os.getenv("LC_MAYURA_ENABLED", "off").strip().lower() in {"1", "true", "on", "yes"}
+    return {"enabled": enabled, "model": translation.MODEL,
+            "languages": translation.LANGUAGES, "source_languages": translation.SOURCE_LANGUAGES,
+            "modes": sorted(translation.MODES), "output_scripts": sorted(translation.OUTPUT_SCRIPTS),
+            "numerals_formats": sorted(translation.NUMERALS_FORMATS), "max_characters": 1000}
+
+@app.post("/api/operator/translate")
+def operator_translate(payload: TranslationRequest, token: str = Depends(require("operator"))):
+    # Validate enums before making a billable provider call.
+    if payload.source_language_code not in translation.SOURCE_LANGUAGES:
+        raise HTTPException(422, "Unsupported source language.")
+    if payload.target_language_code not in translation.LANGUAGES:
+        raise HTTPException(422, "Unsupported target language.")
+    if payload.source_language_code == payload.target_language_code:
+        raise HTTPException(422, "Source and target languages must differ.")
+    if payload.mode not in translation.MODES:
+        raise HTTPException(422, "Unsupported translation style.")
+    if payload.output_script not in translation.OUTPUT_SCRIPTS:
+        raise HTTPException(422, "Unsupported output script.")
+    if payload.numerals_format not in translation.NUMERALS_FORMATS:
+        raise HTTPException(422, "Unsupported numeral format.")
+    if payload.speaker_gender is not None and payload.speaker_gender not in translation.SPEAKER_GENDERS:
+        raise HTTPException(422, "Unsupported speaker gender.")
+    if not payload.text.strip() or "\x00" in payload.text:
+        raise HTTPException(422, "Enter non-empty text without null characters.")
+    try:
+        result = translation.translate_text(
+            text=payload.text.strip(), source_language_code=payload.source_language_code,
+            target_language_code=payload.target_language_code, mode=payload.mode,
+            output_script=payload.output_script, numerals_format=payload.numerals_format,
+            speaker_gender=payload.speaker_gender)
+    except translation.TranslationUnavailable as exc:
+        raise HTTPException(503, str(exc)) from None
+    # Record only that an operator used translation. Never persist the text or result.
+    store.operator_event_as(token, "mayura_translation_completed")
+    return result

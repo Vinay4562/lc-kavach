@@ -90,6 +90,7 @@ footer{margin-top:22px;text-align:center;color:#8a97a6;font-size:10px;line-heigh
    <button type="button" class="section-tab" data-panel="audit-panel">Audit log</button>
    <button type="button" class="section-tab" data-panel="reports-panel">Reports</button>
    <button type="button" class="section-tab" data-panel="accounts-panel">Account management</button>
+   <button type="button" class="section-tab" data-panel="translation-panel">Mayura translation</button>
   </nav>
   <section id="overview-panel" class="section-panel active">
    <section class="metrics" aria-label="Permit summary">
@@ -137,6 +138,24 @@ footer{margin-top:22px;text-align:center;color:#8a97a6;font-size:10px;line-heigh
     <div class="export-row"><button class="approve" type="button" onclick="savePermitCrew()">Save crew assignment</button></div>
     <div id="permit-crew-error" class="error" role="alert"></div><div id="permit-crew-message" role="status" aria-live="polite"></div>
 
+   </section>
+  </section>
+  <section id="translation-panel" class="section-panel" hidden>
+   <section class="card">
+    <div class="card-head"><div><h2 class="card-title">Mayura translation</h2><div class="card-kicker">Operator-only · manual text input · display-only assistance</div></div><span id="translation-status" class="pill">Checking configuration</span></div>
+    <div class="safety" style="margin:0 0 16px"><strong>Safety boundary:</strong> Translation is advisory only. It does not read or update permit fields, interpret clearance, approve requests, or return an LC. Verify important wording with the speaker and follow the authorized utility procedure.</div>
+    <label style="display:grid;gap:6px;color:#61748a;font-size:11px;font-weight:750;margin-bottom:12px">Text to translate<textarea id="translation-input" maxlength="1000" rows="5" placeholder="Paste a short message for translation…" style="width:100%;border:1px solid #dce5ef;border-radius:10px;padding:12px;font:inherit;font-size:13px;resize:vertical"></textarea></label>
+    <div class="filters" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+     <label>Source language<select id="translation-source"><option value="auto">Auto detect</option></select></label>
+     <label>Target language<select id="translation-target"><option value="te-IN">Telugu</option></select></label>
+     <label>Translation style<select id="translation-mode"><option value="formal">Formal</option><option value="modern-colloquial">Modern colloquial</option><option value="classic-colloquial">Classic colloquial</option><option value="code-mixed">Code-mixed</option></select></label>
+     <label>Output script<select id="translation-script"><option value="fully-native">Native script</option><option value="roman">Roman</option><option value="spoken-form-in-native">Spoken form in native script</option></select></label>
+     <label>Numerals<select id="translation-numerals"><option value="international">International (0–9)</option><option value="native">Native numerals</option></select></label>
+     <label>Speaker gender (optional)<select id="translation-gender"><option value="">Not specified</option><option value="Male">Male</option><option value="Female">Female</option></select></label>
+    </div>
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><span id="translation-count" class="card-kicker">0 / 1,000 characters</span><button id="translation-submit" class="approve" type="button" onclick="runTranslation()" disabled>Translate text</button></div>
+    <div id="translation-error" class="error" role="alert"></div>
+    <div id="translation-result-wrap" hidden style="margin-top:16px;border:1px solid #dce8f5;border-radius:12px;padding:15px;background:#f8fafd"><div class="card-head"><h3 class="card-title">Translated text</h3><button class="refresh" type="button" onclick="copyTranslation()">Copy translation</button></div><div id="translation-result" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.7;color:#20364f"></div><div id="translation-meta" class="card-kicker" style="margin-top:10px"></div></div>
    </section>
   </section>
   <section id="reports-panel" class="section-panel" hidden>
@@ -190,10 +209,41 @@ let permitRows=[],auditRows=[];
 function showPanel(id){
  document.querySelectorAll('.section-tab').forEach(b=>b.classList.toggle('active',b.dataset.panel===id));
  document.querySelectorAll('.section-panel').forEach(p=>{const active=p.id===id;p.hidden=!active;p.classList.toggle('active',active)});
- if(id==='permits-panel')loadPermits();if(id==='feeders-panel')loadFeeders();if(id==='audit-panel')loadAudit();if(id==='reports-panel')loadReports();if(id==='accounts-panel')loadAccounts();
+ if(id==='permits-panel')loadPermits();if(id==='feeders-panel')loadFeeders();if(id==='audit-panel')loadAudit();if(id==='reports-panel')loadReports();if(id==='accounts-panel')loadAccounts();if(id==='translation-panel')loadTranslationConfig();
 }
 document.querySelectorAll('.section-tab').forEach(b=>b.addEventListener('click',()=>showPanel(b.dataset.panel)));
 async function getJson(url){const r=await api(url);if(!r.ok){let j={};try{j=await r.json()}catch{}throw new Error(j.detail||'Request failed ('+r.status+')')}return r.json()}
+
+let translationValue='';
+$('translation-input').addEventListener('input',()=>{$('translation-count').textContent=$('translation-input').value.length+' / 1,000 characters'});
+async function loadTranslationConfig(){
+ $('translation-error').textContent='';$('translation-submit').disabled=true;$('translation-status').textContent='Checking configuration';
+ try{
+  const d=await getJson('/api/operator/translation/config');
+  const source=$('translation-source'),target=$('translation-target');
+  source.innerHTML=Object.entries(d.source_languages).map(([code,name])=>'<option value="'+esc(code)+'">'+esc(name)+'</option>').join('');
+  target.innerHTML=Object.entries(d.languages).map(([code,name])=>'<option value="'+esc(code)+'">'+esc(name)+'</option>').join('');target.value='te-IN';
+  $('translation-status').textContent=d.enabled?'Mayura enabled':'Disabled by configuration';$('translation-status').className='pill '+(d.enabled?'good':'warn');
+  $('translation-submit').disabled=!d.enabled;
+  if(!d.enabled)$('translation-error').textContent='Mayura is safely disabled. Enable LC_MAYURA_ENABLED=on on the server after configuring SARVAM_API_KEY.';
+ }catch(e){$('translation-status').textContent='Unavailable';$('translation-status').className='pill danger';$('translation-error').textContent=e.message||'Translation configuration could not be loaded.'}
+}
+async function runTranslation(){
+ const text=$('translation-input').value.trim();$('translation-error').textContent='';$('translation-result-wrap').hidden=true;
+ if(!text){$('translation-error').textContent='Enter text to translate.';return}
+ if(text.length>1000){$('translation-error').textContent='Text must be 1,000 characters or fewer.';return}
+ const button=$('translation-submit');button.disabled=true;button.textContent='Translating…';
+ try{
+  const payload={text,source_language_code:$('translation-source').value,target_language_code:$('translation-target').value,mode:$('translation-mode').value,output_script:$('translation-script').value,numerals_format:$('translation-numerals').value};
+  if($('translation-gender').value)payload.speaker_gender=$('translation-gender').value;
+  const r=await api('/api/operator/translate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const d=await r.json();if(!r.ok)throw new Error(d.detail||'Translation failed.');
+  translationValue=d.translated_text;$('translation-result').textContent=translationValue;$('translation-result-wrap').hidden=false;
+  $('translation-meta').textContent='Mayura · '+(d.source_language_code||payload.source_language_code)+' → '+d.target_language_code+' · Display-only';
+ }catch(e){$('translation-error').textContent=e.message||'Translation failed. No permit data was changed.'}
+ finally{button.textContent='Translate text';button.disabled=$('translation-status').textContent!=='Mayura enabled'}
+}
+async function copyTranslation(){if(!translationValue)return;try{await navigator.clipboard.writeText(translationValue);$('translation-error').textContent='Translation copied.'}catch(_){$('translation-error').textContent='Clipboard access is unavailable in this browser.'}}
 function stateTag(s){return '<span class="state-tag '+pillClass(s)+'">'+esc(s||'—')+'</span>'}
 function renderPermitTable(){
  const q=$('permit-search').value.trim().toLowerCase(),st=$('permit-state').value;

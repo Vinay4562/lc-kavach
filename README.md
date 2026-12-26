@@ -11,7 +11,7 @@
 
 **Demo access:** Demo PINs are shared privately with judges and are intentionally not published in this repository.
 
-**Sarvam models demonstrated:** Saaras v4 (speech-to-text), Bulbul v4 Flash (text-to-speech), and Sarvam 105B (structured request extraction).
+**Sarvam models integrated:** Saaras v4 (speech-to-text), Bulbul v4 Flash (text-to-speech), Sarvam 105B (structured request extraction), and Mayura v1 (operator-only advisory translation; feature flag disabled by default).
 
 > **Safety notice:** LC Kavach is a hackathon/research prototype using synthetic feeder, pole and crew data. It is not an electrical safety system and must not replace approved utility procedures. It does not connect to SCADA or utility infrastructure and cannot switch, isolate, test, earth, energize or certify any equipment as safe.
 
@@ -57,6 +57,7 @@ Questions, negations, silence and unclear speech must not be treated as positive
 | Authentication | PIN login, salted scrypt hashes, hashed session tokens and role checks |
 | Speech-to-text | Sarvam Saaras v4, code-mixed mode, Telugu locale |
 | Structured request extraction | Sarvam 105B through Chat Completions V2 |
+| Operator text translation | Sarvam Mayura v1, advisory-only and disabled by default |
 | Text-to-speech | Sarvam Bulbul v4 Flash |
 | Browser UI | HTML, CSS and JavaScript under `static/` |
 | Tests | pytest, FastAPI TestClient and mocked provider tests |
@@ -81,6 +82,7 @@ lc-kavach/
 ├── auth.py                # PIN authentication, sessions and role checks
 ├── rules.py               # Deterministic parsing and permit state machine
 ├── extraction.py          # Sarvam 105B structured extraction and validation
+├── translation.py         # Mayura advisory translation wrapper
 ├── store.py               # SQLite persistence and audit events
 ├── security.py            # Security helpers
 ├── reporting.py           # Operator reporting projections and exports
@@ -160,6 +162,8 @@ The committed `.env.example` is a template only:
 
 ```dotenv
 SARVAM_API_KEY=paste_your_key_here
+LC_MAYURA_ENABLED=off
+RATE_TRANSLATE_PER_MIN=10
 ```
 
 Set the real value only in your ignored local `.env` file.
@@ -177,6 +181,8 @@ Optional settings documented by the application include:
 | `TTS_MODEL` | Override the default TTS model |
 | `TTS_SPEAKER` | Override the default TTS speaker |
 | `EXTRACTION` | Set to `off` to disable 105B extraction and use deterministic rules only |
+| `LC_MAYURA_ENABLED` | Set to `on` to enable operator-only Mayura translation; defaults to `off` |
+| `RATE_TRANSLATE_PER_MIN` | Mayura translation requests per minute per client address; defaults to `10` |
 
 Do not assume an unset optional variable has a particular value; inspect the application defaults before changing deployment configuration.
 

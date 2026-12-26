@@ -72,7 +72,8 @@ class Guard:
         ip = (scope.get("client") or ("unknown",))[0]
         path = scope["path"]
         group, env, default = {"/login": ("login", "RATE_LOGIN_PER_MIN", 10),
-                               "/voice": ("voice", "RATE_VOICE_PER_MIN", 20)}.get(
+                               "/voice": ("voice", "RATE_VOICE_PER_MIN", 20),
+                               "/api/operator/translate": ("translation", "RATE_TRANSLATE_PER_MIN", 10)}.get(
             path, ("api", "RATE_API_PER_MIN", 240))
         if not self.limiter.allow((ip, group), setting(env, default)):
             response = JSONResponse({"detail": "Too many requests. Wait a minute."}, 429, {"Retry-After": "60"})

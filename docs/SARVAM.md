@@ -30,3 +30,19 @@
 - With `EXTRACTION=off`, only the word list and parser check what was said
 - Not used for read-back, approval, return or crew confirmation
 - Tested feeders are made up; noise and different speakers are untested
+
+
+## Mayura translation (operator-only, advisory)
+
+- Model: `mayura:v1`, using the official Python SDK call `client.text.translate(...)` and the `POST /translate` API.
+- Feature flag: `LC_MAYURA_ENABLED=off` by default. Set to `on` only after a Sarvam key is configured server-side.
+- Authentication: operator role required for both configuration and translation endpoints.
+- Input cap: 1,000 characters. Supported source values are `auto` and Mayura's 11 documented language codes; target must be one of those 11 codes.
+- Supported modes: `formal`, `modern-colloquial`, `classic-colloquial`, `code-mixed`. Script and numeral choices are validated against the documented options.
+- Provider timeout: 12 seconds per request; automatic retries disabled to avoid repeated billable requests.
+- Rate limit: `RATE_TRANSLATE_PER_MIN`, default 10 requests per minute per client address/process.
+- Audit: successful use records only `mayura_translation_completed`, provider name and `content=not_stored`. Source and translated text are not written to the audit log.
+- The endpoint does not read or write permit fields or invoke the state machine. Translation is display-only and must be independently checked. It cannot approve, reject, return, confirm clearance or establish electrical safety.
+- Automated tests mock the provider. A live test requires the operator to enable the feature and use an authorized Sarvam key; no live provider call is claimed by this test suite.
+
+Official references: [Mayura model](https://docs.sarvam.ai/api/api-guides-tutorials/models/mayura), [Text translation API](https://docs.sarvam.ai/api/api-guides-tutorials/text-processing/translation), [SDK timeouts and retries](https://docs.sarvam.ai/api/getting-started/sdks).
