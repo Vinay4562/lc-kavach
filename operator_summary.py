@@ -60,10 +60,22 @@ class SummaryUnavailable(Exception):
         "UNKNOWN_ERROR",
     }
 
-    def __init__(self, category="UNKNOWN_ERROR"):
+    def __init__(self, category="UNKNOWN_ERROR", diagnostic_code=None):
         self.category = (
             category if isinstance(category, str) and category in self.CATEGORIES
             else "UNKNOWN_ERROR"
+        )
+        allowed_diagnostics = {
+            "SNAPSHOT_JSON_INVALID", "SNAPSHOT_STRUCTURE_INVALID",
+            "UNSUPPORTED_DATE", "INCONSISTENCY_TERM", "RETURN_CONFIRMATION_STATE",
+            "RETURN_CONFIRMATION_COUNT", "RETURN_CONFIRMATION_WORDING",
+            "REVIEW_FLAG_UNGROUNDED", "MISMATCH_NOT_SURFACED",
+            "DUPLICATE_REVIEW_FINDING", "EMPTY_PERMIT_COUNT",
+            "EMPTY_AUDIT_COUNT", "SAFETY_DISCLAIMER_MISSING",
+            "GROUNDING_OTHER",
+        }
+        self.diagnostic_code = (
+            diagnostic_code if diagnostic_code in allowed_diagnostics else None
         )
         super().__init__(
             "AI summary is temporarily unavailable. No permit data was changed."
@@ -261,6 +273,24 @@ def summarize(client, snapshot):
     try:
         _validate_grounding(result, snapshot)
     except Exception as exc:
-        raise SummaryUnavailable("GROUNDING_REJECTION") from exc
+        reason_codes = {
+            "snapshot must be a JSON object": "SNAPSHOT_JSON_INVALID",
+            "summary contains a date not present in the snapshot": "UNSUPPORTED_DATE",
+            "summary invents a timestamp or data inconsistency": "INCONSISTENCY_TERM",
+            "return confirmations may only be discussed for RETURNING permits": "RETURN_CONFIRMATION_STATE",
+            "summary omits the exact missing return-confirmation count": "RETURN_CONFIRMATION_COUNT",
+            "summary does not clearly describe missing confirmations": "RETURN_CONFIRMATION_WORDING",
+            "null review flag must not be presented as missing information": "REVIEW_FLAG_UNGROUNDED",
+            "recorded mismatch must be surfaced for human review": "MISMATCH_NOT_SURFACED",
+            "duplicate human-review finding for the same permit": "DUPLICATE_REVIEW_FINDING",
+            "empty snapshot summary must explicitly report zero permits": "EMPTY_PERMIT_COUNT",
+            "empty snapshot summary must explicitly report zero audit events": "EMPTY_AUDIT_COUNT",
+            "required field-safety disclaimer is missing": "SAFETY_DISCLAIMER_MISSING",
+        }
+        diagnostic = reason_codes.get(
+            str(exc),
+            "SNAPSHOT_STRUCTURE_INVALID" if isinstance(exc, ValueError) else "GROUNDING_OTHER",
+        )
+        raise SummaryUnavailable("GROUNDING_REJECTION", diagnostic) from exc
 
     return result
