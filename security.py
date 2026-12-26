@@ -88,6 +88,8 @@ def _rate_bucket(path):
         return ("voice", "RATE_VOICE_PER_MIN", 20)
     if path == "/api/operator/translate":
         return ("translation", "RATE_TRANSLATE_PER_MIN", 10)
+    if path == "/api/operator/document-check":
+        return ("document_ai", "RATE_DOCUMENT_PER_MIN", 10)
     if path in {
         "/api/operator/reports/permits.csv",
         "/api/operator/reports/audit.csv",
@@ -141,6 +143,20 @@ def log_operator_summary_error(stage, error):
             log.error("%s failed [%s:%s] (%s)", stage, category, diagnostic, error_type)
             return
     log.error("%s failed [%s] (%s)", stage, category, error_type)
+
+
+def log_document_ai_error(stage, error):
+    """Log only allowlisted Document AI error code and exception type; never log document text."""
+    allowed = {
+        "DISABLED", "NOT_CONFIGURED", "QUOTA_EXHAUSTED",
+        "PROVIDER_ERROR", "TIMEOUT", "JOB_REJECTED", "INVALID_RESPONSE",
+    }
+    code = getattr(error, "code", "PROVIDER_ERROR")
+    if not isinstance(code, str) or code not in allowed:
+        code = "PROVIDER_ERROR"
+    cause = error.__cause__
+    error_type = type(cause).__name__ if cause is not None else type(error).__name__
+    log.error("%s failed [%s] (%s)", stage, code, error_type)
 
 
 def wav_problem(data):
@@ -232,7 +248,12 @@ class Guard:
         if method not in {"POST", "PUT", "PATCH"}:
             return await self.app(scope, receive, send_with_headers)
 
-        limit = setting("MAX_AUDIO_BYTES", 1_000_000) + 10_000 if path == "/voice" else 10_000
+        if path == "/voice":
+            limit = setting("MAX_AUDIO_BYTES", 1_000_000) + 10_000
+        elif path == "/api/operator/document-check":
+            limit = setting("MAX_DOCUMENT_BYTES", 5_000_000) + 64_000
+        else:
+            limit = 10_000
         declared = raw_headers.get("content-length")
         if declared:
             try:

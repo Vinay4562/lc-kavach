@@ -134,7 +134,8 @@ def searchable_audit(db, q=None, action=None, actor=None, permit_id=None,
     items = [dict(id=r[0], permit_id=r[1], actor=r[2], action=r[3],
                   from_state=r[4], to_state=r[5], created_at=r[6],
                   detail=r[7] if (str(r[3]).startswith("account_deactivation_blocked_")
-                                  or str(r[3]).startswith("crew_assignment_")) else None)
+                                  or str(r[3]).startswith("crew_assignment_")
+                                  or str(r[3]).startswith("document_ai_check_")) else None)
              for r in rows]
     return {"items": items, "total": total, "limit": limit, "offset": offset}
 
@@ -161,7 +162,8 @@ def permit_timeline(db, permit_id):
         "events": [dict(id=e[0], actor=e[1], action=e[2], from_state=e[3],
                         to_state=e[4], created_at=e[5],
                         detail=e[6] if (str(e[2]).startswith("account_deactivation_blocked_")
-                                        or str(e[2]).startswith("crew_assignment_")) else None)
+                                        or str(e[2]).startswith("crew_assignment_")
+                                        or str(e[2]).startswith("document_ai_check_")) else None)
                    for e in events],
         "scope": "SYNTHETIC_DEMO_ONLY",
         "electrical_safety_assessment": False,

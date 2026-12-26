@@ -58,6 +58,7 @@ Questions, negations, silence and unclear speech must not be treated as positive
 | Speech-to-text | Sarvam Saaras v4, code-mixed mode, Telugu or Hindi locale |
 | Structured request extraction | Sarvam 105B through Chat Completions V2 |
 | Operator text translation | Sarvam Mayura v1, advisory-only and disabled by default |
+| Operator document cross-check | Sarvam Document AI (`sarvam-vision-v1`), advisory-only and disabled by default |
 | Text-to-speech | Sarvam Bulbul v4 Flash (Telugu and Hindi voices) |
 | Browser UI | HTML, CSS and JavaScript under `static/` |
 | Tests | pytest, FastAPI TestClient and mocked provider tests |
@@ -70,6 +71,7 @@ The current defaults documented and exercised by the project are:
 - **Text-to-speech:** `bulbul:v4-flash`, with `language_code=te-IN` or `hi-IN`. The documented Telugu speaker default is `kavitha_te_conversation`; the Hindi speaker default is `aparna_hi_customer`.
 - **Structured extraction:** `sarvam-105b` through `POST /v2/chat/completions`.
 - **Translation:** `mayura:v1` through the Sarvam text-translation API, exposed in the authenticated operator dashboard as an advisory translation tool.
+- **Document AI cross-check:** `sarvam-vision-v1` through `client.doc_ai.extract` (`/doc-ai/v1/`), exposed in the operator dashboard **Document AI** tab as an advisory-only cross-check against the active/pending synthetic permit (`LC_DOCUMENT_AI_ENABLED=off` by default).
 
 The Sarvam API key is read server-side from `SARVAM_API_KEY`. Never put it in browser code, commit it, paste it into an issue, or share it in screenshots. Live provider calls use API credits.
 
@@ -84,6 +86,7 @@ lc-kavach/
 ├── rules.py               # Deterministic parsing and permit state machine
 ├── extraction.py          # Sarvam 105B structured extraction and validation
 ├── translation.py         # Mayura advisory translation wrapper
+├── document_ai.py         # Sarvam Document AI (sarvam-vision-v1) advisory cross-check
 ├── store.py               # SQLite persistence and audit events
 ├── security.py            # Security helpers
 ├── reporting.py           # Operator reporting projections and exports
@@ -185,6 +188,12 @@ Optional settings documented by the application include:
 | `EXTRACTION` | Set to `off` to disable 105B extraction and use deterministic rules only |
 | `LC_MAYURA_ENABLED` | Set to `on` to enable operator-only Mayura translation; defaults to `off` |
 | `RATE_TRANSLATE_PER_MIN` | Mayura translation requests per minute per client address; defaults to `10` |
+| `LC_DOCUMENT_AI_ENABLED` | Set to `on` to enable operator-only Sarvam Document AI cross-check; defaults to `off` |
+| `RATE_DOCUMENT_PER_MIN` | Document AI cross-check requests per minute per client address; defaults to `10` |
+| `MAX_DOCUMENT_BYTES` | Maximum uploaded synthetic document size in bytes; defaults to `5000000` (5 MB) |
+| `MAX_DOCUMENT_PAGES` | Maximum PDF pages accepted for Document AI; defaults to `5` |
+| `DOCUMENT_AI_MIN_CONFIDENCE` | Minimum confidence threshold (`0`–`1`) for required fields; defaults to `0.6` |
+| `DOCUMENT_AI_POLL_TIMEOUT_SECONDS` | Bounded polling timeout in seconds for Document AI jobs; defaults to `45` |
 
 Do not assume an unset optional variable has a particular value; inspect the application defaults before changing deployment configuration.
 
@@ -308,6 +317,9 @@ Authenticated routes use:
 | GET | `/api/operator/reports/summary` | Operator | Read synthetic summary totals |
 | GET | `/api/operator/reports/permits.csv` | Operator | Export permit history CSV |
 | GET | `/api/operator/reports/audit.csv` | Operator | Export audit CSV |
+| GET | `/api/operator/document-ai/config` | Operator | Read Document AI configuration and limits |
+| GET | `/api/operator/document-ai/sample/{kind}` | Operator | Download synthetic matching or mismatched sample PDF |
+| POST | `/api/operator/document-check` | Operator | Advisory cross-check of uploaded synthetic LC form vs latest permit |
 
 See [API details](docs/API.md) for response behavior, limits and error codes.
 

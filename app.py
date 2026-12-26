@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from sarvamai import SarvamAI
 import extraction
 from auth import AuthError, AuthStore
-from security import Guard, RateLimiter, is_https_request, log_operator_summary_error, log_provider_error, setting, wav_problem
+from security import Guard, RateLimiter, is_https_request, log_document_ai_error, log_operator_summary_error, log_provider_error, setting, wav_problem
 
 SESSION_COOKIE = "lc_session"
 CSRF_COOKIE = "lc_csrf"
@@ -422,6 +422,137 @@ def generate_operator_ai_summary(token: str = Depends(require("operator"))):
 
 # Mayura translation is operator-only, advisory text assistance. It never touches permit state.
 import translation
+import document_ai
+
+
+def _latest_permit_for_doc_check(db):
+    row = db.execute(
+        "SELECT p.id, p.feeder_id, f.name, p.section, p.state, p.created_at "
+        "FROM permits p JOIN feeders f ON f.id=p.feeder_id "
+        "ORDER BY p.id DESC LIMIT 1"
+    ).fetchone()
+    if not row:
+        return None, []
+    pid, feeder_id, feeder_name, section, state, created_at = row
+    crew = [
+        name for (name,) in db.execute(
+            "SELECT u.name FROM permit_crew c JOIN users u ON u.id=c.user_id "
+            "WHERE c.permit_id=? ORDER BY u.name", (pid,)
+        ).fetchall()
+    ]
+    return {
+        "id": pid,
+        "feeder_id": feeder_id,
+        "feeder_name": feeder_name,
+        "section": section,
+        "state": state,
+        "created_at": created_at,
+    }, crew
+
+
+@app.get("/api/operator/document-ai/config")
+def operator_document_ai_config(token: str = Depends(require("operator"))):
+    return {
+        "enabled": document_ai.is_enabled(),
+        "model": document_ai.MODEL,
+        "max_bytes": document_ai.max_bytes(),
+        "max_pages": document_ai.max_pages(),
+        "accepted_types": sorted(document_ai.ALLOWED_EXTENSIONS),
+        "languages": document_ai.SUPPORTED_LANGUAGES,
+        "min_confidence": document_ai.min_confidence(),
+        "scope": "SYNTHETIC_DEMO_ONLY",
+    }
+
+
+@app.get("/api/operator/document-ai/sample/{kind}")
+def operator_document_ai_sample(kind: str, token: str = Depends(require("operator"))):
+    if kind not in {"matching", "mismatch"}:
+        raise HTTPException(404, "Sample not found.")
+    permit, crew = _operator_read(token, _latest_permit_for_doc_check)
+    body = document_ai.build_synthetic_sample_pdf(kind, permit, crew)
+    return Response(
+        body,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename=synthetic-lc-{kind}.pdf"},
+    )
+
+
+@app.post("/api/operator/document-check")
+def operator_document_check(
+    file: UploadFile = File(...),
+    language: str = Form("en-IN"),
+    token: str = Depends(require("operator")),
+):
+    if not document_ai.is_enabled():
+        try:
+            file.file.close()
+        except Exception:
+            pass
+        raise HTTPException(503, "Document AI cross-check is disabled by server configuration.")
+    if language not in document_ai.SUPPORTED_LANGUAGES:
+        try:
+            file.file.close()
+        except Exception:
+            pass
+        raise HTTPException(422, "Unsupported document language.")
+
+    limit = document_ai.max_bytes()
+    try:
+        data = file.file.read(limit + 1)
+    finally:
+        try:
+            file.file.close()
+        except Exception:
+            pass
+
+    try:
+        meta = document_ai.validate_upload(
+            data, file.filename, file.content_type,
+            size_limit=limit, page_limit=document_ai.max_pages(),
+        )
+    except document_ai.DocumentValidationError as exc:
+        raise HTTPException(exc.status, str(exc)) from None
+
+    permit, assigned_crew = _operator_read(token, _latest_permit_for_doc_check)
+    try:
+        extracted = document_ai.extract_document(
+            data,
+            meta["canonical_filename"],
+            meta["media_type"],
+            language=language,
+            timeout=setting("SARVAM_TIMEOUT_SECONDS", 15),
+        )
+    except document_ai.DocumentAIUnavailable as exc:
+        log_document_ai_error("document_ai", exc)
+        raise HTTPException(exc.status, str(exc)) from None
+
+    comparison = document_ai.compare_with_permit(extracted, permit, assigned_crew)
+    audit_detail = (
+        f"provider={document_ai.MODEL}; verdict={comparison['verdict']}; "
+        f"matched={','.join(comparison['matched_fields']) or 'none'}; "
+        f"mismatched={','.join(comparison['mismatched_fields']) or 'none'}; "
+        f"missing={','.join(comparison['missing_fields']) or 'none'}; content=not_stored"
+    )
+    store.operator_event_as(token, "document_ai_check_completed", detail=audit_detail)
+
+    return {
+        "model": document_ai.MODEL,
+        "scope": "SYNTHETIC_DEMO_ONLY",
+        "verdict": comparison["verdict"],
+        "reasons": comparison["reasons"],
+        "field_checks": comparison["field_checks"],
+        "pages_total": extracted.get("pages_total") or meta["estimated_pages"],
+        "job_status": extracted.get("job_status", "completed"),
+        "permit_ref": (
+            {"id": permit["id"], "state": permit["state"],
+             "feeder_name": permit["feeder_name"], "feeder_id": permit["feeder_id"],
+             "section": permit["section"]}
+            if permit else None
+        ),
+        "advisory_only": True,
+        "electrical_safety_assessment": False,
+        "content_stored": False,
+    }
 
 class TranslationRequest(BaseModel):
     text: str = Field(min_length=1, max_length=1000)

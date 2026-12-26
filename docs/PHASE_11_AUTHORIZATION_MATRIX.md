@@ -44,5 +44,8 @@ Authentication supports:
 | `/api/operator/translate` | POST | Yes (+ CSRF if cookie) | `operator` | `401` | `403` (`422` bad enums, `429` rate limit, `503` disabled) | Text not persisted; audits `mayura_translation_completed` (`content=not_stored`) |
 | `/api/operator/ai-summary/config` | GET | Yes | `operator` | `401` | `403` | Disabled by default (`LC_OPERATOR_AI_SUMMARY_ENABLED=off`) |
 | `/api/operator/ai-summary` | POST | Yes (+ CSRF if cookie) | `operator` | `401` | `403` (`429` rate limit, `503` disabled/unavailable) | Read-only bounded snapshot; strict schema + grounding validation |
+| `/api/operator/document-ai/config` | GET | Yes | `operator` | `401` | `403` | Disabled by default (`LC_DOCUMENT_AI_ENABLED=off`); returns limits and languages |
+| `/api/operator/document-ai/sample/{kind}` | GET | Yes | `operator` | `401` | `403` (`404` invalid kind) | Watermarked synthetic demo PDF (`matching` or `mismatch`); `no-store` |
+| `/api/operator/document-check` | POST | Yes (+ CSRF if cookie) | `operator` | `401` | `403` (`413`/`415`/`422` upload fail, `429` rate limit, `503` disabled) | Magic-byte checked in-memory upload; never changes permit state; audits metadata only (`content=not_stored`) |
 
 Note: FastAPI OpenAPI docs (`/docs`, `/redoc`, `/openapi.json`) are intentionally disabled (`docs_url=None, redoc_url=None, openapi_url=None`).

@@ -82,7 +82,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media(min-width:901px) and (min-height:600px){
   body{height:100dvh;min-height:0;overflow:hidden}
   main{min-height:0;overflow:hidden;padding:18px 28px 12px}
-  .section-panel.active{flex:1 1 auto;min-height:0;height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#9aacc1 #edf2f7;padding:0 8px 14px 0}
+  #app{overflow:hidden}
+  .section-panel.active{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#9aacc1 #edf2f7;padding:0 8px 14px 0}
   .section-panel.active .audit-list,#overview-panel.active .audit-list,#timeline-content{max-height:none;overflow:visible;overscroll-behavior:auto;padding-right:0}
   footer{flex:0 0 auto;margin-top:6px;padding:4px 0 0}
 }
@@ -219,6 +220,32 @@ textarea.field-input{height:auto;min-height:120px;padding:12px;resize:vertical;l
 .ai-summary-card ul{margin:0;padding-left:20px;display:grid;gap:6px}
 .timeline-box{margin-top:16px;border-color:#c8dcf6;background:#f9fcff}
 
+/* Document AI cross-check */
+.doc-ai-samples{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.doc-ai-samples .refresh{min-height:42px}
+.doc-ai-controls{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(200px,.6fr);gap:12px;margin:0 0 6px;align-items:start}
+.doc-ai-file-input{width:100%;min-width:0;height:46px;min-height:46px;border:1px dashed #9fb6cf;border-radius:11px;padding:6px 10px;background:#f8fbff;color:#172d46;font:inherit;font-size:13px;cursor:pointer;display:flex;align-items:center}
+.doc-ai-file-input::file-selector-button{font:inherit;font-size:12.5px;font-weight:750;border:1px solid #c4d6ec;border-radius:8px;background:#fff;color:#1f3b5b;padding:5px 11px;margin-right:10px;cursor:pointer;min-height:30px}
+.doc-ai-file-meta{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border:1px solid #cfe0f5;border-radius:12px;background:#f5f9ff;margin:10px 0 12px}
+.doc-ai-file-info{min-width:0;overflow-wrap:anywhere}
+.doc-ai-file-name{font-size:13.5px;font-weight:750;color:#132d49;overflow-wrap:anywhere}
+.doc-ai-file-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.doc-ai-file-actions{display:flex;gap:8px;flex-wrap:wrap}
+.doc-ai-file-actions button{min-height:40px;padding:8px 12px;font-size:12.5px}
+.doc-ai-submit-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.doc-ai-submit-row .approve{min-height:46px;padding:11px 20px;font-size:14px}
+.doc-ai-verdict{border-radius:14px;padding:16px 18px;border:1px solid var(--line);margin-bottom:14px;display:grid;gap:8px}
+.doc-ai-verdict.is-match{background:var(--green-bg);border-color:#9ed7be;color:#0e4f35}
+.doc-ai-verdict.is-blocked{background:var(--red-bg);border-color:#e9b3b8;color:#7f1f28}
+.doc-ai-verdict-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.doc-ai-verdict-title{margin:0;font-size:17px;font-weight:850;letter-spacing:-.2px}
+.doc-ai-verdict ul{margin:0;padding-left:20px;display:grid;gap:4px;font-size:13px;line-height:1.5}
+.doc-ai-results{margin-top:16px}
+.doc-ai-note{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.4}
+.doc-ai-note:empty{display:none}
+.doc-ai-guidance{font-size:12px;color:var(--muted);margin:0 0 12px;line-height:1.45}
+.state-tag.info{background:#eaf1fb;color:#1d4e97}
+
 /* Accessible masked PIN reset modal (replaces plaintext window.prompt). */
 .modal-backdrop{position:fixed;inset:0;z-index:1100;background:rgba(11,32,56,.48);backdrop-filter:blur(2px);display:grid;place-items:center;padding:16px}
 .modal-backdrop[hidden]{display:none!important}
@@ -252,7 +279,7 @@ footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;lin
 
 /* Phones & narrow viewports (<= 767px): table rows become clean mobile cards */
 @media(max-width:767px){
-  .filters,.audit-filters,.translation-grid{grid-template-columns:1fr}
+  .filters,.audit-filters,.translation-grid,.doc-ai-controls{grid-template-columns:1fr}
   .filters input,.filters select,.translation-grid select,.field-input{font-size:16px;height:46px;min-height:46px}
   .feeder-grid{grid-template-columns:1fr}
   .report-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -296,7 +323,10 @@ footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;lin
   .event-time{grid-column:2;text-align:left;white-space:normal}
   .actions button{flex:1 1 140px}
   .translate-action-bar{flex-direction:column;align-items:stretch}
-  .translate-action-bar button,#ai-summary-submit,.export-row-single button{width:100%;min-height:46px}
+  .translate-action-bar button,#ai-summary-submit,.export-row-single button,.doc-ai-samples button,.doc-ai-submit-row button{width:100%;min-height:46px}
+  .doc-ai-file-meta{flex-direction:column;align-items:stretch}
+  .doc-ai-file-actions{display:grid;grid-template-columns:1fr 1fr}
+  .doc-ai-file-actions button{min-height:44px}
   .export-row{grid-template-columns:1fr}
 }
 
@@ -379,6 +409,7 @@ footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;lin
       <button type="button" role="tab" aria-selected="false" aria-controls="accounts-panel" class="section-tab" data-panel="accounts-panel" data-label="Account management">Account management</button>
       <button type="button" role="tab" aria-selected="false" aria-controls="translation-panel" class="section-tab" data-panel="translation-panel" data-label="Mayura translation">Mayura translation</button>
       <button type="button" role="tab" aria-selected="false" aria-controls="ai-summary-panel" class="section-tab" data-panel="ai-summary-panel" data-label="AI summary">AI summary</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="document-ai-panel" class="section-tab" data-panel="document-ai-panel" data-label="Document AI">Document AI</button>
     </nav>
 
     <section id="overview-panel" role="tabpanel" class="section-panel active">
@@ -546,6 +577,54 @@ footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;lin
       </section>
     </section>
 
+    <section id="document-ai-panel" role="tabpanel" class="section-panel" hidden>
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Document AI cross-check (advisory)</h2>
+            <div class="card-kicker">Sarvam Vision (sarvam-vision-v1) · synthetic LC permit verification · never changes permit state</div>
+          </div>
+          <span id="doc-ai-status" class="pill">Checking configuration</span>
+        </div>
+        <div class="safety" style="margin:0 0 16px"><div><strong>Synthetic demo only:</strong> Upload only clearly invented synthetic LC permit documents. Never upload real utility permits, customer records, credentials or personal data. Uploaded files are processed in memory and are not stored.</div></div>
+        <div class="doc-ai-samples">
+          <button id="doc-ai-sample-match" class="refresh" type="button" onclick="downloadDocSample('matching')">Download matching sample PDF</button>
+          <button id="doc-ai-sample-mismatch" class="refresh" type="button" onclick="downloadDocSample('mismatch')">Download mismatched sample PDF</button>
+        </div>
+        <div class="doc-ai-controls">
+          <div class="field-label">
+            <label for="doc-ai-file">Synthetic permit form</label>
+            <input id="doc-ai-file" class="doc-ai-file-input" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg">
+          </div>
+          <label class="field-label">Document language
+            <select id="doc-ai-language" class="field-input" style="height:46px;min-height:46px">
+              <option value="en-IN">English</option>
+              <option value="hi-IN">Hindi</option>
+              <option value="te-IN">Telugu</option>
+              <option value="indic">Auto Indic / mixed</option>
+            </select>
+          </label>
+        </div>
+        <div id="doc-ai-guidance" class="doc-ai-guidance">Accepted: PDF, PNG, or JPEG · Max 5.0 MB · Max 5 pages. Nothing is uploaded until you click Check document.</div>
+        <div id="doc-ai-file-meta" class="doc-ai-file-meta" hidden>
+          <div class="doc-ai-file-info">
+            <div id="doc-ai-file-name" class="doc-ai-file-name"></div>
+            <div id="doc-ai-file-sub" class="doc-ai-file-sub"></div>
+          </div>
+          <div class="doc-ai-file-actions">
+            <button id="doc-ai-replace" class="refresh" type="button" onclick="$('doc-ai-file').click()">Replace</button>
+            <button id="doc-ai-remove" class="reject" type="button" onclick="clearDocAiFile()">Remove</button>
+          </div>
+        </div>
+        <div class="doc-ai-submit-row">
+          <button id="doc-ai-submit" class="approve" type="button" onclick="runDocumentCheck()" disabled>Check document</button>
+          <span id="doc-ai-progress" class="card-kicker" aria-live="polite"></span>
+        </div>
+        <div id="doc-ai-error" class="error" role="alert"></div>
+        <div id="doc-ai-results" class="doc-ai-results" hidden></div>
+      </section>
+    </section>
+
     <section id="translation-panel" role="tabpanel" class="section-panel" hidden>
       <section class="card">
         <div class="card-head">
@@ -704,6 +783,7 @@ function showPanel(id){
   if(id==='accounts-panel')loadAccounts();
   if(id==='translation-panel')loadTranslationConfig();
   if(id==='ai-summary-panel')loadOperatorSummaryConfig();
+  if(id==='document-ai-panel')loadDocumentAiConfig();
 }
 document.querySelectorAll('.section-tab').forEach(b=>b.addEventListener('click',()=>showPanel(b.dataset.panel)));
 async function getJson(url){const r=await api(url);if(!r.ok){let j={};try{j=await r.json()}catch{}throw new Error(j.detail||'Request failed ('+r.status+')')}return r.json()}
@@ -736,6 +816,217 @@ async function runOperatorSummary(){
     const meta=document.createElement('div');meta.className='card-kicker';meta.style.marginTop='6px';meta.textContent='Sarvam-105B · synthetic demo data · advisory only · not a safety assessment';root.appendChild(meta);root.hidden=false;
   }catch(e){$('ai-summary-error').textContent=e.message||'Summary generation failed. No permit data was changed.'}
   finally{button.textContent='Generate AI summary';button.disabled=$('ai-summary-status').textContent!=='Sarvam-105B enabled'}
+}
+
+let docAiConfig={enabled:false,max_bytes:5000000,max_pages:5,accepted_types:['.jpeg','.jpg','.pdf','.png']};
+let docAiFile=null,docAiBusy=false,docAiTimer=null,docAiStartMs=0;
+function formatBytes(n){
+  const v=Number(n)||0;
+  if(v<1024)return v+' B';
+  if(v<1024*1024)return (v/1024).toFixed(1)+' KB';
+  return (v/(1024*1024)).toFixed(2)+' MB';
+}
+function stopDocAiTimer(){
+  if(docAiTimer!==null){clearInterval(docAiTimer);docAiTimer=null}
+}
+function syncDocAiSubmit(){
+  const btn=$('doc-ai-submit');
+  if(!btn)return;
+  btn.disabled=!docAiConfig.enabled||!docAiFile||docAiBusy;
+}
+function setDocAiError(msg,info=false){
+  const err=$('doc-ai-error');
+  err.classList.toggle('is-info',Boolean(info&&msg));
+  err.textContent=msg||'';
+}
+function clearDocAiFile(){
+  docAiFile=null;
+  const input=$('doc-ai-file');if(input)input.value='';
+  $('doc-ai-file-meta').hidden=true;
+  $('doc-ai-file-name').textContent='';
+  $('doc-ai-file-sub').textContent='';
+  $('doc-ai-results').hidden=true;
+  $('doc-ai-results').replaceChildren();
+  if(docAiConfig.enabled)setDocAiError('');
+  syncDocAiSubmit();
+}
+function validateLocalDocFile(file){
+  if(!file)return 'Select a synthetic PDF, PNG, or JPEG document.';
+  if(file.size<=0)return 'The selected file is empty.';
+  const maxB=Number(docAiConfig.max_bytes)||5000000;
+  if(file.size>maxB)return 'File exceeds the maximum allowed size of '+(maxB/1000000).toFixed(1)+' MB.';
+  const name=String(file.name||'').toLowerCase();
+  const dot=name.lastIndexOf('.');
+  const ext=dot>=0?name.slice(dot):'';
+  const allowed=Array.isArray(docAiConfig.accepted_types)?docAiConfig.accepted_types:['.pdf','.png','.jpg','.jpeg'];
+  if(!allowed.includes(ext))return 'Only PDF, PNG, and JPEG (.pdf, .png, .jpg, .jpeg) documents are accepted.';
+  return '';
+}
+$('doc-ai-file').addEventListener('change',e=>{
+  const picked=e.target.files&&e.target.files[0];
+  $('doc-ai-results').hidden=true;
+  $('doc-ai-results').replaceChildren();
+  if(!picked){clearDocAiFile();return}
+  const err=validateLocalDocFile(picked);
+  if(err){
+    docAiFile=null;
+    e.target.value='';
+    $('doc-ai-file-meta').hidden=true;
+    setDocAiError(err,false);
+    syncDocAiSubmit();
+    return;
+  }
+  docAiFile=picked;
+  $('doc-ai-file-name').textContent=picked.name;
+  $('doc-ai-file-sub').textContent=formatBytes(picked.size)+' · Ready to check (not yet uploaded)';
+  $('doc-ai-file-meta').hidden=false;
+  if(docAiConfig.enabled)setDocAiError('');
+  syncDocAiSubmit();
+});
+async function loadDocumentAiConfig(){
+  const status=$('doc-ai-status');
+  status.textContent='Checking configuration';status.className='pill';
+  setDocAiError('');
+  try{
+    const d=await getJson('/api/operator/document-ai/config');
+    docAiConfig=d;
+    const mb=(Number(d.max_bytes||5000000)/1000000).toFixed(1);
+    const pages=Number(d.max_pages||5);
+    $('doc-ai-guidance').textContent='Accepted: PDF, PNG, or JPEG · Max '+mb+' MB · Max '+pages+' pages. Nothing is uploaded until you click Check document.';
+    if(d.languages&&typeof d.languages==='object'){
+      const sel=$('doc-ai-language'),prior=sel.value;
+      sel.innerHTML=Object.entries(d.languages).map(([code,name])=>'<option value="'+esc(code)+'">'+esc(name)+'</option>').join('');
+      if(Object.prototype.hasOwnProperty.call(d.languages,prior))sel.value=prior;
+    }
+    status.textContent=d.enabled?'Document AI enabled':'Disabled by configuration';
+    status.className='pill '+(d.enabled?'good':'warn');
+    if(!d.enabled){
+      setDocAiError('Document AI cross-check is safely disabled. Set LC_DOCUMENT_AI_ENABLED=on on the server after configuring SARVAM_API_KEY. Sample PDFs can still be downloaded for preview.',true);
+    }
+  }catch(e){
+    docAiConfig={...docAiConfig,enabled:false};
+    status.textContent='Unavailable';status.className='pill danger';
+    setDocAiError(e.message||'Configuration could not be loaded.',false);
+  }finally{syncDocAiSubmit()}
+}
+async function downloadDocSample(kind){
+  if(kind!=='matching'&&kind!=='mismatch')return;
+  if(docAiConfig.enabled)setDocAiError('');
+  try{
+    const r=await api('/api/operator/document-ai/sample/'+kind);
+    if(!r.ok){let j={};try{j=await r.json()}catch{}throw new Error(j.detail||'Sample PDF download failed.')}
+    const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download='synthetic-lc-'+kind+'.pdf';document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch(e){setDocAiError(e.message||'Sample PDF download failed.',false)}
+}
+function docStatusMeta(st){
+  if(st==='MATCH')return {cls:'good',text:'MATCH'};
+  if(st==='MISMATCH')return {cls:'danger',text:'MISMATCH'};
+  if(st==='LOW_CONFIDENCE')return {cls:'warn',text:'LOW CONFIDENCE'};
+  if(st==='ADVISORY')return {cls:'info',text:'ADVISORY'};
+  return {cls:'warn',text:'MISSING'};
+}
+function renderDocumentAiResult(d){
+  const root=$('doc-ai-results');
+  root.replaceChildren();
+  const isMatch=d.verdict==='MATCH';
+  const verdictBox=document.createElement('div');
+  verdictBox.className='doc-ai-verdict '+(isMatch?'is-match':'is-blocked');
+  const head=document.createElement('div');head.className='doc-ai-verdict-head';
+  const title=document.createElement('h3');title.className='doc-ai-verdict-title';
+  title.textContent=isMatch?'Verdict: MATCH — required fields match recorded permit':'Verdict: BLOCKED — discrepancy or missing data found';
+  const badge=document.createElement('span');badge.className='state-tag '+(isMatch?'good':'danger');badge.textContent=isMatch?'MATCH':'BLOCKED';
+  head.append(title,badge);verdictBox.appendChild(head);
+  const sub=document.createElement('div');sub.style.fontSize='12.5px';
+  const pref=d.permit_ref;
+  const permitLine=pref?('Compared against Permit #'+pref.id+' ('+pref.feeder_name+' #'+pref.feeder_id+', Pole '+pref.section+', state '+pref.state+')'):'No active or pending voice permit recorded';
+  sub.textContent=permitLine+' · Pages: '+String(d.pages_total??'—')+' · Model: '+String(d.model||'sarvam-vision-v1')+(d.job_status==='partially_completed'?' · Partial extraction':'');
+  verdictBox.appendChild(sub);
+  if(Array.isArray(d.reasons)&&d.reasons.length){
+    const ul=document.createElement('ul');
+    for(const r of d.reasons){const li=document.createElement('li');li.textContent=r;ul.appendChild(li)}
+    verdictBox.appendChild(ul);
+  }
+  root.appendChild(verdictBox);
+
+  const wrap=document.createElement('div');wrap.className='table-wrap cardify';
+  const table=document.createElement('table');table.className='data-table responsive-table';
+  const thead=document.createElement('thead');
+  thead.innerHTML='<tr><th>Field</th><th>Rule</th><th>Extracted</th><th>Recorded</th><th>Confidence</th><th>Status</th></tr>';
+  table.appendChild(thead);
+  const tbody=document.createElement('tbody');
+  for(const c of (d.field_checks||[])){
+    const tr=document.createElement('tr');
+    const makeCell=(label,node)=>{
+      const td=document.createElement('td');td.setAttribute('data-label',label);
+      const span=document.createElement('span');span.className='cell-val';span.appendChild(node);
+      td.appendChild(span);return td;
+    };
+    const fieldWrap=document.createElement('div');
+    const fieldName=document.createElement('strong');fieldName.textContent=c.label||c.field;
+    fieldWrap.appendChild(fieldName);
+    if(c.note){const note=document.createElement('div');note.className='doc-ai-note';note.textContent=c.note;fieldWrap.appendChild(note)}
+    const ruleTag=document.createElement('span');ruleTag.className='state-tag '+(c.required?'warn':'info');ruleTag.textContent=c.required?'Required':'Advisory';
+    const extNode=document.createTextNode(c.extracted||'—');
+    const recNode=document.createTextNode(c.recorded||'—');
+    const confNode=document.createTextNode(typeof c.confidence==='number'?Math.round(c.confidence*100)+'%':'—');
+    const sm=docStatusMeta(c.status);
+    const stTag=document.createElement('span');stTag.className='state-tag '+sm.cls;stTag.textContent=sm.text;
+    tr.append(
+      makeCell('Field',fieldWrap),
+      makeCell('Rule',ruleTag),
+      makeCell('Extracted',extNode),
+      makeCell('Recorded',recNode),
+      makeCell('Confidence',confNode),
+      makeCell('Status',stTag)
+    );
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);wrap.appendChild(table);root.appendChild(wrap);
+
+  const safety=document.createElement('div');safety.className='safety';safety.style.margin='14px 0 0';
+  const sText=document.createElement('div');
+  const sBold=document.createElement('strong');sBold.textContent='Advisory cross-check only. ';
+  sText.append(sBold,document.createTextNode('This does not approve, return, or clear a permit and is not proof of electrical safety. Uploaded file content was not stored.'));
+  safety.appendChild(sText);root.appendChild(safety);
+  root.hidden=false;
+}
+async function runDocumentCheck(){
+  if(docAiBusy||!docAiConfig.enabled)return;
+  if(!docAiFile){setDocAiError('Select a synthetic PDF, PNG, or JPEG document first.',false);return}
+  const localErr=validateLocalDocFile(docAiFile);
+  if(localErr){setDocAiError(localErr,false);return}
+  docAiBusy=true;syncDocAiSubmit();
+  $('doc-ai-replace').disabled=true;$('doc-ai-remove').disabled=true;$('doc-ai-file').disabled=true;
+  setDocAiError('');$('doc-ai-results').hidden=true;$('doc-ai-results').replaceChildren();
+  docAiStartMs=Date.now();
+  const btn=$('doc-ai-submit');btn.textContent='Checking…';
+  $('doc-ai-progress').textContent='Submitting to Sarvam Document AI… 0s';
+  stopDocAiTimer();
+  docAiTimer=setInterval(()=>{
+    const secs=Math.floor((Date.now()-docAiStartMs)/1000);
+    $('doc-ai-progress').textContent='Processing with Sarvam Document AI… '+secs+'s';
+  },1000);
+  try{
+    const form=new FormData();
+    form.append('file',docAiFile);
+    form.append('language',$('doc-ai-language').value||'en-IN');
+    const r=await api('/api/operator/document-check',{method:'POST',body:form});
+    let d={};try{d=await r.json()}catch{}
+    if(!r.ok)throw new Error(d.detail||'Document AI check failed ('+r.status+').');
+    renderDocumentAiResult(d);
+    $('doc-ai-progress').textContent='Completed in '+Math.max(1,Math.round((Date.now()-docAiStartMs)/1000))+'s · File not stored';
+  }catch(e){
+    $('doc-ai-progress').textContent='';
+    if(!authExpired)setDocAiError(e.message||'Document AI check failed. No permit data was changed.',false);
+  }finally{
+    stopDocAiTimer();
+    docAiBusy=false;
+    btn.textContent='Check document';
+    $('doc-ai-replace').disabled=false;$('doc-ai-remove').disabled=false;$('doc-ai-file').disabled=false;
+    syncDocAiSubmit();
+  }
 }
 
 let translationValue='';
@@ -946,7 +1237,7 @@ async function downloadPdf(kind){
     const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='lc-kavach-'+kind+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }catch(e){$('report-error').textContent=e.message}
 }
-registerSessionCleanup(()=>{if(dashboardPoll){clearInterval(dashboardPoll);dashboardPoll=null}closePinModal()});
+registerSessionCleanup(()=>{if(dashboardPoll){clearInterval(dashboardPoll);dashboardPoll=null}stopDocAiTimer();closePinModal()});
 let auditSearchTimer=null;
 $('permit-search').addEventListener('input',renderPermitTable);
 $('permit-state').addEventListener('change',renderPermitTable);
