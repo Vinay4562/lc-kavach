@@ -26,7 +26,9 @@ SYSTEM = (
     "switching or energization. Never recommend approval, rejection, return, clearance or operational "
     "action. Pending items may only describe recorded workflow states or missing individual crew "
     "confirmations for permits whose workflow_state is RETURNING. A zero clear-confirmation count "
-    "on an ACTIVE or MISMATCH permit is not a missing return confirmation. "
+    "on an ACTIVE or MISMATCH permit does not represent a pending acknowledgement. "
+    "When permit_states has no RETURNING permits, do not mention returning-stage confirmations "
+    "at all, not even to state that none apply. "
     "The recorded_review_flag value null means no recorded review flag; it is not missing data. "
     "Only describe a mismatch when workflow_state is MISMATCH or recorded_review_flag explicitly "
     "contains RECORDED_MISMATCH_STATE. Do not invent causes, inconsistencies, missing fields, or "
@@ -37,9 +39,9 @@ SYSTEM = (
     "Do not present this sample total as a "
     "database-wide total. When permit_count is zero, explicitly state zero permits. Describe "
     "audit events according to audit_event_count, which may be nonzero even when "
-"there are no permits. Human review items must point only to a recorded MISMATCH "
-"state or an explicit "
-    "incomplete recorded workflow fact, not prescribe actions. "
+    "there are no permits. Human review items must include every permit whose workflow_state is MISMATCH "
+    "(or recorded_review_flag is RECORDED_MISMATCH_STATE), explicitly naming the permit ID "
+    "and MISMATCH state, or an explicit incomplete recorded workflow fact; never prescribe actions. "
     "Use at most one human-review item per permit; do not repeat "
     "the same permit finding in different wording. "
     "If no items exist, return empty arrays. "
@@ -244,6 +246,134 @@ def _validate_grounding(result: OperatorSummary, snapshot: str) -> None:
         raise ValueError("required field-safety disclaimer is missing")
 
 
+_PERMIT_ID_RE = re.compile(r"\bpermit\s+#?(\d+)\b", re.IGNORECASE)
+_MAX_REVIEW_ITEMS = 8
+
+
+def _mismatch_finding(permit_id: int) -> str:
+    return (
+        f"Permit #{permit_id} has a recorded MISMATCH workflow state and requires "
+        "human review of the recorded workflow information."
+    )
+
+
+def _mismatch_overflow_note(omitted_count: int, total_count: int) -> str:
+    return (
+        f"Additional {omitted_count} recorded MISMATCH permit(s) (total {total_count}) "
+        "are not listed individually due to the 8-item display limit. "
+        "Review permit history for the complete list."
+    )
+
+
+def _ensure_mismatch_review_items(result: OperatorSummary, snapshot: str) -> OperatorSummary:
+    """Deterministically ensure recorded MISMATCH permits appear in human_review_items.
+
+    Preserves valid AI items and never deletes duplicate permit findings emitted by the model
+    so DUPLICATE_REVIEW_FINDING validation remains strict. Handles >8 items explicitly.
+    """
+    try:
+        data = json.loads(snapshot)
+    except Exception:
+        return result
+    if not isinstance(data, dict):
+        return result
+    try:
+        _validate_snapshot(data)
+    except ValueError:
+        return result
+
+    permits = data.get("permits") or []
+    mismatch_ids = sorted({
+        int(item["permit_id"])
+        for item in permits
+        if item.get("workflow_state") == "MISMATCH"
+        or item.get("recorded_review_flag") == "RECORDED_MISMATCH_STATE"
+    })
+    states = data.get("permit_states") or {}
+    total_mismatch = max(len(mismatch_ids), int(states.get("MISMATCH", 0) or 0))
+    if not mismatch_ids and total_mismatch == 0:
+        return result
+
+    mismatch_set = set(mismatch_ids)
+    # Track existing items without merging/dropping duplicate IDs emitted by the model.
+    seen_ids = set()
+    has_duplicate_from_model = False
+    preserved = list(result.human_review_items)
+    covered_ids = set()
+    for idx, item in enumerate(preserved):
+        ids = {int(m) for m in _PERMIT_ID_RE.findall(item)}
+        if seen_ids.intersection(ids):
+            has_duplicate_from_model = True
+        seen_ids.update(ids)
+        referenced_mismatches = ids.intersection(mismatch_set)
+        if referenced_mismatches:
+            if "mismatch" not in item.casefold():
+                suffix = " (recorded MISMATCH workflow state)"
+                if len(item) + len(suffix) <= 1200:
+                    preserved[idx] = item.rstrip() + suffix
+            covered_ids.update(referenced_mismatches)
+
+    if has_duplicate_from_model:
+        # Let _validate_grounding reject duplicate permit findings strictly.
+        return result.model_copy(update={"human_review_items": preserved})
+
+    missing_ids = [pid for pid in mismatch_ids if pid not in covered_ids]
+    added_findings = [_mismatch_finding(pid) for pid in missing_ids]
+    unsampled_count = max(0, total_mismatch - len(mismatch_ids))
+
+    # Keep mismatch-covering items first so authoritative findings are never displaced.
+    mismatch_items = []
+    other_items = []
+    for item in preserved:
+        ids = {int(m) for m in _PERMIT_ID_RE.findall(item)}
+        if ids.intersection(mismatch_set) and "mismatch" in item.casefold():
+            mismatch_items.append(item)
+        else:
+            other_items.append(item)
+
+    authoritative = sorted(
+        mismatch_items + added_findings,
+        key=lambda text: min(
+            ({int(m) for m in _PERMIT_ID_RE.findall(text)}.intersection(mismatch_set)) or {0}
+        ),
+    )
+    if unsampled_count > 0:
+        # Explicitly surface mismatches outside the bounded 100-permit snapshot sample.
+        if len(authoritative) >= _MAX_REVIEW_ITEMS:
+            kept = authoritative[:_MAX_REVIEW_ITEMS - 1]
+            omitted = total_mismatch - len(kept)
+            final_items = kept + [_mismatch_overflow_note(omitted, total_mismatch)]
+        else:
+            room_for_other = _MAX_REVIEW_ITEMS - 1 - len(authoritative)
+            final_items = (
+                authoritative
+                + other_items[:max(0, room_for_other)]
+                + [_mismatch_overflow_note(unsampled_count, total_mismatch)]
+            )
+    elif len(authoritative) > _MAX_REVIEW_ITEMS:
+        kept = authoritative[:_MAX_REVIEW_ITEMS - 1]
+        omitted = len(authoritative) - len(kept)
+        final_items = kept + [_mismatch_overflow_note(omitted, total_mismatch)]
+    elif len(authoritative) + len(other_items) > _MAX_REVIEW_ITEMS:
+        room_for_other = max(0, _MAX_REVIEW_ITEMS - 1 - len(authoritative))
+        omitted_other = len(other_items) - room_for_other
+        final_items = (
+            authoritative
+            + other_items[:room_for_other]
+            + [(
+                f"Additional {omitted_other} human-review item(s) omitted due to the "
+                "8-item display limit. Review permit history for the complete list."
+            )]
+        )
+    else:
+        final_items = authoritative + other_items
+
+    return OperatorSummary.model_validate({
+        **result.model_dump(),
+        "human_review_items": final_items,
+    })
+
+
 def summarize(client, snapshot):
     try:
         response = client.chat.completions_v2(
@@ -271,6 +401,7 @@ def summarize(client, snapshot):
         raise SummaryUnavailable("SCHEMA_ERROR") from exc
 
     try:
+        result = _ensure_mismatch_review_items(result, snapshot)
         _validate_grounding(result, snapshot)
     except Exception as exc:
         reason_codes = {

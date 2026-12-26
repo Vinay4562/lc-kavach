@@ -260,12 +260,156 @@ def test_summary_accepts_exact_returning_confirmation_count():
 
 
 def test_summary_requires_mismatch_in_human_review():
+    """Direct grounding validator must still enforce MISMATCH_NOT_SURFACED on raw output."""
     snapshot = _snapshot("MISMATCH")
     payload = _summary_payload(
         "Permit 101 is in MISMATCH state. Dashboard records are not proof of field safety."
     )
-    with pytest.raises(operator_summary.SummaryUnavailable):
-        operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+    raw = operator_summary.OperatorSummary.model_validate(payload)
+    with pytest.raises(ValueError, match="recorded mismatch must be surfaced for human review"):
+        operator_summary._validate_grounding(raw, snapshot)
+
+
+def _mismatch_permit(permit_id):
+    return {
+        "permit_id": permit_id,
+        "feeder": "mango",
+        "section": 5,
+        "workflow_state": "MISMATCH",
+        "assigned_crew_count": 3,
+        "recorded_clear_confirmations": 0,
+        "return_confirmations_missing": 0,
+        "recorded_review_flag": "RECORDED_MISMATCH_STATE",
+    }
+
+
+def _multi_mismatch_snapshot(permit_ids, extra_total=0):
+    return json.dumps({
+        "scope": "SYNTHETIC_DEMO_ONLY",
+        "permit_count": len(permit_ids) + extra_total,
+        "permit_states": {"MISMATCH": len(permit_ids) + extra_total},
+        "open_permit_count": 0,
+        "audit_event_count": 1,
+        "feeders": [],
+        "permits": [_mismatch_permit(pid) for pid in permit_ids],
+        "latest_audit_events": [],
+    })
+
+
+def test_summary_inserts_deterministic_finding_when_ai_omits_mismatch():
+    snapshot = _snapshot("MISMATCH")
+    payload = _summary_payload(
+        "Synthetic workflow overview. Dashboard records are not proof of field safety."
+    )
+    result = operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+    assert result.human_review_items == [
+        "Permit #101 has a recorded MISMATCH workflow state and requires "
+        "human review of the recorded workflow information."
+    ]
+
+
+def test_summary_does_not_duplicate_mismatch_already_reported_by_ai():
+    snapshot = _snapshot("MISMATCH")
+    existing = "Permit #101 has a recorded MISMATCH state."
+    payload = _summary_payload(
+        "Permit 101 is recorded as MISMATCH. Dashboard records are not proof of field safety.",
+        review=[existing],
+    )
+    result = operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+    assert result.human_review_items == [existing]
+
+
+def test_summary_upgrades_permit_review_item_missing_mismatch_word_without_duplicating():
+    snapshot = _snapshot("MISMATCH")
+    payload = _summary_payload(
+        "Synthetic summary. Dashboard records are not proof of field safety.",
+        review=["Permit #101 requires operator verification."],
+    )
+    result = operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+    assert len(result.human_review_items) == 1
+    assert "Permit #101" in result.human_review_items[0]
+    assert "MISMATCH" in result.human_review_items[0]
+
+
+def test_summary_surfaces_multiple_mismatch_permits_individually():
+    snapshot = _multi_mismatch_snapshot([101, 102, 103])
+    payload = _summary_payload(
+        "Three permits recorded. Dashboard records are not proof of field safety.",
+        review=["Permit #102 has a recorded MISMATCH state."],
+    )
+    result = operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+    assert len(result.human_review_items) == 3
+    for pid in (101, 102, 103):
+        matches = [item for item in result.human_review_items if f"Permit #{pid}" in item]
+        assert len(matches) == 1
+        assert "mismatch" in matches[0].casefold()
+
+
+def test_summary_does_not_invent_mismatch_when_none_recorded():
+    snapshot = _snapshot("ACTIVE")
+    payload = _summary_payload(
+        "Permit 101 is active. Dashboard records are not proof of field safety."
+    )
+    result = operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+    assert result.human_review_items == []
+    assert "mismatch" not in json.dumps(result.model_dump()).casefold()
+
+
+def test_summary_handles_more_than_eight_mismatch_permits_explicitly():
+    snapshot = _multi_mismatch_snapshot(list(range(101, 111)))
+    payload = _summary_payload(
+        "Ten permits recorded. Dashboard records are not proof of field safety."
+    )
+    result = operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+    assert len(result.human_review_items) == 8
+    for pid in range(101, 108):
+        assert any(f"Permit #{pid}" in item for item in result.human_review_items)
+    overflow = result.human_review_items[-1]
+    assert "Additional 3 recorded MISMATCH permit(s)" in overflow
+    assert "total 10" in overflow
+    assert "not listed individually" in overflow
+
+
+def test_summary_handles_unsampled_mismatch_permits_outside_snapshot_window():
+    snapshot = _multi_mismatch_snapshot([101], extra_total=2)
+    payload = _summary_payload(
+        "Three MISMATCH permits recorded. Dashboard records are not proof of field safety."
+    )
+    result = operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+    assert len(result.human_review_items) == 2
+    assert any("Permit #101" in item for item in result.human_review_items)
+    assert "Additional 2 recorded MISMATCH permit(s) (total 3)" in result.human_review_items[-1]
+
+
+def test_summary_endpoint_mismatch_is_read_only_and_advisory(operator_env, monkeypatch):
+    store, headers = operator_env
+    monkeypatch.setenv("LC_OPERATOR_AI_SUMMARY_ENABLED", "on")
+    endpoint_snapshot = json.loads(_snapshot("MISMATCH"))
+    fake = FakeClient(json.dumps(_summary_payload(
+        "Synthetic overview. Dashboard records are not proof of field safety."
+    )))
+    monkeypatch.setattr(app, "client", lambda: fake)
+    monkeypatch.setattr(app, "_operator_summary_snapshot", lambda db: json.dumps(endpoint_snapshot))
+    db = store._connect()
+    try:
+        before_events = db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+        before_permits = db.execute("SELECT COUNT(*) FROM permits").fetchone()[0]
+    finally:
+        db.close()
+    response = TestClient(app.app).post("/api/operator/ai-summary", headers=headers)
+    db = store._connect()
+    try:
+        after_events = db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+        after_permits = db.execute("SELECT COUNT(*) FROM permits").fetchone()[0]
+    finally:
+        db.close()
+    assert response.status_code == 200
+    body = response.json()
+    assert body["advisory_only"] is True
+    assert body["electrical_safety_assessment"] is False
+    assert any("Permit #101" in item and "MISMATCH" in item for item in body["summary"]["human_review_items"])
+    assert before_events == after_events
+    assert before_permits == after_permits
 
 
 def test_summary_requires_zero_counts_for_empty_snapshot():
