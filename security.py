@@ -27,6 +27,23 @@ def log_provider_error(stage, error):
         text = text.replace(key, "[REDACTED]")
     log.error("%s failed: %s", stage, text[:2000])
 
+def log_operator_summary_error(stage, error):
+    """Log only allowlisted diagnostic metadata; never log exception messages."""
+    categories = {
+        "PROVIDER_ERROR",
+        "INCOMPLETE_RESPONSE",
+        "SCHEMA_ERROR",
+        "GROUNDING_REJECTION",
+        "UNKNOWN_ERROR",
+    }
+    category = getattr(error, "category", "UNKNOWN_ERROR")
+    if not isinstance(category, str) or category not in categories:
+        category = "UNKNOWN_ERROR"
+
+    cause = error.__cause__
+    error_type = type(cause).__name__ if cause is not None else type(error).__name__
+    log.error("%s failed [%s] (%s)", stage, category, error_type)
+
 
 def wav_problem(data):
     """Return why the bytes are not an acceptable recording, or None."""

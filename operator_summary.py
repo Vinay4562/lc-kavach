@@ -45,7 +45,24 @@ SYSTEM = (
 
 
 class SummaryUnavailable(Exception):
-    pass
+    """Safe public failure with an internal diagnostic category."""
+
+    CATEGORIES = {
+        "PROVIDER_ERROR",
+        "INCOMPLETE_RESPONSE",
+        "SCHEMA_ERROR",
+        "GROUNDING_REJECTION",
+        "UNKNOWN_ERROR",
+    }
+
+    def __init__(self, category="UNKNOWN_ERROR"):
+        self.category = (
+            category if isinstance(category, str) and category in self.CATEGORIES
+            else "UNKNOWN_ERROR"
+        )
+        super().__init__(
+            "AI summary is temporarily unavailable. No permit data was changed."
+        )
 
 
 def _validate_grounding(result: OperatorSummary, snapshot: str) -> None:
@@ -131,13 +148,26 @@ def summarize(client, snapshot):
             response_format={"type": "json_schema", "json_schema": {
                 "name": "lc_operator_summary", "strict": True, "schema": SCHEMA}},
             request_options={"timeout_in_seconds": 12, "max_retries": 0})
-        choice = response.choices[0]
-        if choice.finish_reason != "stop":
-            raise ValueError("incomplete response")
-        result = OperatorSummary.model_validate_json(choice.message.content)
-        _validate_grounding(result, snapshot)
-        return result
     except Exception as exc:
-        raise SummaryUnavailable(
-            "AI summary is temporarily unavailable. No permit data was changed."
-        ) from exc
+        raise SummaryUnavailable("PROVIDER_ERROR") from exc
+
+    try:
+        choice = response.choices[0]
+        finish_reason = choice.finish_reason
+    except Exception as exc:
+        raise SummaryUnavailable("UNKNOWN_ERROR") from exc
+
+    if finish_reason != "stop":
+        raise SummaryUnavailable("INCOMPLETE_RESPONSE")
+
+    try:
+        result = OperatorSummary.model_validate_json(choice.message.content)
+    except Exception as exc:
+        raise SummaryUnavailable("SCHEMA_ERROR") from exc
+
+    try:
+        _validate_grounding(result, snapshot)
+    except Exception as exc:
+        raise SummaryUnavailable("GROUNDING_REJECTION") from exc
+
+    return result

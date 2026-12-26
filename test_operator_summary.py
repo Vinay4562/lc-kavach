@@ -1,4 +1,5 @@
 import json
+import logging
 from types import SimpleNamespace
 
 import pytest
@@ -6,6 +7,7 @@ from fastapi.testclient import TestClient
 
 import app
 import operator_summary
+import security
 from auth import AuthStore
 
 
@@ -444,3 +446,75 @@ def test_summary_rejects_duplicate_mismatch_review_items_for_same_permit():
             FakeClient(json.dumps(payload)),
             snapshot,
         )
+
+@pytest.mark.parametrize(
+    ("client", "snapshot", "expected_category"),
+    [
+        (
+            type("BrokenClient", (), {
+                "chat": SimpleNamespace(
+                    completions_v2=lambda **kwargs: (_ for _ in ()).throw(
+                        TimeoutError("private provider detail")
+                    )
+                )
+            })(),
+            "{}",
+            "PROVIDER_ERROR",
+        ),
+        (
+            FakeClient(json.dumps(valid_payload()), finish_reason="length"),
+            "{}",
+            "INCOMPLETE_RESPONSE",
+        ),
+        (
+            FakeClient("{invalid-json"),
+            "{}",
+            "SCHEMA_ERROR",
+        ),
+        (
+            FakeClient(json.dumps(_summary_payload(
+                "A recorded inconsistency exists. "
+                "Dashboard records are not proof of field safety."
+            ))),
+            _snapshot("ACTIVE"),
+            "GROUNDING_REJECTION",
+        ),
+    ],
+)
+def test_operator_summary_diagnostic_categories(client, snapshot, expected_category):
+    with pytest.raises(operator_summary.SummaryUnavailable) as caught:
+        operator_summary.summarize(client, snapshot)
+
+    assert caught.value.category == expected_category
+    assert "temporarily unavailable" in str(caught.value)
+    assert "private provider detail" not in str(caught.value)
+
+
+def test_operator_summary_safe_logger_omits_exception_messages_and_causes(
+    caplog, monkeypatch
+):
+    monkeypatch.setenv("SARVAM_API_KEY", "test-secret-api-key")
+
+    error = operator_summary.SummaryUnavailable("PROVIDER_ERROR")
+    error.__cause__ = RuntimeError(
+        "test-secret-api-key private transcript and crew details"
+    )
+
+    with caplog.at_level(logging.ERROR, "lckavach"):
+        security.log_operator_summary_error("operator_summary", error)
+
+    assert "PROVIDER_ERROR" in caplog.text
+    assert "RuntimeError" in caplog.text
+    assert "test-secret-api-key" not in caplog.text
+    assert "private transcript" not in caplog.text
+    assert "crew details" not in caplog.text
+
+
+def test_operator_summary_safe_logger_rejects_unknown_category(caplog):
+    error = operator_summary.SummaryUnavailable("UNTRUSTED_CATEGORY")
+
+    with caplog.at_level(logging.ERROR, "lckavach"):
+        security.log_operator_summary_error("operator_summary", error)
+
+    assert "UNKNOWN_ERROR" in caplog.text
+    assert "UNTRUSTED_CATEGORY" not in caplog.text

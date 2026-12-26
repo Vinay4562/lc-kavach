@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sarvamai import SarvamAI
 import extraction
 from auth import AuthError, AuthStore
-from security import Guard, RateLimiter, log_provider_error, setting, wav_problem
+from security import Guard, RateLimiter, log_operator_summary_error, log_provider_error, setting, wav_problem
 
 load_dotenv()
 TTS_MODEL = os.getenv("TTS_MODEL", "bulbul:v4-flash")
@@ -331,7 +331,7 @@ def generate_operator_ai_summary(token: str = Depends(require("operator"))):
         snapshot = _operator_read(token, _operator_summary_snapshot)
         result = operator_summary.summarize(client(), snapshot)
     except operator_summary.SummaryUnavailable as exc:
-        log_provider_error("operator_summary", exc)
+        log_operator_summary_error("operator_summary", exc)
         raise HTTPException(503, str(exc)) from None
     except Exception:
         raise HTTPException(
