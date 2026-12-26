@@ -2,7 +2,7 @@
 import os
 import sqlite3
 from dotenv import load_dotenv
-from fastapi import Body, Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import Body, Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from sarvamai import SarvamAI
@@ -12,7 +12,7 @@ from security import Guard, RateLimiter, log_provider_error, setting, wav_proble
 
 load_dotenv()
 TTS_MODEL = os.getenv("TTS_MODEL", "bulbul:v4-flash")
-TTS_SPEAKER = os.getenv("TTS_SPEAKER", "kavitha_te_conversation")
+TTS_SPEAKER = os.getenv("TTS_SPEAKER", "kavitha_te_conversation")\nTTS_HI_SPEAKER = os.getenv("TTS_HI_SPEAKER", "aparna_hi_customer")
 app = FastAPI(title="LC Kavach", docs_url=None, redoc_url=None, openapi_url=None)
 limiter = RateLimiter()
 app.add_middleware(Guard, limiter=limiter)
@@ -89,7 +89,7 @@ def request_gate(sarvam, token, heard):
 
 
 @app.post("/voice")
-def voice(audio: UploadFile = File(...), token: str = Depends(require("lineman", "crew"))):
+def voice(audio: UploadFile = File(...), language_code: str = Form("te-IN"),\n          token: str = Depends(require("lineman", "crew"))):
     data = audio.file.read()
     if len(data) > setting("MAX_AUDIO_BYTES", 1_000_000):
         store.note_as(token, "audio_too_large")
@@ -106,17 +106,17 @@ def voice(audio: UploadFile = File(...), token: str = Depends(require("lineman",
     try:
         stt = sarvam.speech_to_text.transcribe(
             file=("speech.wav", data, "audio/wav"),
-            model="saaras:v4", mode="codemix", language_code="te-IN")
+            model="saaras:v4", mode="codemix", language_code=language_code)
         heard = (stt.transcript or "").strip()
     except Exception as e:  # fail closed
         log_provider_error("speech_to_text", e)
         store.note_as(token, "speech_to_text_failed")
         raise HTTPException(502, SPEECH_DOWN)
     if heard:
-        reply, state = store.voice_as(token, heard, request_gate(sarvam, token, heard))
+        reply, state = store.voice_as(token, heard, request_gate(sarvam, token, heard), language_code)
     else:
         store.note_as(token, "no_speech")
-        reply, state = "వినపడలేదు. మళ్ళీ చెప్పండి.", store.status()["state"]
+        reply, state = ("आवाज़ सुनाई नहीं दी। कृपया दोबारा बोलें।" if language_code == "hi-IN" else "వినపడలేదు. మళ్ళీ చెప్పండి."), store.status()["state"]
     try:  # the change is already saved, so a speech failure must not hide it
         audio_out = sarvam.text_to_speech.convert(
             text=reply[:1000], language_code="te-IN",

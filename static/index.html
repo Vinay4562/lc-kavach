@@ -47,7 +47,7 @@
 <section class="hero"><span class="hero-tag">TELUGU + ENGLISH VOICE ASSISTANT</span><h1>Clear communication.<br>Controlled decisions.</h1><p>Capture a synthetic Line Clear request by voice, verify feeder and pole details through read-back, and keep every decision visible to the authorized operator.</p><div class="hero-note"><strong>Safety first:</strong> This prototype does not operate electrical equipment or replace official Line Clear procedures. Voice recognition is not proof of field clearance.</div></section>
 <div id="app" hidden><section class="voice-card">
 <div id="crew-mark" class="crew-mark" hidden>INDIVIDUAL CREW VOICE CONFIRMATION</div>
-<h2 id="voice-title">Voice permit assistant</h2><div class="hint" id="voice-hint">Use a clear voice recording in Telugu or English.</div>
+<h2 id="voice-title">Voice permit assistant</h2><div class="hint" id="voice-hint">Use a clear voice recording in Telugu or Hindi.</div>\n<label for="voice-language" style="display:block;margin:0 0 12px;color:#526b86;font-size:12px;font-weight:750">Voice language / आवाज़ की भाषा</label>\n<select id="voice-language" aria-label="Voice language" style="height:40px;padding:0 12px;border:1px solid #dbe4ee;border-radius:9px;background:#fbfcfe;color:#20364d;font:inherit;font-size:13px"><option value="te-IN">Telugu (తెలుగు)</option><option value="hi-IN">Hindi (हिन्दी)</option></select>
 <div id="crew-state" class="crew-state" hidden aria-live="polite"></div>
 <button id="b" type="button">Tap to talk</button>
 <div id="audio-visual" class="audio-visual" hidden aria-live="polite"><div class="audio-visual-head"><span id="audio-label">MICROPHONE</span><span id="audio-stage">Ready</span></div><canvas id="waveform" width="640" height="108" aria-label="Live audio level visualisation"></canvas><div id="audio-note" class="audio-visual-note">Visual level indicator only; it does not assess speech meaning.</div></div>
@@ -58,7 +58,7 @@
 </div></div>
 <script src="/auth.js"></script>
 <script>
-const $=id=>document.getElementById(id);let rec,timer,crewPoll,roleNow='lineman',crewStatus=null,activeStream=null,discardRecording=false;
+const $=id=>document.getElementById(id);let rec,timer,crewPoll,roleNow='lineman',crewStatus=null,activeStream=null,discardRecording=false;\nconst voiceLanguage=()=> $('voice-language').value;
 let audioContext=null,analyser=null,visualSource=null,visualFrame=0,elapsedTimer=null,voiceStartedAt=0,ttsPlaying=false;
 const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||false;
 function stopVisual(){if(visualFrame)cancelAnimationFrame(visualFrame);visualFrame=0;if(visualSource){try{visualSource.disconnect()}catch(_){}visualSource=null}if(analyser){try{analyser.disconnect()}catch(_){}analyser=null}if(audioContext){const old=audioContext;audioContext=null;old.close().catch(()=>{})}clearInterval(elapsedTimer);elapsedTimer=null;$('audio-visual').hidden=true}
@@ -123,7 +123,7 @@ async function toWav(blob){
 async function send(chunks){
   stopVisual();$('s').textContent='Processing your voice…';$('audio-visual').hidden=false;$('audio-label').textContent='REQUEST';$('audio-stage').textContent='Uploading and processing';$('audio-note').textContent='Waiting for speech recognition and response.';startElapsed();$('b').disabled=true;
   try{
-    const f=new FormData();f.append('audio',await toWav(new Blob(chunks)),'speech.wav');
+    const f=new FormData();f.append('audio',await toWav(new Blob(chunks)),'speech.wav');f.append('language_code',voiceLanguage());
     const res=await api('/voice',{method:'POST',body:f}),j=await res.json();
     if(!res.ok)throw new Error(j.detail||'Voice request failed.');
     $('h').textContent='Heard: '+(j.transcript||'(no speech recognized)');
@@ -147,13 +147,13 @@ start(['lineman','crew'],async role=>{
   roleNow=role;
   if(role==='crew'){
     $('crew-mark').hidden=false;$('voice-title').textContent='Crew voice confirmation';
-    $('voice-hint').textContent='Speak your individual acknowledgment in Telugu or English.';
+    $('voice-hint').textContent='Speak your individual acknowledgment in Telugu or Hindi.';
     $('voice-instruction').hidden=false;$('c').hidden=true;
     try{await refreshCrewStatus()}catch(e){setMessage(e.message)}
     clearInterval(crewPoll);crewPoll=setInterval(()=>refreshCrewStatus().catch(()=>{}),5000);
   }else{
     $('crew-mark').hidden=true;$('voice-title').textContent='Voice permit assistant';
-    $('voice-hint').textContent='Use a clear voice recording in Telugu or English.';
+    $('voice-hint').textContent='Use a clear voice recording in Telugu or Hindi.';
     $('voice-instruction').hidden=true;$('c').hidden=true;
     $('b').disabled=false;$('b').textContent='Tap to talk';
   }

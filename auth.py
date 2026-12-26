@@ -382,7 +382,7 @@ class AuthStore(Store):
     def note_as(self, token, action):
         self._run(token, ("lineman", "crew"), lambda db, uid, name, role: self._log(db, name, uid, action))
 
-    def voice_as(self, token, heard, gate=None):
+    def voice_as(self, token, heard, gate=None, language_code="te-IN"):
         def work(db, uid, name, role):
             previous_event = db.execute("SELECT COALESCE(MAX(id),0) FROM events").fetchone()[0]
             def allow(pid, before, cleared, after):
@@ -403,7 +403,7 @@ class AuthStore(Store):
                 return holder == uid
 
             # a new permit's holder is Demo Lineman, the only lineman account
-            reply, state = self._voice(db, heard, name, uid, allow, gate)
+            reply, state = self._voice(db, heard, name, uid, allow, gate, language_code)
             # Route all audit events emitted by this voice operation.
             self._notify_workflow_events(db, previous_event)
             return reply, state

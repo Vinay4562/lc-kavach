@@ -1,23 +1,55 @@
-"""Deterministic LC checks. No LLM here: anything unclear is blocked."""
+"""Deterministic LC checks for Telugu, English and Hindi. No LLM decides state."""
 import re
 
-# Made-up feeders. Add the spellings Saaras actually returns as aliases.
-FEEDERS = {
-    1: ["lotus", "లోటస్"],
-    2: ["mango", "మామిడి", "మ్యాంగో"],
-    3: ["temple", "టెంపుల్", "గుడి"],
+FEEDERS = {1: ["lotus", "లోటస్"], 2: ["mango", "మామిడి", "మ్యాంగో"], 3: ["temple", "టెంపుల్", "గుడి"]}
+NUMBERS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+    "ఒకటి": 1, "రెండు": 2, "మూడు": 3, "నాలుగు": 4, "ఐదు": 5,
+    "వన్": 1, "టూ": 2, "త్రీ": 3,
+    "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5,
+    "छह": 6, "छः": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10,
 }
-NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
-           "ఒకటి": 1, "రెండు": 2, "మూడు": 3, "నాలుగు": 4, "ఐదు": 5, "వన్": 1, "టూ": 2, "త్రీ": 3}
-NEGATIONS = {"not", "no", "కాదు", "వద్దు", "లేదు"}
-# Made-up crew. Add the spellings Saaras actually returns.
-CREW = {"Ramesh": ["ramesh", "రమేష్"], "Suresh": ["suresh", "సురేష్"], "Mahesh": ["mahesh", "మహేష్"]}
-RETURN = {"return", "రిటర్న్"}
-CLEAR = {"clear", "క్లియర్"}
-# Words that mean a permit is being given back, so the sentence is never a request or a read-back.
-# "clear" is not here: "line clear kavali" is a normal request.
-GIVING_BACK = RETURN | {"returned", "returning", "surrender", "వాపస్", "వాపసు"}
-CANCEL = {"cancel", "రద్దు", "క్యాన్సిల్"}
+NEGATIONS = {"not", "no", "కాదు", "వద్దు", "లేదు", "नहीं", "मत", "ना"}
+CREW = {
+    "Ramesh": ["ramesh", "రమేష్", "रमेश"],
+    "Suresh": ["suresh", "సురేష్", "सुरेश"],
+    "Mahesh": ["mahesh", "మహేష్", "महेश"],
+}
+RETURN = {"return", "రిటర్న్", "वापस", "लौटाना", "लौटाएं"}
+CLEAR = {"clear", "క్లియర్", "क्लियर", "साफ"}
+GIVING_BACK = RETURN | {"returned", "returning", "surrender", "వాపస్", "వాపసు", "वापसी"}
+CANCEL = {"cancel", "రద్దు", "క్యాన్సిల్", "रद्द"}
+
+HI = {
+    "question": "यह सवाल जैसा सुनाई दिया। कोई बदलाव नहीं किया गया। कृपया स्पष्ट रूप से दोबारा बोलें।",
+    "active": "यह LC पहले से सक्रिय है। कोई बदलाव नहीं किया गया।",
+    "return_started": "LC वापसी रोककर रखी गई है। हर कर्मचारी अपना नाम बोलकर क्लियर की पुष्टि करे।",
+    "crew_unclear": "बात स्पष्ट नहीं है। हर कर्मचारी अपना नाम बोलकर क्लियर की पुष्टि करे।",
+    "crew_left": "{name} की पुष्टि दर्ज हुई। अभी बाकी: {left}। LC वापस नहीं हुई है।",
+    "all_clear": "सभी कर्मचारियों की पुष्टि दर्ज हुई। LC वापसी प्रक्रिया पूरी हुई।",
+    "cancel": "अनुरोध रद्द किया गया। नया अनुरोध स्पष्ट रूप से बताएं।",
+    "approval": "ऑपरेटर की अनुमति का इंतज़ार है। LC अभी जारी नहीं हुई है।",
+    "readback_ok": "विवरण मेल खाते हैं। अनुरोध ऑपरेटर की अनुमति के लिए भेजा गया है। LC अभी जारी नहीं हुई है।",
+    "mismatch": "विवरण मेल नहीं खाते। अनुरोध रोक दिया गया है। कृपया शुरुआत से दोबारा बताएं।",
+    "missing": "कृपया फीडर और पोल नंबर स्पष्ट रूप से बताएं।",
+    "readback": "फीडर {feeder}, पोल {section}। कृपया फीडर और पोल नंबर दोबारा बोलें।",
+    "blocked": "अनुरोध की पुष्टि नहीं हो सकी। कोई बदलाव नहीं किया गया। फीडर और पोल नंबर स्पष्ट रूप से दोबारा बताएं।",
+}
+TE = {
+    "question": "ఇది ప్రశ్నలా వినిపించింది. మార్పు చేయలేదు. స్పష్టంగా మళ్ళీ చెప్పండి.",
+    "active": "ఈ LC ఇప్పటికే యాక్టివ్‌లో ఉంది. మార్పు చేయలేదు.",
+    "return_started": "రిటర్న్ ఆపి ఉంచాను. ప్రతి సిబ్బంది పేరు చెప్పి clear అనండి.",
+    "crew_unclear": "స్పష్టంగా లేదు. ఒక్కొక్కరి పేరు చెప్పి clear అనండి.",
+    "crew_left": "{name} క్లియర్. ఇంకా మిగిలారు: {left}. LC రిటర్న్ కాలేదు.",
+    "all_clear": "అందరూ క్లియర్. LC రిటర్న్ అయింది.",
+    "cancel": "రద్దు చేశాను. కొత్తగా చెప్పండి.",
+    "approval": "ఆపరేటర్ అనుమతి కోసం వేచి ఉంది. LC ఇంకా ఇవ్వలేదు.",
+    "readback_ok": "సరిపోయింది. ఆపరేటర్ అనుమతి కోసం పంపాను. LC ఇంకా ఇవ్వలేదు.",
+    "mismatch": "సరిపోలలేదు. అభ్యర్థన ఆపేశాను. మొదటి నుండి చెప్పండి.",
+    "missing": "ఫీడర్ మరియు పోల్ నంబర్ స్పష్టంగా చెప్పండి.",
+    "readback": "ఫీడర్ {feeder}, పోల్ {section}. ఫీడర్ మరియు పోల్ నంబర్ మళ్ళీ చెప్పండి.",
+    "blocked": "అభ్యర్థనను నిర్ధారించలేకపోయాను. ఏమీ మారలేదు. ఫీడర్, పోల్ నంబర్ స్పష్టంగా మళ్ళీ చెప్పండి.",
+}
 
 
 def words(text):
@@ -25,62 +57,62 @@ def words(text):
 
 
 def parse(text):
-    """Return (feeder_id, section). Either is None if missing or ambiguous."""
     w = words(text)
     feeders = {i for i, names in FEEDERS.items() if any(n in w for n in names)}
     joined = " ".join(w)
-    feeders |= {int(n) for n in re.findall(r"(?:feeder|ఫీడర్) (?:number |నంబర్ )?(\d+)", joined)}
-    sections = {int(n) for n in re.findall(r"(?:pole|section|పోల్|సెక్షన్) (?:number |నంబర్ )?(\d+)", joined)}
+    feeders |= {int(n) for n in re.findall(r"(?:feeder|ఫీడర్|फीडर) (?:number |నంబర్ |नंबर )?(\d+)", joined)}
+    sections = {int(n) for n in re.findall(r"(?:pole|section|పోల్|సెక్షన్|पोल|सेक्शन) (?:number |నంబర్ |नंबर )?(\d+)", joined)}
     feeder = feeders.pop() if len(feeders) == 1 else None
     section = sections.pop() if len(sections) == 1 else None
     return (feeder if feeder in FEEDERS else None), section
 
 
-def handle(session, heard, crew_names=None):
-    """Advance the session and return the Telugu reply."""
+def handle(session, heard, crew_names=None, language_code="te-IN"):
+    catalog = HI if language_code == "hi-IN" else TE
     w = set(words(heard))
-    if "?" in heard:  # a question is never a confirmation
-        return "ఇది ప్రశ్నలా వినిపించింది. మార్పు చేయలేదు. స్పష్టంగా మళ్ళీ చెప్పండి."
+    def say(key, **values):
+        return catalog[key].format(**values)
+    if "?" in heard or "？" in heard:
+        return say("question")
     state = session.get("state")
     if state == "ACTIVE":
         if w & RETURN and not w & (NEGATIONS | CANCEL):
             session.update(state="RETURNING", cleared=[])
-            return "రిటర్న్ ఆపి ఉంచాను. ప్రతి సిబ్బంది పేరు చెప్పి clear అనండి."
-        return "ఈ LC ఇప్పటికే యాక్టివ్‌లో ఉంది. మార్పు చేయలేదు."
+            return say("return_started")
+        return say("active")
     if state == "RETURNING":
         roster = {n: (CREW[n] if n in CREW else [n.lower()]) for n in (crew_names if crew_names is not None else CREW)}
         named = [n for n, aliases in roster.items() if any(x in w for x in aliases)]
         if len(named) != 1 or not w & CLEAR or w & (NEGATIONS | CANCEL):
-            return "స్పష్టంగా లేదు. ఒక్కొక్కరి పేరు చెప్పి clear అనండి."
+            return say("crew_unclear")
         if named[0] not in session["cleared"]:
             session["cleared"].append(named[0])
         left = [n for n in roster if n not in session["cleared"]]
         if left:
-            return f"{named[0]} క్లియర్. ఇంకా మిగిలారు: {', '.join(left)}. LC రిటర్న్ కాలేదు."
+            return say("crew_left", name=named[0], left=", ".join(left))
         session["state"] = "RETURNED"
-        return "అందరూ క్లియర్. LC రిటర్న్ అయింది."
+        return say("all_clear")
     if state == "RETURNED":
         session.clear()
     if w & CANCEL:
         session.clear()
-        return "రద్దు చేశాను. కొత్తగా చెప్పండి."
+        return say("cancel")
     if session.get("state") == "APPROVAL":
-        return "ఆపరేటర్ అనుమతి కోసం వేచి ఉంది. LC ఇంకా ఇవ్వలేదు."
+        return say("approval")
     feeder, section = parse(heard)
     if session.get("state") == "READBACK":
         if not (w & (NEGATIONS | GIVING_BACK)) and (feeder, section) == (session["feeder"], session["section"]):
             session["state"] = "APPROVAL"
-            return "సరిపోయింది. ఆపరేటర్ అనుమతి కోసం పంపాను. LC ఇంకా ఇవ్వలేదు."
+            return say("readback_ok")
         session.clear()
-        return "సరిపోలలేదు. అభ్యర్థన ఆపేశాను. మొదటి నుండి చెప్పండి."
+        return say("mismatch")
     if feeder is None or section is None or w & (NEGATIONS | GIVING_BACK):
-        return "ఫీడర్ మరియు పోల్ నంబర్ స్పష్టంగా చెప్పండి."
+        return say("missing")
     session.update(state="READBACK", feeder=feeder, section=section)
-    return f"ఫీడర్ {feeder}, పోల్ {section}. ఫీడర్ మరియు పోల్ నంబర్ మళ్ళీ చెప్పండి."
+    return say("readback", feeder=feeder, section=section)
 
 
 def decide(session, approve):
-    """Operator decision. Only a verified request can be decided."""
     if session.get("state") != "APPROVAL":
         return False
     if approve:

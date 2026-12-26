@@ -3,7 +3,7 @@ import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
-from rules import CREW, FEEDERS, decide, handle
+from rules import CANCEL, CREW, FEEDERS, decide, handle, words
 
 LIVE = ("READBACK", "APPROVAL", "ACTIVE", "RETURNING", "RETURNED")
 SCHEMA = """
@@ -114,12 +114,12 @@ class Store:
         with self._tx() as db:
             return self._voice(db, heard)
 
-    def _voice(self, db, heard, actor="Demo Lineman", actor_id=None, allow=None, gate=None):
+    def _voice(self, db, heard, actor="Demo Lineman", actor_id=None, allow=None, gate=None, language_code="te-IN"):
             pid, session = self._load(db)
             before = session.get("state", "IDLE")
             cleared = list(session.get("cleared", []))
             roster = [n for (n,) in db.execute("SELECT u.name FROM permit_crew c JOIN users u ON u.id=c.user_id WHERE c.permit_id=? ORDER BY u.name", (pid,)).fetchall()] if pid is not None else list(CREW)
-            reply = handle(session, heard, roster)
+            reply = handle(session, heard, roster, language_code)
             if allow and not allow(pid, before, cleared, session):
                 self._event(db, pid, actor, "denied", heard, before, before, actor_id)
                 return None, before
@@ -129,7 +129,7 @@ class Store:
                 if veto:
                     self._event(db, pid, actor, veto, heard, before, before, actor_id)
                     self._detail(db, detail)
-                    return ("అభ్యర్థనను నిర్ధారించలేకపోయాను. ఏమీ మారలేదు. ఫీడర్, పోల్ నంబర్ స్పష్టంగా మళ్ళీ చెప్పండి.",
+                    return (("अनुरोध की पुष्टि नहीं हो सकी। कोई बदलाव नहीं किया गया। फीडर और पोल नंबर दोबारा बताएं।" if language_code == "hi-IN" else "అభ్యర్థనను నిర్ధారించలేకపోయాను. ఏమీ మారలేదు. ఫీడర్, పోల్ నంబర్ స్పష్టంగా మళ్ళీ చెప్పండి."),
                             before)
             after = session.get("state", "IDLE")
             new_cleared = [n for n in session.get("cleared", []) if n not in cleared]
@@ -151,7 +151,7 @@ class Store:
             elif after == "IDLE" and before == "RETURNED":
                 action = "blocked"  # the returned permit stays as it is
             elif after == "IDLE":
-                action = "cancelled" if "రద్దు చేశాను" in reply else "mismatch"
+                action = "cancelled" if set(words(heard)) & CANCEL else "mismatch"
                 self._set_state(db, pid, action.upper())
             else:
                 action = {"APPROVAL": "readback_ok", "RETURNING": "return_requested",

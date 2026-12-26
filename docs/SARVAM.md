@@ -46,3 +46,14 @@
 - Automated tests mock the provider. A live test requires the operator to enable the feature and use an authorized Sarvam key; no live provider call is claimed by this test suite.
 
 Official references: [Mayura model](https://docs.sarvam.ai/api/api-guides-tutorials/models/mayura), [Text translation API](https://docs.sarvam.ai/api/api-guides-tutorials/text-processing/translation), [SDK timeouts and retries](https://docs.sarvam.ai/api/getting-started/sdks).
+
+
+## Hindi voice support (field workflow)
+
+- Saaras v4 accepts Hindi using `language_code=hi-IN`; the field UI sends the selected language with the WAV upload.
+- Bulbul v4 Flash generates Hindi using `language_code=hi-IN`; the default Hindi speaker is `aparna_hi_customer`, configurable with `TTS_HI_SPEAKER`.
+- Telugu remains the default and retains `kavitha_te_conversation` (configurable with `TTS_SPEAKER`).
+- Deterministic rules recognize Hindi feeder/pole number phrases, negation, return wording, cancellation and crew-clear wording. The 105B extraction instructions accept Hindi, Telugu, English and code-mixed input; extraction remains advisory and can only block a request.
+- Hindi and Telugu use the same exact read-back, authenticated operator approval and individually authenticated crew confirmation gates. Language selection never changes permissions or permit-state rules.
+- Hindi voice support must be validated with live audio on the user's device. Automated tests use mocked provider responses and do not establish transcription or synthesis accuracy.
+- Official documentation: [Saaras language codes](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/how-to/specify-language-codes), [Bulbul language selection](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/how-to/set-the-language), [Bulbul voice guidance](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/best-practices).
