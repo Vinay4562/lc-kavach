@@ -69,7 +69,8 @@ def extract(client, transcript):
 
 def feeder_id(value):
     """Look the value up in the trusted feeder master. None if unknown."""
-    text = (value or "").strip().lower()
+    digit_map = str.maketrans("०१२३४५६७८९", "0123456789")
+    text = (value or "").strip().lower().translate(digit_map)
     for i, names in FEEDERS.items():
         if text == str(i) or text in names:
             return i
@@ -89,10 +90,11 @@ def check(result, transcript):
     feeder = feeder_id(result.feeder_identifier)
     if feeder is None:
         return "unknown_feeder"
-    known = {a for name, aliases in CREW.items() for a in [name.lower(), *aliases]}
+    known = {a.lower() for name, aliases in CREW.items() for a in [name, *aliases]}
     if any(n.strip().lower() not in known for n in result.crew_names):
         return "unlisted_crew"
     rules_feeder, rules_section = parse(transcript)
-    if feeder != rules_feeder or result.section_identifier.strip() != str(rules_section):
+    section_text = result.section_identifier.strip().translate(str.maketrans("०१२३४५६७८९", "0123456789"))
+    if feeder != rules_feeder or section_text != str(rules_section):
         return "disagrees_with_rules"
     return None
