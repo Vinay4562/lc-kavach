@@ -426,3 +426,21 @@ def test_operator_snapshot_marks_mismatch_for_human_review_without_inventing_a_c
         "assigned_crew_count", "recorded_clear_confirmations",
         "return_confirmations_missing", "recorded_review_flag",
     }
+
+def test_summary_rejects_duplicate_mismatch_review_items_for_same_permit():
+    snapshot = _snapshot("MISMATCH")
+
+    payload = _summary_payload(
+        "Permit 101 has a recorded mismatch. "
+        "Dashboard records are not proof of field safety.",
+        review=[
+            "Permit 101 has a recorded MISMATCH state.",
+            "Permit 101 is also recorded with a mismatch review flag.",
+        ],
+    )
+
+    with pytest.raises(operator_summary.SummaryUnavailable):
+        operator_summary.summarize(
+            FakeClient(json.dumps(payload)),
+            snapshot,
+        )

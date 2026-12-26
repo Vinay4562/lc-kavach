@@ -34,7 +34,10 @@ SYSTEM = (
     "correct, or reinterpret dates. For RETURNING permits, state the exact numeric count of "
     "return_confirmations_missing. For an empty snapshot, explicitly state zero permits and zero "
     "audit events. Human review items must point only to a recorded MISMATCH state or an explicit "
-    "incomplete recorded workflow fact, not prescribe actions. If no items exist, return empty arrays. "
+    "incomplete recorded workflow fact, not prescribe actions. "
+    "Use at most one human-review item per permit; do not repeat "
+    "the same permit finding in different wording. "
+    "If no items exist, return empty arrays. "
     "Include this exact sentence in workflow_summary: "
     "'Dashboard records are not proof of field safety.' "
     "Output only the required JSON schema."
@@ -98,6 +101,14 @@ def _validate_grounding(result: OperatorSummary, snapshot: str) -> None:
         payload["human_review_items"]
     ).casefold():
         raise ValueError("recorded mismatch must be surfaced for human review")
+
+    # Reject repeated human-review findings for the same permit.
+    seen_review_ids = set()
+    for item in payload["human_review_items"]:
+        ids = set(re.findall(r"\bpermit\s+#?(\d+)\b", item, re.IGNORECASE))
+        if seen_review_ids.intersection(ids):
+            raise ValueError("duplicate human-review finding for the same permit")
+        seen_review_ids.update(ids)
 
     if int(data.get("permit_count", 0) or 0) == 0:
         if not re.search(r"\b(no|zero|0)\s+(?:recorded\s+)?permits?\b", lowered):
