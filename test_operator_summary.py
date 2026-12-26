@@ -150,7 +150,7 @@ def test_operator_snapshot_includes_sanitized_permit_and_return_confirmation_det
     permit = snapshot["permits"][0]
     assert permit == {
         "permit_id": permit_id,
-        "feeder": "Mango",
+        "feeder": "mango",
         "section": 5,
         "workflow_state": "RETURNING",
         "assigned_crew_count": 2,
