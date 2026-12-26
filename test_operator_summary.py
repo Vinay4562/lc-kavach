@@ -156,6 +156,7 @@ def test_operator_snapshot_includes_sanitized_permit_and_return_confirmation_det
         "assigned_crew_count": 2,
         "recorded_clear_confirmations": 1,
         "return_confirmations_missing": 1,
+        "recorded_review_flag": None,
     }
     serialized = json.dumps(snapshot)
     assert "Synthetic Lineman" not in serialized
