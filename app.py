@@ -89,7 +89,10 @@ def request_gate(sarvam, token, heard):
 
 
 @app.post("/voice")
-def voice(audio: UploadFile = File(...), language_code: str = Form("te-IN"),\n          token: str = Depends(require("lineman", "crew"))):
+def voice(audio: UploadFile = File(...), language_code: str = Form("te-IN"),
+          token: str = Depends(require("lineman", "crew"))):
+    if language_code not in {"te-IN", "hi-IN"}:
+        raise HTTPException(422, "Choose Telugu or Hindi voice input.")
     data = audio.file.read()
     if len(data) > setting("MAX_AUDIO_BYTES", 1_000_000):
         store.note_as(token, "audio_too_large")
@@ -119,8 +122,8 @@ def voice(audio: UploadFile = File(...), language_code: str = Form("te-IN"),\n  
         reply, state = ("आवाज़ सुनाई नहीं दी। कृपया दोबारा बोलें।" if language_code == "hi-IN" else "వినపడలేదు. మళ్ళీ చెప్పండి."), store.status()["state"]
     try:  # the change is already saved, so a speech failure must not hide it
         audio_out = sarvam.text_to_speech.convert(
-            text=reply[:1000], language_code="te-IN",
-            model=TTS_MODEL, speaker=TTS_SPEAKER).audios[0]
+            text=reply[:1000], language_code=language_code,
+            model=TTS_MODEL, speaker=TTS_HI_SPEAKER if language_code == "hi-IN" else TTS_SPEAKER).audios[0]
     except Exception as e:
         log_provider_error("text_to_speech", e)
         audio_out = None
