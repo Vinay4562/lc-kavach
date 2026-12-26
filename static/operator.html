@@ -232,7 +232,7 @@ async function loadOperatorSummaryConfig(){
 }
 async function runOperatorSummary(){
  const button=$('ai-summary-submit');button.disabled=true;button.textContent='Generating…';$('ai-summary-error').textContent='';$('ai-summary-result').hidden=true;
- try{const d=await getJson('/api/operator/ai-summary');const x=d.summary;const root=$('ai-summary-result');root.replaceChildren();
+ try{const response=await api('/api/operator/ai-summary',{method:'POST'});let d={};try{d=await response.json()}catch{}if(!response.ok)throw new Error(d.detail||'Summary generation failed.');const x=d.summary;const root=$('ai-summary-result');root.replaceChildren();
   const heading=document.createElement('h3');heading.className='card-title';heading.textContent=x.headline;root.appendChild(heading);
   const para=document.createElement('p');para.style.cssText='font-size:13px;line-height:1.7;color:#31465d';para.textContent=x.workflow_summary;root.appendChild(para);
   for(const [label,items] of [['Recorded observations',x.recorded_observations],['Pending workflow items',x.pending_items],['Items for human review',x.human_review_items]]){const h=document.createElement('h4');h.textContent=label;h.style.cssText='margin:16px 0 6px;color:#20364f';root.appendChild(h);const ul=document.createElement('ul');ul.style.cssText='font-size:13px;line-height:1.7;color:#31465d;padding-left:20px';for(const item of items){const li=document.createElement('li');li.textContent=item;ul.appendChild(li)}if(!items.length){const li=document.createElement('li');li.textContent='None recorded.';ul.appendChild(li)}root.appendChild(ul)}
