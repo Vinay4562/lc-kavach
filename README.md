@@ -11,7 +11,7 @@
 
 **Demo access:** Demo PINs are shared privately with judges and are intentionally not published in this repository.
 
-**Sarvam models integrated:** Saaras v4 (speech-to-text for Telugu and Hindi), Bulbul v4 Flash (Telugu and Hindi text-to-speech), Sarvam 105B (structured request extraction), and Mayura v1 (operator-only advisory translation; feature flag disabled by default). Hindi voice and Mayura translation have both been manually tested live by the project owner and confirmed working.
+**Sarvam models integrated (5 products):** Saaras v4 (speech-to-text for Telugu and Hindi), Bulbul v4 Flash (Telugu and Hindi text-to-speech), Sarvam 105B (structured request extraction, plus optional advisory operator AI summary disabled by default), Mayura v1 (operator-only advisory translation; feature flag disabled by default), and Document AI (`sarvam-vision-v1`, operator-only advisory synthetic permit-form cross-check; feature flag disabled by default). Hindi voice and Mayura translation have both been manually tested live by the project owner and confirmed working. Document AI live verification with generated English synthetic 1-page PDFs completed on 26 December 2026: the matching sample returned `MATCH` at 92%–98% confidence, and the mismatched sample via the operator browser UI returned `BLOCKED` in about 7 seconds with permit state unchanged and audit `content=not_stored`. Scanned photos, handwriting, multi-page PDFs, and Telugu/Hindi/code-mixed documents have not yet been live-tested.
 
 > **Safety notice:** LC Kavach is a hackathon/research prototype using synthetic feeder, pole and crew data. It is not an electrical safety system and must not replace approved utility procedures. It does not connect to SCADA or utility infrastructure and cannot switch, isolate, test, earth, energize or certify any equipment as safe.
 
@@ -57,6 +57,7 @@ Questions, negations, silence and unclear speech must not be treated as positive
 | Authentication | PIN login, salted scrypt hashes, hashed session tokens and role checks |
 | Speech-to-text | Sarvam Saaras v4, code-mixed mode, Telugu or Hindi locale |
 | Structured request extraction | Sarvam 105B through Chat Completions V2 |
+| Operator workflow summary | Sarvam 105B through Chat Completions V2, advisory-only and disabled by default |
 | Operator text translation | Sarvam Mayura v1, advisory-only and disabled by default |
 | Operator document cross-check | Sarvam Document AI (`sarvam-vision-v1`), advisory-only and disabled by default |
 | Text-to-speech | Sarvam Bulbul v4 Flash (Telugu and Hindi voices) |
@@ -85,6 +86,7 @@ lc-kavach/
 ├── auth.py                # PIN authentication, sessions and role checks
 ├── rules.py               # Deterministic parsing and permit state machine
 ├── extraction.py          # Sarvam 105B structured extraction and validation
+├── operator_summary.py    # Sarvam 105B advisory operator summary and classification guards
 ├── translation.py         # Mayura advisory translation wrapper
 ├── document_ai.py         # Sarvam Document AI (sarvam-vision-v1) advisory cross-check
 ├── store.py               # SQLite persistence and audit events
@@ -166,8 +168,25 @@ The committed `.env.example` is a template only:
 
 ```dotenv
 SARVAM_API_KEY=paste_your_key_here
+
+# Mayura operator-only translation; keep disabled until explicitly enabled.
 LC_MAYURA_ENABLED=off
 RATE_TRANSLATE_PER_MIN=10
+
+# Hindi Bulbul v4 Flash voice (used when Hindi is selected in the field UI).
+TTS_HI_SPEAKER=aparna_hi_customer
+
+# Operator AI summary (Sarvam-105B). Keep disabled until explicitly enabled.
+LC_OPERATOR_AI_SUMMARY_ENABLED=off
+RATE_OPERATOR_AI_SUMMARY_PER_MIN=3
+
+# Sarvam Document AI advisory cross-check (sarvam-vision-v1). Keep disabled until explicitly enabled.
+LC_DOCUMENT_AI_ENABLED=off
+RATE_DOCUMENT_PER_MIN=10
+MAX_DOCUMENT_BYTES=5000000
+MAX_DOCUMENT_PAGES=5
+DOCUMENT_AI_MIN_CONFIDENCE=0.6
+DOCUMENT_AI_POLL_TIMEOUT_SECONDS=45
 ```
 
 Set the real value only in your ignored local `.env` file.
@@ -177,15 +196,22 @@ Optional settings documented by the application include:
 | Variable | Purpose |
 | --- | --- |
 | `LC_DB` | SQLite database path; defaults to `lc_kavach.db` |
-| `MAX_AUDIO_BYTES` | Maximum accepted audio upload size |
-| `RATE_LOGIN_PER_MIN` | Login rate limit |
-| `RATE_VOICE_PER_MIN` | Voice endpoint rate limit |
-| `RATE_API_PER_MIN` | General API rate limit |
+| `LC_COOKIE_SECURE` | Set to `on`/`true` to force `Secure` cookies behind local TLS |
+| `SARVAM_TIMEOUT_SECONDS` | Per-request timeout for Sarvam SDK calls; defaults to `15` |
+| `MAX_AUDIO_BYTES` | Maximum accepted audio upload size; defaults to `1000000` |
+| `RATE_LOGIN_PER_MIN` | Login rate limit; defaults to `10` |
+| `RATE_VOICE_PER_MIN` | Voice endpoint rate limit; defaults to `20` |
+| `RATE_REPORTS_PER_MIN` | CSV/PDF export rate limit; defaults to `30` |
+| `RATE_DECIDE_PER_MIN` | Operator decision endpoint rate limit; defaults to `30` |
+| `RATE_CLEAR_PER_MIN` | Crew confirmation endpoint rate limit; defaults to `30` |
+| `RATE_API_PER_MIN` | General API rate limit; defaults to `240` |
 | `LOG_FILE` | Optional server log destination |
-| `TTS_MODEL` | Override the default TTS model |
-| `TTS_SPEAKER` | Override the default Telugu TTS speaker |
+| `TTS_MODEL` | Override the default TTS model (`bulbul:v4-flash`) |
+| `TTS_SPEAKER` | Override the default Telugu TTS speaker (`kavitha_te_conversation`) |
 | `TTS_HI_SPEAKER` | Override the default Hindi TTS speaker (`aparna_hi_customer`) |
 | `EXTRACTION` | Set to `off` to disable 105B extraction and use deterministic rules only |
+| `LC_OPERATOR_AI_SUMMARY_ENABLED` | Set to `on` to enable operator-only Sarvam-105B AI summary; defaults to `off` |
+| `RATE_OPERATOR_AI_SUMMARY_PER_MIN` | Operator AI summary requests per minute per session token; defaults to `3` |
 | `LC_MAYURA_ENABLED` | Set to `on` to enable operator-only Mayura translation; defaults to `off` |
 | `RATE_TRANSLATE_PER_MIN` | Mayura translation requests per minute per client address; defaults to `10` |
 | `LC_DOCUMENT_AI_ENABLED` | Set to `on` to enable operator-only Sarvam Document AI cross-check; defaults to `off` |
@@ -240,7 +266,7 @@ Run the complete suite:
 python -m pytest -v
 ```
 
-A Windows run reported by the project owner on 25 December 2026 completed with **98 passed**. This is a recorded run, not a guarantee for every machine or later revision. Always rerun the suite after changing code.
+A Windows run (Python 3.13.5, `.venv`) on **27 December 2026** completed with **`291 passed, 0 failed, 0 skipped, 1 warning`** in `176.77s` (the single warning is a pre-existing `StarletteDeprecationWarning` for `httpx`/`httpx2`). This is a recorded run, not a guarantee for every machine or later revision. Always rerun the suite after changing code.
 
 Useful focused commands:
 
@@ -294,34 +320,63 @@ Mayura v1 is integrated as an operator-only, advisory translation feature in the
 
 The project owner has manually tested Mayura translation live and confirmed that it works. The feature remains disabled by default and must be deliberately enabled with `LC_MAYURA_ENABLED=on` in the intended demo environment. It is advisory only: translated text does not update permit fields or change workflow state. Translation requests are operator-authenticated, rate-limited and bounded by the configured input limit; the audit event records completion without storing the source or translated text.
 
-These owner-confirmed live checks establish successful testing for the tested phrases and environment, not universal accuracy across accents, speakers, microphones, noise conditions, language pairs or all translation styles. Automated provider tests use mocks and should not be described as live provider verification. Repeat live checks after changing SDK versions, models, prompts, configuration or audio handling.
+### Live Document AI cross-check
+
+Sarvam Document AI (`sarvam-vision-v1`, via `client.doc_ai.extract` / `get_status` / `get_results` in `mode="basic"`) is integrated as an operator-only, advisory synthetic permit-form cross-check (`LC_DOCUMENT_AI_ENABLED=off` by default). Live verification with generated English synthetic 1-page PDFs completed on 26 December 2026:
+- The matching sample returned `MATCH` with 92%–98% confidence on extracted fields (`crew_names` returned `confidence=None`).
+- The mismatched sample submitted through the operator browser UI returned `BLOCKED` in about 7 seconds, left permit state unchanged, and recorded audit metadata with `content=not_stored`.
+
+Scanned photos, handwriting, multi-page PDFs, and Telugu/Hindi/code-mixed documents have not yet been live-tested. See [Sarvam integration notes](docs/SARVAM.md#document-ai-operator-only-advisory-cross-check) for accepted types, size/page limits, normalization rules, and official links.
+
+### Operator AI summary live checks
+
+Operator AI summary (`sarvam-105b`, `LC_OPERATOR_AI_SUMMARY_ENABLED=off` by default) was exercised live on 26–27 December 2026 against isolated synthetic snapshots (Scenarios A–D: `MISMATCH`+`ACTIVE`, `ACTIVE` only, `RETURNING` with 2 missing crew confirmations, and `RETURNED` with no mismatch) and through the operator browser UI with combined `MISMATCH`, `ACTIVE`, and `RETURNING` permits. Output separated recorded observations, pending workflow items, and human-review items without changing permit or audit records.
+
+These live checks establish successful testing for the tested inputs and environment, not universal accuracy across accents, speakers, microphones, noise conditions, language pairs, scanned/handwritten forms, or all model outputs. Automated provider tests use mocks and should not be described as live provider verification. Repeat live checks after changing SDK versions, models, prompts, configuration or audio handling.
 
 ## 11. API overview
 
-Authenticated routes use:
-
-`Authorization: Bearer <session-token>`
+Browser sessions use an `HttpOnly; SameSite=Strict` `lc_session` cookie (`Secure` on HTTPS) with an `X-CSRF-Token` double-submit header on state-changing requests. API clients and automated tests may authenticate with `Authorization: Bearer <session-token>`.
 
 | Method | Route | Access | Purpose |
 | --- | --- | --- | --- |
-| POST | `/login` | Public | Authenticate demo name and PIN |
-| POST | `/logout` | Authenticated | End current session |
+| POST | `/login` | Public (same-origin) | Authenticate demo name and PIN |
+| GET | `/api/session` | Authenticated | Return active role, remaining time and CSRF token |
+| POST | `/logout` | Authenticated | End current session and clear cookies |
 | GET | `/status` | Authenticated | Read current workflow status |
+| GET | `/crew-status` | Crew | Read only the signed-in crew member's own status |
 | POST | `/voice` | Lineman / Crew | Submit WAV speech for the role's permitted workflow |
 | POST | `/clear` | Crew | Confirm only the signed-in crew member |
+| GET | `/dashboard` | Operator | Read latest permit, crew and audit snapshot |
 | POST | `/decide/approve` | Operator | Explicitly approve a pending request |
 | POST | `/decide/reject` | Operator | Reject a pending request |
+| GET | `/api/notifications` | Authenticated | List private notifications for signed-in user |
+| POST | `/api/notifications/{id}/read` | Authenticated | Mark caller's notification as read |
+| GET | `/api/operator/users` | Operator | List synthetic accounts and status (no PINs/hashes) |
+| POST | `/api/operator/users/{id}/pin` | Operator | Reset account PIN and invalidate sessions |
+| POST | `/api/operator/users/{id}/deactivate` | Operator | Deactivate account with active-permit/last-operator guards |
+| GET | `/api/operator/crew-candidates` | Operator | List crew accounts eligible for assignment |
+| GET / PUT | `/api/operator/permit-crew` | Operator | Read or update crew roster before approval |
 | GET | `/api/operator/permits` | Operator | Read permit history |
+| GET | `/api/operator/permits/{id}/timeline` | Operator | Read chronological permit timeline without raw transcripts |
 | GET | `/api/operator/feeders` | Operator | Read feeder workflow overview |
 | GET | `/api/operator/audit` | Operator | Read filtered audit projection |
 | GET | `/api/operator/reports/summary` | Operator | Read synthetic summary totals |
-| GET | `/api/operator/reports/permits.csv` | Operator | Export permit history CSV |
-| GET | `/api/operator/reports/audit.csv` | Operator | Export audit CSV |
+| GET | `/api/operator/reports/analytics` | Operator | Read date-bounded daily and feeder analytics |
+| GET | `/api/operator/reports/operator-activity` | Operator | Read operator audit event counts |
+| GET | `/api/operator/reports/permits.csv` | Operator | Export permit history CSV (formula-neutralized) |
+| GET | `/api/operator/reports/audit.csv` | Operator | Export audit CSV (formula-neutralized) |
+| GET | `/api/operator/reports/permits.pdf` | Operator | Export permit history PDF |
+| GET | `/api/operator/reports/audit.pdf` | Operator | Export audit PDF |
+| GET | `/api/operator/translation/config` | Operator | Read Mayura translation configuration |
+| POST | `/api/operator/translate` | Operator | Advisory manual text translation (`LC_MAYURA_ENABLED`) |
+| GET | `/api/operator/ai-summary/config` | Operator | Read Operator AI summary configuration |
+| POST | `/api/operator/ai-summary` | Operator | Generate advisory workflow summary (`LC_OPERATOR_AI_SUMMARY_ENABLED`) |
 | GET | `/api/operator/document-ai/config` | Operator | Read Document AI configuration and limits |
 | GET | `/api/operator/document-ai/sample/{kind}` | Operator | Download synthetic matching or mismatched sample PDF |
 | POST | `/api/operator/document-check` | Operator | Advisory cross-check of uploaded synthetic LC form vs latest permit |
 
-See [API details](docs/API.md) for response behavior, limits and error codes.
+See [API details](docs/API.md) and [Phase 11 Authorization Matrix](docs/PHASE_11_AUTHORIZATION_MATRIX.md) for response behavior, limits and error codes.
 
 ## 12. Security and safety design
 
@@ -334,10 +389,11 @@ Implemented controls include:
 - The authenticated account, not a spoken name or request-body identity, determines who is acting.
 - Audit writes are part of the state-change transaction; an audit failure rolls back the state change.
 - AI extraction can block a request but cannot advance the state machine.
-- Audio uploads are size-checked and WAV-validated.
+- Audio uploads are size-checked and WAV-validated; Document AI uploads enforce PDF/PNG/JPEG magic-byte checks, size/page caps, and reject encrypted or active-content PDFs.
+- Browser security controls include `HttpOnly; SameSite=Strict` cookies (`Secure` on HTTPS), double-submit `X-CSRF-Token`, `Origin`/`Sec-Fetch-Site` cross-site checks, CSP/security headers, masked PIN reset modal, CSV formula neutralization, and escaped PDF generation.
 - Rate limits and provider error sanitization are applied.
 
-Known limitations include no HTTPS in the local development setup, in-memory rate limits, one current permit, one demo lineman account, and no proof of physical crew presence or actual electrical clearance. Do not expose this development server to the public internet.
+Known limitations include no HTTPS in the local development setup, in-memory rate limits, one active/latest permit at a time, one demo lineman account, `'unsafe-inline'` retained in CSP for inline scripts/styles, and no proof of physical crew presence or actual electrical clearance. Do not expose the local development server directly to the public internet.
 
 **Never interpret `ACTIVE`, `RETURNED`, a feeder-board label, a crew acknowledgment or any dashboard state as permission to energize equipment.** Follow the utility's approved permit, isolation, testing, earthing, communication and restoration procedures independently.
 
@@ -345,28 +401,29 @@ Known limitations include no HTTPS in the local development setup, in-memory rat
 
 ### Completed / demonstrated
 
-- Core deterministic permit workflow and SQLite persistence.
-- PIN authentication, role authorization and append-only audit trail.
+- Core deterministic permit workflow and SQLite persistence (`rules.py`, `store.py`).
+- PIN authentication, role authorization, session-expiry countdown/discard UX, and append-only audit trail.
 - Telugu, Hindi and English voice request, read-back and operator approval flow; Hindi voice support manually live-tested and owner-confirmed.
-- Mayura v1 operator-only advisory translation, manually live-tested and owner-confirmed; disabled by default.
+- Voice waveform/visual feedback (`#audio-visual`, `#waveform`) during listening, processing/elapsed feedback, and microphone lockout during TTS playback (`test_voice_visual.py`).
+- Dedicated centered login screen and premium mobile-first responsive Operator and Lineman/Crew dashboards (`static/index.html`, `static/operator.html`, `static/auth.js`, `test_phase10e_ui.py`), with a fixed desktop operator viewport and contained tab scrolling.
+- Complete Operator Console: Overview, Permit history (with per-permit timelines), Feeder board, Audit log (search, action and date filters), Reports (summary, analytics, operator activity, CSV and PDF exports), Account management (masked PIN reset modal, deactivation safeguards and pre-approval crew assignment), Mayura translation, AI summary, and Document AI.
+- Per-user notification persistence, unread badge, mobile bottom-sheet / desktop dropdown UI, and mark-as-read API (`/api/notifications`).
+- Mayura v1 operator-only advisory translation, manually live-tested and owner-confirmed; disabled by default (`LC_MAYURA_ENABLED=off`).
+- Sarvam-105B Operator AI summary with strict JSON schema and deterministic workflow-state classification (`MISMATCH` in human review, `RETURNING` missing confirmations in pending items, false zero-confirmation claims removed); disabled by default (`LC_OPERATOR_AI_SUMMARY_ENABLED=off`). Live synthetic checks passed on 26–27 December 2026.
+- Sarvam Document AI (`sarvam-vision-v1`) operator-only advisory cross-check (`document_ai.py`, `test_document_ai.py`), with synthetic matching/mismatched sample PDFs, `MATCH`/`BLOCKED` verdicts, advisory-only state safety, and `content=not_stored` auditing; disabled by default (`LC_DOCUMENT_AI_ENABLED=off`). Live verification with generated English synthetic 1-page PDFs completed on 26 December 2026 (`MATCH` at 92%–98% confidence; mismatched sample via UI `BLOCKED` in about 7 s, state unchanged). Scanned photos, handwriting, multi-page PDFs, and Telugu/Hindi/code-mixed documents have not yet been live-tested.
 - Individual crew self-confirmation and return workflow.
-- Operator read-only permit history, feeder overview, audit projection, summary and CSV exports.
-- Automated Windows test run: 98 passed.
-- Limited live Sarvam 105B, STT and TTS acceptance checks.
+- Phase 11 security and reliability hardening (`test_phase11_security.py`, `docs/PHASE_11_*.md`): `HttpOnly; SameSite=Strict` cookies, `X-CSRF-Token` double-submit CSRF, security headers, CSV formula neutralization, PDF escaping, timeouts, and Bandit/Gitleaks reviews.
+- Automated Windows test run (Python 3.13.5, 27 December 2026): **`291 passed, 0 failed, 0 skipped, 1 warning`** in `176.77s`.
+- Limited live Sarvam 105B, STT, TTS, Mayura, AI summary, and synthetic Document AI acceptance checks.
 
-### Remaining Phase 4.4–9 work
+### Remaining / future work
 
-The later milestone is **in progress**, not complete. The tracked backlog is:
+1. Broader cross-device, multi-accent, and background-noise live acceptance testing for Saaras v4 STT, Bulbul v4 Flash TTS, Sarvam-105B extraction, and Mayura translation.
+2. Live Document AI verification on scanned photos, handwritten forms, multi-page PDFs, and Telugu/Hindi/code-mixed documents.
+3. Multi-permit concurrent workflow handling beyond the single active/latest permit model.
+4. Security follow-ups documented in [Phase 11 Implementation Status](docs/PHASE_11_IMPLEMENTATION_STATUS.md): nonce-based CSP refactor, transcript retention/redaction policy, TLS proxy header verification, and monitoring the unused transitive `pillow 13.0.0` advisory.
 
-1. Session-expiry UX is implemented and owner-reported accepted: visible countdown/warning and active-recording discard on expiry/logout. The server-side 15-minute expiry remains unchanged.
-2. Fully integrated operator UI for permit history, feeder board, filters, audit search and export links.
-3. Notification persistence, per-user delivery/read state and notification UI.
-4. Operator-managed user/crew account administration and crew assignment workflows, with audit coverage.
-5. PDF reports and validated report layouts.
-6. Expanded analytics and multi-permit edge-case coverage.
-7. Additional cross-device and broader language/accent acceptance testing for Sarvam speech, extraction, TTS and Mayura. The project owner has already confirmed live Hindi voice and Mayura translation checks; broader coverage remains outstanding.
-
-The current implementation status and acceptance notes are in [Phases 4.4–9 status](docs/PHASES_4_4_TO_9_STATUS.md). Do not mark an item complete without implementation and corresponding tests.
+Historical Phase 4.4–9 notes are in [Phases 4.4–9 status](docs/PHASES_4_4_TO_9_STATUS.md).
 
 ## 14. Documentation
 
@@ -381,6 +438,10 @@ The current implementation status and acceptance notes are in [Phases 4.4–9 st
 - [Phase 4 operator dashboard](docs/PHASE4.md)
 - [Phase 4.3 end-to-end workflow](docs/PHASE4_3.md)
 - [Phase 4.4–9 integration status](docs/PHASES_4_4_TO_9_STATUS.md)
+- [Phase 11 security audit](docs/PHASE_11_SECURITY_AUDIT.md)
+- [Phase 11 authorization matrix](docs/PHASE_11_AUTHORIZATION_MATRIX.md)
+- [Phase 11 security scan results](docs/PHASE_11_SECURITY_SCAN_RESULTS.md)
+- [Phase 11 implementation status](docs/PHASE_11_IMPLEMENTATION_STATUS.md)
 
 ## 15. Hackathon demo walkthrough
 
@@ -393,15 +454,16 @@ Use only synthetic data.
 5. Return to the lineman tab and initiate the LC return workflow.
 6. Sign in separately as each demo crew member and submit their own confirmation.
 7. Return to the operator dashboard and inspect the final workflow state and audit sequence.
+8. *(Optional, when `LC_DOCUMENT_AI_ENABLED=on`)* Open **Document AI**, download the synthetic matching and mismatched sample PDFs, and run **Check document** to observe advisory `MATCH` and `BLOCKED` verdicts without changing permit state.
 
 Try a wrong feeder, missing pole, ambiguous feeder, question, negation and unclear/silent input. Each must fail closed rather than guess or treat uncertainty as confirmation.
 
 ---
 
-**Project status:** Local-first hackathon prototype. Public source repository; no production deployment, utility integration, SCADA connection or real electrical control.
+**Project status:** Public hackathon prototype with a synthetic-data-only live demo hosted on Render's free tier ([https://lc-kavach-demo.onrender.com](https://lc-kavach-demo.onrender.com)). There is **no production utility deployment**, no real utility data, no SCADA connection, and no real electrical control.
 
 ### Operator AI summary (advisory, disabled by default)
 
 The operator console includes an optional Sarvam-105B summary of a bounded, read-only synthetic workflow snapshot. It summarizes permit state counts, feeder workflow counts and a small set of sanitized audit fields. Raw transcripts, credentials, PINs and raw event details are not sent. The feature is operator-authenticated and remains disabled unless `LC_OPERATOR_AI_SUMMARY_ENABLED=on` is configured alongside `SARVAM_API_KEY`.
 
-AI output is advisory and may be incomplete or incorrect. It cannot approve, reject, return or clear a permit, and it must never be treated as an electrical safety assessment or authorization to switch, isolate, test, earth or energize equipment. Verify statements against the dashboard and audit records and follow the authorized utility procedure. Tests mock the provider; they do not establish live model accuracy.
+AI output is advisory and may be incomplete or incorrect. It cannot approve, reject, return or clear a permit, and it must never be treated as an electrical safety assessment or authorization to switch, isolate, test, earth or energize equipment. Verify statements against the dashboard and audit records and follow the authorized utility procedure. Automated unit tests mock the provider; limited live Sarvam-105B checks passed on synthetic snapshots (Scenarios A–D and combined browser UI acceptance on 26–27 December 2026), which do not establish universal model accuracy.
