@@ -91,6 +91,7 @@ footer{margin-top:22px;text-align:center;color:#8a97a6;font-size:10px;line-heigh
    <button type="button" class="section-tab" data-panel="reports-panel">Reports</button>
    <button type="button" class="section-tab" data-panel="accounts-panel">Account management</button>
    <button type="button" class="section-tab" data-panel="translation-panel">Mayura translation</button>
+   <button type="button" class="section-tab" data-panel="ai-summary-panel">AI summary</button>
   </nav>
   <section id="overview-panel" class="section-panel active">
    <section class="metrics" aria-label="Permit summary">
@@ -138,6 +139,16 @@ footer{margin-top:22px;text-align:center;color:#8a97a6;font-size:10px;line-heigh
     <div class="export-row"><button class="approve" type="button" onclick="savePermitCrew()">Save crew assignment</button></div>
     <div id="permit-crew-error" class="error" role="alert"></div><div id="permit-crew-message" role="status" aria-live="polite"></div>
 
+   </section>
+  </section>
+  <section id="ai-summary-panel" class="section-panel" hidden>
+   <section class="card">
+    <div class="card-head"><div><h2 class="card-title">Operator AI summary</h2><div class="card-kicker">Sarvam-105B · bounded synthetic workflow snapshot · read-only</div></div><span id="ai-summary-status" class="pill">Checking configuration</span></div>
+    <div class="safety" style="margin:0 0 16px"><strong>Advisory only:</strong> AI output can be incomplete or wrong. Verify every statement against the permit history and audit log. This is not an electrical safety assessment and never authorizes approval, return, switching or energization.</div>
+    <p style="font-size:13px;color:#61748a;line-height:1.6">Generate a concise summary of recorded permit states, feeder workflow counts and the latest audit events. Raw transcripts, PINs, credentials and event details are excluded.</p>
+    <button id="ai-summary-submit" class="approve" type="button" onclick="runOperatorSummary()" disabled>Generate AI summary</button>
+    <div id="ai-summary-error" class="error" role="alert"></div>
+    <div id="ai-summary-result" hidden style="margin-top:16px"></div>
    </section>
   </section>
   <section id="translation-panel" class="section-panel" hidden>
@@ -209,10 +220,26 @@ let permitRows=[],auditRows=[];
 function showPanel(id){
  document.querySelectorAll('.section-tab').forEach(b=>b.classList.toggle('active',b.dataset.panel===id));
  document.querySelectorAll('.section-panel').forEach(p=>{const active=p.id===id;p.hidden=!active;p.classList.toggle('active',active)});
- if(id==='permits-panel')loadPermits();if(id==='feeders-panel')loadFeeders();if(id==='audit-panel')loadAudit();if(id==='reports-panel')loadReports();if(id==='accounts-panel')loadAccounts();if(id==='translation-panel')loadTranslationConfig();
+ if(id==='permits-panel')loadPermits();if(id==='feeders-panel')loadFeeders();if(id==='audit-panel')loadAudit();if(id==='reports-panel')loadReports();if(id==='accounts-panel')loadAccounts();if(id==='translation-panel')loadTranslationConfig();if(id==='ai-summary-panel')loadOperatorSummaryConfig();
 }
 document.querySelectorAll('.section-tab').forEach(b=>b.addEventListener('click',()=>showPanel(b.dataset.panel)));
 async function getJson(url){const r=await api(url);if(!r.ok){let j={};try{j=await r.json()}catch{}throw new Error(j.detail||'Request failed ('+r.status+')')}return r.json()}
+
+async function loadOperatorSummaryConfig(){
+ const status=$('ai-summary-status'),button=$('ai-summary-submit');button.disabled=true;$('ai-summary-error').textContent='';
+ try{const d=await getJson('/api/operator/ai-summary/config');status.textContent=d.enabled?'Sarvam-105B enabled':'Disabled by configuration';status.className='pill '+(d.enabled?'good':'warn');button.disabled=!d.enabled;if(!d.enabled)$('ai-summary-error').textContent='AI summary is safely disabled. Set LC_OPERATOR_AI_SUMMARY_ENABLED=on on the server after configuring SARVAM_API_KEY.'}
+ catch(e){status.textContent='Unavailable';status.className='pill danger';$('ai-summary-error').textContent=e.message||'Configuration could not be loaded.'}
+}
+async function runOperatorSummary(){
+ const button=$('ai-summary-submit');button.disabled=true;button.textContent='Generating…';$('ai-summary-error').textContent='';$('ai-summary-result').hidden=true;
+ try{const d=await getJson('/api/operator/ai-summary');const x=d.summary;const root=$('ai-summary-result');root.replaceChildren();
+  const heading=document.createElement('h3');heading.className='card-title';heading.textContent=x.headline;root.appendChild(heading);
+  const para=document.createElement('p');para.style.cssText='font-size:13px;line-height:1.7;color:#31465d';para.textContent=x.workflow_summary;root.appendChild(para);
+  for(const [label,items] of [['Recorded observations',x.recorded_observations],['Pending workflow items',x.pending_items],['Items for human review',x.human_review_items]]){const h=document.createElement('h4');h.textContent=label;h.style.cssText='margin:16px 0 6px;color:#20364f';root.appendChild(h);const ul=document.createElement('ul');ul.style.cssText='font-size:13px;line-height:1.7;color:#31465d;padding-left:20px';for(const item of items){const li=document.createElement('li');li.textContent=item;ul.appendChild(li)}if(!items.length){const li=document.createElement('li');li.textContent='None recorded.';ul.appendChild(li)}root.appendChild(ul)}
+  const meta=document.createElement('div');meta.className='card-kicker';meta.textContent='Sarvam-105B · synthetic demo data · advisory only · not a safety assessment';root.appendChild(meta);root.hidden=false;
+ }catch(e){$('ai-summary-error').textContent=e.message||'Summary generation failed. No permit data was changed.'}
+ finally{button.textContent='Generate AI summary';button.disabled=$('ai-summary-status').textContent!=='Sarvam-105B enabled'}
+}
 
 let translationValue='';
 $('translation-input').addEventListener('input',()=>{$('translation-count').textContent=$('translation-input').value.length+' / 1,000 characters'});

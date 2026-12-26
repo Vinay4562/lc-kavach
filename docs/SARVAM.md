@@ -57,3 +57,7 @@ Official references: [Mayura model](https://docs.sarvam.ai/api/api-guides-tutori
 - Hindi and Telugu use the same exact read-back, authenticated operator approval and individually authenticated crew confirmation gates. Language selection never changes permissions or permit-state rules.
 - Hindi voice support must be validated with live audio on the user's device. Automated tests use mocked provider responses and do not establish transcription or synthesis accuracy.
 - Official documentation: [Saaras language codes](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/how-to/specify-language-codes), [Bulbul language selection](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/how-to/set-the-language), [Bulbul voice guidance](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/best-practices).
+
+## Operator AI summary
+
+`operator_summary.py` uses the V2 chat completions SDK with `sarvam-105b` and strict JSON-schema output. The operator-only endpoint is disabled by default (`LC_OPERATOR_AI_SUMMARY_ENABLED=off`). When explicitly enabled, it sends a bounded synthetic snapshot containing permit counts/states, feeder workflow counts and up to ten sanitized audit events. It excludes transcripts, credentials, PINs and raw event detail. Provider calls use a bounded timeout and no retries. Invalid or incomplete output fails closed. The result is display-only and never changes permit state or establishes field safety. Unit tests mock the provider; live model accuracy has not been verified by those tests.

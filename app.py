@@ -1,6 +1,7 @@
 """LC Kavach: voice request and read-back check."""
 import os
 import sqlite3
+import json
 from dotenv import load_dotenv
 from fastapi import Body, Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
@@ -265,6 +266,63 @@ def export_audit(token: str = Depends(require("operator"))):
     body = _operator_read(token, reporting.audit_csv)
     return Response(body, media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": "attachment; filename=lc-kavach-audit.csv"})
+
+
+# Sarvam-105B operator summary: bounded read-only snapshot, advisory output only.
+import operator_summary
+
+
+def _operator_summary_snapshot(db):
+    summary = reporting.report_summary(db)
+    feeders = reporting.feeder_board(db)
+    events = reporting.audit_history(db, 10)
+    safe_events = [
+        {key: event[key] for key in ("permit_id", "action", "from_state", "to_state", "created_at")}
+        for event in events
+    ]
+    safe_feeders = [
+        {key: feeder[key] for key in (
+            "feeder_name", "open_permits", "returning_permits",
+            "crew_confirmations_required", "crew_confirmations_recorded")}
+        for feeder in feeders
+    ]
+    snapshot = json.dumps({
+        "scope": "SYNTHETIC_DEMO_ONLY",
+        "permit_count": summary["permit_count"],
+        "permit_states": summary["permit_states"],
+        "open_permit_count": summary["open_permit_count"],
+        "audit_event_count": summary["audit_event_count"],
+        "feeders": safe_feeders,
+        "latest_audit_events": safe_events,
+    }, ensure_ascii=False, separators=(",", ":"))
+    return snapshot[:16000]
+
+
+@app.get("/api/operator/ai-summary/config")
+def operator_ai_summary_config(token: str = Depends(require("operator"))):
+    enabled = os.getenv("LC_OPERATOR_AI_SUMMARY_ENABLED", "off").strip().lower() in {"1", "true", "on", "yes"}
+    return {"enabled": enabled, "model": operator_summary.MODEL, "scope": "SYNTHETIC_DEMO_ONLY"}
+
+
+@app.post("/api/operator/ai-summary")
+def generate_operator_ai_summary(token: str = Depends(require("operator"))):
+    if os.getenv("LC_OPERATOR_AI_SUMMARY_ENABLED", "off").strip().lower() not in {"1", "true", "on", "yes"}:
+        raise HTTPException(503, "AI summary is disabled by server configuration.")
+    if not limiter.allow(("operator_ai_summary", token), setting("RATE_OPERATOR_AI_SUMMARY_PER_MIN", 3)):
+        raise HTTPException(429, "Too many AI summary requests. Wait a minute.")
+    try:
+        snapshot = _operator_read(token, _operator_summary_snapshot)
+        result = operator_summary.summarize(client(), snapshot)
+    except operator_summary.SummaryUnavailable as exc:
+        log_provider_error("operator_summary", exc)
+        raise HTTPException(503, str(exc)) from None
+    except Exception:
+        raise HTTPException(
+            503, "AI summary is temporarily unavailable. No permit data was changed."
+        ) from None
+    return {"model": operator_summary.MODEL, "scope": "SYNTHETIC_DEMO_ONLY",
+            "summary": result.model_dump(), "advisory_only": True,
+            "electrical_safety_assessment": False}
 
 
 # Mayura translation is operator-only, advisory text assistance. It never touches permit state.

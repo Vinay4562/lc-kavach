@@ -377,3 +377,9 @@ Try a wrong feeder, missing pole, ambiguous feeder, question, negation and uncle
 ---
 
 **Project status:** Local-first hackathon prototype. Public source repository; no production deployment, utility integration, SCADA connection or real electrical control.
+
+### Operator AI summary (advisory, disabled by default)
+
+The operator console includes an optional Sarvam-105B summary of a bounded, read-only synthetic workflow snapshot. It summarizes permit state counts, feeder workflow counts and a small set of sanitized audit fields. Raw transcripts, credentials, PINs and raw event details are not sent. The feature is operator-authenticated and remains disabled unless `LC_OPERATOR_AI_SUMMARY_ENABLED=on` is configured alongside `SARVAM_API_KEY`.
+
+AI output is advisory and may be incomplete or incorrect. It cannot approve, reject, return or clear a permit, and it must never be treated as an electrical safety assessment or authorization to switch, isolate, test, earth or energize equipment. Verify statements against the dashboard and audit records and follow the authorized utility procedure. Tests mock the provider; they do not establish live model accuracy.
