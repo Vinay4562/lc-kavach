@@ -1,9 +1,12 @@
 """Bounded, advisory Sarvam-105B summaries of synthetic operator workflow data."""
+import json
+import re
 from typing import List
 
 from pydantic import BaseModel, ConfigDict, Field
 
 MODEL = "sarvam-105b"
+_DATE_RE = re.compile(r"\b20\d{2}-\d{2}-\d{2}\b")
 
 
 class OperatorSummary(BaseModel):
@@ -22,14 +25,90 @@ SYSTEM = (
     "Do not infer electrical safety, line condition, permit validity, isolation, testing, earthing, "
     "switching or energization. Never recommend approval, rejection, return, clearance or operational "
     "action. Pending items may only describe recorded workflow states or missing individual crew "
-    "confirmations. Human review items must point to factual inconsistencies or incomplete recorded "
-    "workflow information, not prescribe actions. If no items exist, return empty arrays. "
-    "Mention that dashboard records are not proof of field safety. Output only the required JSON schema."
+    "confirmations for permits whose workflow_state is RETURNING. A zero clear-confirmation count "
+    "on an ACTIVE or MISMATCH permit is not a missing return confirmation. "
+    "The recorded_review_flag value null means no recorded review flag; it is not missing data. "
+    "Only describe a mismatch when workflow_state is MISMATCH or recorded_review_flag explicitly "
+    "contains RECORDED_MISMATCH_STATE. Do not invent causes, inconsistencies, missing fields, or "
+    "comparisons between timestamps. Preserve every date exactly as supplied; do not calculate, "
+    "correct, or reinterpret dates. For RETURNING permits, state the exact numeric count of "
+    "return_confirmations_missing. For an empty snapshot, explicitly state zero permits and zero "
+    "audit events. Human review items must point only to a recorded MISMATCH state or an explicit "
+    "incomplete recorded workflow fact, not prescribe actions. If no items exist, return empty arrays. "
+    "Include this exact sentence in workflow_summary: "
+    "'Dashboard records are not proof of field safety.' "
+    "Output only the required JSON schema."
 )
 
 
 class SummaryUnavailable(Exception):
     pass
+
+
+def _validate_grounding(result: OperatorSummary, snapshot: str) -> None:
+    """Reject model text that contradicts or goes beyond explicit snapshot facts."""
+    data = json.loads(snapshot)
+    if not isinstance(data, dict):
+        raise ValueError("snapshot must be a JSON object")
+
+    payload = result.model_dump()
+    combined = " ".join(
+        [payload["headline"], payload["workflow_summary"]]
+        + payload["recorded_observations"]
+        + payload["pending_items"]
+        + payload["human_review_items"]
+    )
+    lowered = combined.casefold()
+
+    source_dates = set(_DATE_RE.findall(snapshot))
+    output_dates = set(_DATE_RE.findall(combined))
+    if not output_dates.issubset(source_dates):
+        raise ValueError("summary contains a date not present in the snapshot")
+
+    if "inconsisten" in lowered:
+        raise ValueError("summary invents a timestamp or data inconsistency")
+
+    states = data.get("permit_states") or {}
+    returning_count = int(states.get("RETURNING", 0) or 0)
+    if returning_count == 0 and "return confirmation" in lowered:
+        raise ValueError("return confirmations may only be discussed for RETURNING permits")
+
+    permits = data.get("permits") or []
+    missing_return_confirmations = sum(
+        int(item.get("return_confirmations_missing", 0) or 0)
+        for item in permits
+        if item.get("workflow_state") == "RETURNING"
+    )
+    if missing_return_confirmations:
+        if str(missing_return_confirmations) not in combined:
+            raise ValueError("summary omits the exact missing return-confirmation count")
+        if "confirm" not in lowered or not any(
+            word in lowered for word in ("missing", "not recorded", "outstanding")
+        ):
+            raise ValueError("summary does not clearly describe missing confirmations")
+
+    if not any(
+        item.get("workflow_state") == "MISMATCH"
+        or item.get("recorded_review_flag") == "RECORDED_MISMATCH_STATE"
+        for item in permits
+    ):
+        if "recorded_review_flag" in lowered or "review flag" in lowered:
+            raise ValueError("null review flag must not be presented as missing information")
+    elif not payload["human_review_items"] or "mismatch" not in " ".join(
+        payload["human_review_items"]
+    ).casefold():
+        raise ValueError("recorded mismatch must be surfaced for human review")
+
+    if int(data.get("permit_count", 0) or 0) == 0:
+        if not re.search(r"\b(no|zero|0)\s+(?:recorded\s+)?permits?\b", lowered):
+            raise ValueError("empty snapshot summary must explicitly report zero permits")
+        if int(data.get("audit_event_count", 0) or 0) == 0 and not re.search(
+            r"\b(no|zero|0)\s+(?:recorded\s+)?audit events?\b", lowered
+        ):
+            raise ValueError("empty snapshot summary must explicitly report zero audit events")
+
+    if "dashboard records are not proof of field safety" not in lowered:
+        raise ValueError("required field-safety disclaimer is missing")
 
 
 def summarize(client, snapshot):
@@ -44,7 +123,9 @@ def summarize(client, snapshot):
         choice = response.choices[0]
         if choice.finish_reason != "stop":
             raise ValueError("incomplete response")
-        return OperatorSummary.model_validate_json(choice.message.content)
+        result = OperatorSummary.model_validate_json(choice.message.content)
+        _validate_grounding(result, snapshot)
+        return result
     except Exception as exc:
         raise SummaryUnavailable(
             "AI summary is temporarily unavailable. No permit data was changed."

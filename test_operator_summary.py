@@ -110,6 +110,172 @@ def test_summary_endpoint_handles_client_initialization_failure(operator_env, mo
     assert "temporarily unavailable" in response.json()["detail"]
 
 
+def _summary_payload(workflow_summary, observations=None, pending=None, review=None):
+    return {
+        "headline": "Synthetic workflow summary",
+        "workflow_summary": workflow_summary,
+        "recorded_observations": observations or [],
+        "pending_items": pending or [],
+        "human_review_items": review or [],
+    }
+
+
+def _snapshot(state, **overrides):
+    data = {
+        "scope": "SYNTHETIC_DEMO_ONLY",
+        "permit_count": 1,
+        "permit_states": {state: 1},
+        "open_permit_count": 1 if state in {"ACTIVE", "RETURNING"} else 0,
+        "audit_event_count": 1,
+        "feeders": [],
+        "permits": [{
+            "permit_id": 101,
+            "feeder": "mango",
+            "section": 5,
+            "workflow_state": state,
+            "assigned_crew_count": 3,
+            "recorded_clear_confirmations": 0,
+            "return_confirmations_missing": 0,
+            "recorded_review_flag": (
+                "RECORDED_MISMATCH_STATE" if state == "MISMATCH" else None
+            ),
+        }],
+        "latest_audit_events": [{
+            "permit_id": 101,
+            "action": "permit_activated",
+            "from_state": "PENDING",
+            "to_state": state,
+            "created_at": "2026-12-26T10:00:00+05:30",
+        }],
+    }
+    data.update(overrides)
+    return json.dumps(data)
+
+
+def test_summary_rejects_return_confirmation_claim_for_active_permit():
+    snapshot = _snapshot("ACTIVE")
+    payload = _summary_payload(
+        "Permit 101 is active. Dashboard records are not proof of field safety.",
+        observations=["No recorded return confirmations for permit 101."],
+    )
+    with pytest.raises(operator_summary.SummaryUnavailable):
+        operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+
+
+def test_summary_rejects_date_not_present_in_snapshot():
+    snapshot = _snapshot("ACTIVE")
+    payload = _summary_payload(
+        "Permit 101 is active on 2026-10-26. Dashboard records are not proof of field safety."
+    )
+    with pytest.raises(operator_summary.SummaryUnavailable):
+        operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+
+
+def test_summary_rejects_invented_timestamp_inconsistency():
+    snapshot = _snapshot("ACTIVE")
+    payload = _summary_payload(
+        "An inconsistency exists between identical timestamps. "
+        "Dashboard records are not proof of field safety."
+    )
+    with pytest.raises(operator_summary.SummaryUnavailable):
+        operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+
+
+def test_summary_rejects_null_review_flag_as_missing_data():
+    snapshot = _snapshot("ACTIVE")
+    payload = _summary_payload(
+        "Permit 101 is active. Dashboard records are not proof of field safety.",
+        review=["The permit has no recorded_review_flag value."],
+    )
+    with pytest.raises(operator_summary.SummaryUnavailable):
+        operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+
+
+def test_summary_requires_exact_returning_confirmation_count():
+    snapshot = _snapshot(
+        "RETURNING",
+        permits=[{
+            "permit_id": 101, "feeder": "mango", "section": 5,
+            "workflow_state": "RETURNING", "assigned_crew_count": 3,
+            "recorded_clear_confirmations": 1,
+            "return_confirmations_missing": 2, "recorded_review_flag": None,
+        }],
+    )
+    payload = _summary_payload(
+        "Permit 101 is returning. Dashboard records are not proof of field safety.",
+        pending=["Two crew confirmations are missing."],
+    )
+    with pytest.raises(operator_summary.SummaryUnavailable):
+        operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+
+
+def test_summary_accepts_exact_returning_confirmation_count():
+    snapshot = _snapshot(
+        "RETURNING",
+        permits=[{
+            "permit_id": 101, "feeder": "mango", "section": 5,
+            "workflow_state": "RETURNING", "assigned_crew_count": 3,
+            "recorded_clear_confirmations": 1,
+            "return_confirmations_missing": 2, "recorded_review_flag": None,
+        }],
+    )
+    payload = _summary_payload(
+        "Permit 101 is returning. Dashboard records are not proof of field safety.",
+        pending=["2 crew confirmations are missing."],
+    )
+    result = operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+    assert result.pending_items == ["2 crew confirmations are missing."]
+
+
+def test_summary_requires_mismatch_in_human_review():
+    snapshot = _snapshot("MISMATCH")
+    payload = _summary_payload(
+        "Permit 101 is in MISMATCH state. Dashboard records are not proof of field safety."
+    )
+    with pytest.raises(operator_summary.SummaryUnavailable):
+        operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+
+
+def test_summary_requires_zero_counts_for_empty_snapshot():
+    snapshot = json.dumps({
+        "scope": "SYNTHETIC_DEMO_ONLY", "permit_count": 0,
+        "permit_states": {}, "open_permit_count": 0, "audit_event_count": 0,
+        "feeders": [], "permits": [], "latest_audit_events": [],
+    })
+    payload = _summary_payload(
+        "This synthetic demo has no recorded permits and no recorded audit events. "
+        "Dashboard records are not proof of field safety."
+    )
+    result = operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+    assert result.recorded_observations == []
+
+
+def test_summary_requires_empty_snapshot_counts_to_be_explicit():
+    snapshot = json.dumps({
+        "scope": "SYNTHETIC_DEMO_ONLY", "permit_count": 0,
+        "permit_states": {}, "open_permit_count": 0, "audit_event_count": 0,
+        "feeders": [], "permits": [], "latest_audit_events": [],
+    })
+    payload = _summary_payload(
+        "The workflow is a synthetic demo. Dashboard records are not proof of field safety."
+    )
+    with pytest.raises(operator_summary.SummaryUnavailable):
+        operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+
+
+def test_summary_system_prompt_preserves_operator_safety_boundaries():
+    prompt = operator_summary.SYSTEM.lower()
+    for required in (
+        "report only facts explicitly present",
+        "do not infer electrical safety",
+        "never recommend approval",
+        "human review items",
+        "dashboard records are not proof of field safety",
+        "preserve every date exactly as supplied",
+        "a zero clear-confirmation count",
+    ):
+        assert required in prompt
+
 
 def test_operator_snapshot_includes_sanitized_permit_and_return_confirmation_details(operator_env):
     store, _ = operator_env
@@ -238,15 +404,3 @@ def test_operator_snapshot_marks_mismatch_for_human_review_without_inventing_a_c
         "assigned_crew_count", "recorded_clear_confirmations",
         "return_confirmations_missing", "recorded_review_flag",
     }
-
-
-def test_summary_system_prompt_preserves_operator_safety_boundaries():
-    prompt = operator_summary.SYSTEM.lower()
-    for required in (
-        "report only facts explicitly present",
-        "do not infer electrical safety",
-        "never recommend approval",
-        "human review items",
-        "dashboard records are not proof of field safety",
-    ):
-        assert required in prompt
