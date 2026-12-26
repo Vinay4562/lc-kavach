@@ -2,6 +2,15 @@
 
 **A Telugu–English voice-assisted Line Clear (LC) permit workflow prototype.**
 
+## Hackathon demo — start here
+
+- **Live demo:** [https://lc-kavach-demo.onrender.com](https://lc-kavach-demo.onrender.com)
+- **Demo video:** [Watch the LC Kavach Sarvam voice demo on YouTube](https://youtu.be/Hg6E7qJm-pw?si=V2sBla6sBfc3jxxP)
+
+**Cold-start note:** The live demo is hosted on Render's free instance. After a period of inactivity, the service may spin down. The first visit can take extra time while the instance wakes up; if the page does not load immediately, wait briefly and refresh.
+
+**Sarvam models demonstrated:** Saaras v4 (speech-to-text), Bulbul v4 Flash (text-to-speech), and Sarvam 105B (structured request extraction).
+
 > **Safety notice:** LC Kavach is a hackathon/research prototype using synthetic feeder, pole and crew data. It is not an electrical safety system and must not replace approved utility procedures. It does not connect to SCADA or utility infrastructure and cannot switch, isolate, test, earth, energize or certify any equipment as safe.
 
 ## 1. What LC Kavach is
