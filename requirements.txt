@@ -3,3 +3,4 @@ uvicorn
 python-multipart
 python-dotenv
 sarvamai>=0.1.52
+reportlab>=4.0,<5

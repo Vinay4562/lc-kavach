@@ -19,10 +19,15 @@ Errors: 413 too large, 415 invalid audio, 400, 401 not logged in or expired, 403
 | --- | --- | --- |
 | GET /api/operator/permits?limit=100 | Operator | Permit history; limit is clamped to 1–500 |
 | GET /api/operator/feeders | Operator | Feeder workflow overview; not a charge-safety assessment |
-| GET /api/operator/audit?limit=250 | Operator | Audit projection without transcript or credential fields; limit is clamped to 1–1000 |
+| GET /api/operator/audit?q=&action=&actor=&permit_id=&from_date=&to_date=&limit=100&offset=0 | Operator | Server-filtered, paginated audit projection; transcript and credential fields are excluded |
 | GET /api/operator/reports/summary | Operator | Synthetic permit-state and audit totals |
 | GET /api/operator/reports/permits.csv | Operator | CSV permit export |
 | GET /api/operator/reports/audit.csv | Operator | CSV audit export |
+| GET /api/operator/permits/{permit_id}/timeline | Operator | Chronological permit events and assigned-crew confirmation projection |
+| GET /api/operator/reports/operator-activity?from_date=&to_date=&limit=100 | Operator | Aggregated operator event counts and latest activity |
+| GET /api/operator/reports/analytics?from_date=&to_date= | Operator | Permit-state totals, daily permit trend, feeder distribution and audit totals |
+| GET /api/operator/reports/permits.pdf | Operator | PDF permit-history export |
+| GET /api/operator/reports/audit.pdf | Operator | PDF audit-history export |
 
 These endpoints are read-only. They do not approve, return, clear, switch, isolate, test, earth, or energize equipment. All data is synthetic.
 
@@ -58,3 +63,12 @@ The account list never returns PINs, salts, PIN hashes, lockout details or sessi
 | PUT /api/operator/permit-crew (account_ids) | Operator | Replace the latest permit's roster before approval |
 
 The assignment endpoint accepts 1–20 unique account IDs. Every selected account must exist, have the crew role and be active. Roster changes are allowed only while the latest permit is in READBACK or APPROVAL. The existing permit_crew records remain the source of truth for individual confirmations; a removed member cannot confirm that permit. The return workflow still requires every currently assigned member to confirm individually. Assignment changes are audited and added/removed members receive private notifications. No assignment operation changes permit state or indicates field clearance.
+
+
+## Phase 9 reporting implementation
+
+Audit search is performed on the server and supports free-text, action, actor, permit ID and inclusive date filters. Results are ordered newest-first and return a bounded page with total count, limit and offset. Dates must use YYYY-MM-DD; invalid or reversed date ranges return HTTP 422.
+
+Permit timelines return the permit projection, its recorded event sequence and assigned crew confirmation timestamps. Raw voice transcripts are never returned. Operator activity is derived only from audit events with an authenticated operator actor ID. Analytics provide permit state counts, daily creation totals, feeder distribution and date-bounded audit counts.
+
+PDF and CSV exports are read-only projections. PDF reports contain synthetic demonstration records only. These endpoints do not change permit state and do not provide an electrical safety assessment, clearance, switching instruction or authorization to operate equipment.

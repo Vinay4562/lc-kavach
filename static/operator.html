@@ -113,7 +113,9 @@ footer{margin-top:22px;text-align:center;color:#8a97a6;font-size:10px;line-heigh
    <section class="card">
     <div class="card-head"><div><h2 class="card-title">Permit history</h2><div class="card-kicker">Read-only synthetic permit records</div></div><button class="refresh" type="button" onclick="loadPermits()">Refresh</button></div>
     <div class="filters"><label>Search<input id="permit-search" type="search" placeholder="Permit, feeder, holder or section"></label><label>State<select id="permit-state"><option value="">All states</option><option>READBACK</option><option>APPROVAL</option><option>ACTIVE</option><option>RETURNING</option><option>RETURNED</option><option>REJECTED</option><option>CANCELLED</option><option>MISMATCH</option></select></label><label>Rows<select id="permit-limit"><option>100</option><option>250</option><option>500</option></select></label></div>
-    <div id="permit-table" class="table-wrap"><div class="audit-empty">Loading permit history…</div></div><div id="permit-error" class="error" role="alert"></div>
+    <div id="permit-table" class="table-wrap"><div class="audit-empty">Loading permit history…</div></div>
+     <div id="timeline-panel" class="card" hidden style="margin-top:14px"><div class="card-head"><div><h3 class="card-title" id="timeline-title">Permit timeline</h3><div class="card-kicker">Chronological audit projection · no raw transcripts</div></div><button class="refresh" type="button" onclick="$('timeline-panel').hidden=true">Close timeline</button></div><div id="timeline-content"></div></div>
+     <div id="permit-error" class="error" role="alert"></div>
    </section>
   </section>
   <section id="feeders-panel" class="section-panel" hidden>
@@ -121,7 +123,7 @@ footer{margin-top:22px;text-align:center;color:#8a97a6;font-size:10px;line-heigh
   </section>
   <section id="audit-panel" class="section-panel" hidden>
    <section class="card"><div class="card-head"><div><h2 class="card-title">Audit log</h2><div class="card-kicker">Event projection excludes raw transcripts and credentials</div></div><button class="refresh" type="button" onclick="loadAudit()">Refresh</button></div>
-    <div class="filters"><label>Search<input id="audit-search" type="search" placeholder="Actor, action, permit or state"></label><label>Action<select id="audit-action"><option value="">All actions</option></select></label><label>Rows<select id="audit-limit"><option>250</option><option>500</option><option>1000</option></select></label></div>
+    <div class="filters"><label>Search<input id="audit-search" type="search" placeholder="Actor, action, permit or state"></label><label>Action<select id="audit-action"><option value="">All actions</option></select></label><label>From date<input id="audit-from" type="date"></label><label>To date<input id="audit-to" type="date"></label><label>Rows<select id="audit-limit"><option>100</option><option>250</option><option>500</option></select></label></div>
     <div id="audit-table" class="table-wrap"><div class="audit-empty">Loading audit log…</div></div><div id="audit-error" class="error" role="alert"></div>
    </section>
   </section>
@@ -172,7 +174,11 @@ footer{margin-top:22px;text-align:center;color:#8a97a6;font-size:10px;line-heigh
   <section id="reports-panel" class="section-panel" hidden>
    <section class="card"><div class="card-head"><div><h2 class="card-title">Reports</h2><div class="card-kicker">Synthetic workflow totals and CSV exports</div></div><button class="refresh" type="button" onclick="loadReports()">Refresh</button></div>
     <div id="report-metrics" class="report-grid"><div class="audit-empty">Loading report summary…</div></div>
-    <div class="export-row"><button class="refresh" type="button" onclick="downloadReport('permits')">Download permit history CSV</button><button class="refresh" type="button" onclick="downloadReport('audit')">Download audit log CSV</button></div>
+    <div class="export-row"><button class="refresh" type="button" onclick="downloadReport('permits')">Download permit history CSV</button><button class="refresh" type="button" onclick="downloadReport('audit')">Download audit log CSV</button><button class="refresh" type="button" onclick="downloadPdf('permits')">Download permit PDF</button><button class="refresh" type="button" onclick="downloadPdf('audit')">Download audit PDF</button></div>
+    <div class="card-head" style="margin-top:22px"><div><h3 class="card-title">Analytics</h3><div class="card-kicker">Permit volume, state distribution and feeder totals</div></div></div>
+    <div id="analytics-metrics" class="report-grid"><div class="audit-empty">Loading analytics…</div></div>
+    <div class="card-head" style="margin-top:22px"><div><h3 class="card-title">Operator activity</h3><div class="card-kicker">Recorded operator audit events only</div></div></div>
+    <div id="operator-activity" class="table-wrap"><div class="audit-empty">Loading operator activity…</div></div>
     <div id="report-error" class="error" role="alert"></div>
    </section>
   </section>
@@ -275,7 +281,17 @@ function stateTag(s){return '<span class="state-tag '+pillClass(s)+'">'+esc(s||'
 function renderPermitTable(){
  const q=$('permit-search').value.trim().toLowerCase(),st=$('permit-state').value;
  const rows=permitRows.filter(p=>(!st||p.state===st)&&[p.id,p.feeder_id,p.feeder_name,p.section,p.holder,p.state].some(v=>String(v??'').toLowerCase().includes(q)));
- $('permit-table').innerHTML=rows.length?'<table class="data-table"><thead><tr><th>Permit</th><th>Feeder</th><th>Section / pole</th><th>Holder</th><th>State</th><th>Crew</th><th>Created</th><th>Updated</th></tr></thead><tbody>'+rows.map(p=>'<tr><td>#'+esc(p.id)+'</td><td>'+esc(p.feeder_name)+'<br><small>'+esc(p.feeder_id)+'</small></td><td>'+esc(p.section)+'</td><td>'+esc(p.holder)+'</td><td>'+stateTag(p.state)+'</td><td>'+esc(p.crew_confirmed)+' / '+esc(p.crew_required)+'</td><td>'+esc(dateText(p.created_at))+'</td><td>'+esc(dateText(p.updated_at))+'</td></tr>').join('')+'</tbody></table>':'<div class="table-empty">No permits match these filters.</div>';
+ $('permit-table').innerHTML=rows.length?'<table class="data-table"><thead><tr><th>Permit</th><th>Feeder</th><th>Section / pole</th><th>Holder</th><th>State</th><th>Crew</th><th>Created</th><th>Updated</th><th>Timeline</th></tr></thead><tbody>'+rows.map(p=>'<tr><td>#'+esc(p.id)+'</td><td>'+esc(p.feeder_name)+'<br><small>'+esc(p.feeder_id)+'</small></td><td>'+esc(p.section)+'</td><td>'+esc(p.holder)+'</td><td>'+stateTag(p.state)+'</td><td>'+esc(p.crew_confirmed)+' / '+esc(p.crew_required)+'</td><td>'+esc(dateText(p.created_at))+'</td><td>'+esc(dateText(p.updated_at))+'</td><td><button class="refresh" type="button" onclick="loadTimeline('+Number(p.id)+')">View</button></td></tr>').join('')+'</tbody></table>':'<div class="table-empty">No permits match these filters.</div>';
+}
+async function loadTimeline(id){
+ $('timeline-panel').hidden=false;$('timeline-title').textContent='Permit #'+id+' timeline';$('timeline-content').innerHTML='<div class="table-empty">Loading timeline…</div>';
+ try{
+  const d=await getJson('/api/operator/permits/'+encodeURIComponent(id)+'/timeline'),p=d.permit,crew=d.crew||[],events=d.events||[];
+  $('timeline-content').innerHTML='<div class="detail-grid"><div class="detail"><div class="detail-label">Feeder</div><div class="detail-value">'+esc(p.feeder_name)+' ('+esc(p.feeder_id)+')</div></div><div class="detail"><div class="detail-label">Section / pole</div><div class="detail-value">'+esc(p.section)+'</div></div><div class="detail"><div class="detail-label">Recorded state</div><div class="detail-value">'+stateTag(p.state)+'</div></div><div class="detail"><div class="detail-label">Holder</div><div class="detail-value">'+esc(p.holder)+'</div></div></div>'+
+  '<h4 class="card-title" style="margin:18px 0 8px">Recorded events</h4>'+(events.length?'<div class="audit-list">'+events.map(e=>'<div class="event"><div class="event-icon">•</div><div><div class="event-name">'+esc(String(e.action||'').replaceAll('_',' '))+'</div><div class="event-meta">'+esc(e.actor)+' · '+esc(e.from_state||'—')+' → '+esc(e.to_state||'—')+'</div></div><div class="event-time">'+esc(dateText(e.created_at))+'</div></div>').join('')+'</div>':'<div class="table-empty">No audit events are recorded for this permit.</div>')+
+  '<h4 class="card-title" style="margin:18px 0 8px">Crew confirmations</h4>'+(crew.length?'<div class="crew-list">'+crew.map(c=>'<div class="crew-row"><span>'+esc(c.name)+'</span><span class="crew-status '+(c.confirmed?'done':'')+'">'+(c.confirmed?'Confirmed':'Pending')+'</span></div>').join('')+'</div>':'<div class="table-empty">No crew assignment recorded.</div>')+
+  '<div class="safety" style="margin-top:14px">Synthetic record only. Crew confirmation records are not proof of field clearance or electrical safety.</div>';
+ }catch(e){$('timeline-content').innerHTML='<div class="error">'+esc(e.message||'Timeline unavailable.')+'</div>'}
 }
 async function loadPermits(){
  $('permit-error').textContent='';$('permit-table').innerHTML='<div class="table-empty">Loading permit history…</div>';
@@ -291,14 +307,18 @@ async function loadFeeders(){
  catch(e){$('feeder-grid').innerHTML='<div class="table-empty">Feeder board could not be loaded.</div>';$('feeder-error').textContent=e.message}
 }
 function renderAuditTable(){
- const q=$('audit-search').value.trim().toLowerCase(),action=$('audit-action').value;
- const rows=auditRows.filter(e=>(!action||e.action===action)&&[e.id,e.permit_id,e.actor,e.action,e.detail,e.from_state,e.to_state].some(v=>String(v??'').toLowerCase().includes(q)));
+ const rows=auditRows;
  $('audit-table').innerHTML=rows.length?'<table class="data-table"><thead><tr><th>Event</th><th>Permit</th><th>Actor</th><th>Action</th><th>Transition</th><th>Details</th><th>Timestamp</th></tr></thead><tbody>'+rows.map(e=>'<tr><td>#'+esc(e.id)+'</td><td>'+(e.permit_id==null?'—':'#'+esc(e.permit_id))+'</td><td>'+esc(e.actor)+'</td><td>'+esc(String(e.action||'').replaceAll('_',' '))+'</td><td>'+esc(e.from_state||'—')+' → '+esc(e.to_state||'—')+'</td><td>'+esc(e.detail||'—')+'</td><td>'+esc(dateText(e.created_at))+'</td></tr>').join('')+'</tbody></table>':'<div class="table-empty">No audit events match these filters.</div>';
 }
 async function loadAudit(){
  $('audit-error').textContent='';$('audit-table').innerHTML='<div class="table-empty">Loading audit log…</div>';
  try{
-  const d=await getJson('/api/operator/audit?limit='+encodeURIComponent($('audit-limit').value));auditRows=d.items||[];
+  const params=new URLSearchParams({limit:$('audit-limit').value});
+  if($('audit-search').value.trim())params.set('q',$('audit-search').value.trim());
+  if($('audit-action').value)params.set('action',$('audit-action').value);
+  if($('audit-from').value)params.set('from_date',$('audit-from').value);
+  if($('audit-to').value)params.set('to_date',$('audit-to').value);
+  const d=await getJson('/api/operator/audit?'+params.toString());auditRows=d.items||[];
   const select=$('audit-action'),prior=select.value,actions=[...new Set(auditRows.map(e=>e.action).filter(Boolean))].sort();
   select.innerHTML='<option value="">All actions</option>'+actions.map(a=>'<option value="'+esc(a)+'">'+esc(a.replaceAll('_',' '))+'</option>').join('');select.value=actions.includes(prior)?prior:'';
   renderAuditTable();
@@ -306,13 +326,19 @@ async function loadAudit(){
 }
 async function loadReports(){
  $('report-error').textContent='';$('report-metrics').innerHTML='<div class="table-empty">Loading report summary…</div>';
+ $('analytics-metrics').innerHTML='<div class="table-empty">Loading analytics…</div>';$('operator-activity').innerHTML='<div class="table-empty">Loading operator activity…</div>';
  try{
-  const d=await getJson('/api/operator/reports/summary'),states=d.permit_states||{};
-  const tiles=[['Total permits',d.permit_count,'All synthetic permit records'],['Open permits',d.open_permit_count,'Workflow states not closed'],['Audit events',d.audit_event_count,'Recorded event count'],...Object.entries(states).sort().map(([k,v])=>[k,v,'Permits in this state'])];
+  const [d,a,activity]=await Promise.all([getJson('/api/operator/reports/summary'),getJson('/api/operator/reports/analytics'),getJson('/api/operator/reports/operator-activity')]);
+  const states=d.permit_states||{},tiles=[['Total permits',d.permit_count,'All synthetic permit records'],['Open permits',d.open_permit_count,'Workflow states not closed'],['Audit events',d.audit_event_count,'Recorded event count'],...Object.entries(states).sort().map(([k,v])=>[k,v,'Permits in this state'])];
   $('report-metrics').innerHTML=tiles.map(t=>'<div class="report-tile"><div class="report-label">'+esc(t[0])+'</div><div class="report-value">'+esc(t[1])+'</div><div class="report-note">'+esc(t[2])+'</div></div>').join('')+'<div class="report-tile"><div class="report-label">Data scope</div><div class="report-value" style="font-size:16px">Synthetic only</div><div class="report-note">No electrical safety assessment</div></div>';
- }catch(e){$('report-metrics').innerHTML='<div class="table-empty">Report summary could not be loaded.</div>';$('report-error').textContent=e.message}
+  const at=[['Permits in daily trend',a.daily_permits.reduce((n,x)=>n+Number(x.count),0),'Grouped by creation date'],['Feeders represented',a.feeder_distribution.filter(x=>x.permit_count>0).length,'With recorded permits'],['Audit events',a.audit_event_count,'Recorded event count']];
+  $('analytics-metrics').innerHTML=at.map(t=>'<div class="report-tile"><div class="report-label">'+esc(t[0])+'</div><div class="report-value">'+esc(t[1])+'</div><div class="report-note">'+esc(t[2])+'</div></div>').join('')+
+   '<div class="table-wrap" style="grid-column:1/-1"><table class="data-table"><thead><tr><th>Date</th><th>Permits</th></tr></thead><tbody>'+(a.daily_permits.length?a.daily_permits.map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.count)+'</td></tr>').join(''):'<tr><td colspan="2">No permit activity.</td></tr>')+'</tbody></table></div>'+
+   '<div class="table-wrap" style="grid-column:1/-1"><table class="data-table"><thead><tr><th>Feeder</th><th>Permit count</th></tr></thead><tbody>'+a.feeder_distribution.map(x=>'<tr><td>'+esc(x.feeder_name)+' ('+esc(x.feeder_id)+')</td><td>'+esc(x.permit_count)+'</td></tr>').join('')+'</tbody></table></div>';
+  const operators=activity.items||[];
+  $('operator-activity').innerHTML=operators.length?'<table class="data-table"><thead><tr><th>Operator</th><th>Audit events</th><th>Last activity</th></tr></thead><tbody>'+operators.map(x=>'<tr><td>'+esc(x.operator)+'</td><td>'+esc(x.event_count)+'</td><td>'+esc(dateText(x.last_activity))+'</td></tr>').join('')+'</tbody></table>':'<div class="table-empty">No operator activity is recorded.</div>';
+ }catch(e){$('report-metrics').innerHTML='<div class="table-empty">Reports could not be loaded.</div>';$('report-error').textContent=e.message}
 }
-
 let permitCrewCandidates=[],permitCrewCurrent=null;
 async function loadPermitCrew(){
  $('permit-crew-error').textContent='';$('permit-crew-message').textContent='';
@@ -376,7 +402,15 @@ async function downloadReport(kind){
   const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='lc-kavach-'+kind+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }catch(e){$('report-error').textContent=e.message}
 }
+async function downloadPdf(kind){
+ $('report-error').textContent='';
+ try{
+  const r=await api('/api/operator/reports/'+kind+'.pdf');if(!r.ok){let j={};try{j=await r.json()}catch{}throw new Error(j.detail||'PDF export failed')}
+  const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='lc-kavach-'+kind+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }catch(e){$('report-error').textContent=e.message}
+}
+let auditSearchTimer=null;
 $('permit-search').addEventListener('input',renderPermitTable);$('permit-state').addEventListener('change',renderPermitTable);$('permit-limit').addEventListener('change',loadPermits);
-$('audit-search').addEventListener('input',renderAuditTable);$('audit-action').addEventListener('change',renderAuditTable);$('audit-limit').addEventListener('change',loadAudit);
+$('audit-search').addEventListener('input',()=>{clearTimeout(auditSearchTimer);auditSearchTimer=setTimeout(loadAudit,250)});$('audit-action').addEventListener('change',loadAudit);$('audit-from').addEventListener('change',loadAudit);$('audit-to').addEventListener('change',loadAudit);$('audit-limit').addEventListener('change',loadAudit);
 start(['operator'],load);setInterval(load,5000);
 </script></body></html>

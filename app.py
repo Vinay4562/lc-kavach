@@ -244,9 +244,6 @@ def feeder_board(token: str = Depends(require("operator"))):
     return {"items": _operator_read(token, reporting.feeder_board)}
 
 
-@app.get("/api/operator/audit")
-def audit_history(limit: int = 250, token: str = Depends(require("operator"))):
-    return {"items": _operator_read(token, lambda db: reporting.audit_history(db, limit))}
 
 
 @app.get("/api/operator/reports/summary")
@@ -392,3 +389,62 @@ def operator_translate(payload: TranslationRequest, token: str = Depends(require
     # Record only that an operator used translation. Never persist the text or result.
     store.operator_event_as(token, "mayura_translation_completed")
     return result
+
+
+# Phase 9 reporting endpoints. All projections are operator-only and read-only.
+@app.get("/api/operator/permits/{permit_id}/timeline")
+def operator_permit_timeline(permit_id: int, token: str = Depends(require("operator"))):
+    if permit_id < 1:
+        raise HTTPException(422, "permit_id must be a positive integer.")
+    result = _operator_read(token, lambda db: reporting.permit_timeline(db, permit_id))
+    if result is None:
+        raise HTTPException(404, "Permit not found.")
+    return result
+
+
+@app.get("/api/operator/reports/operator-activity")
+def operator_activity_report(from_date: str | None = None, to_date: str | None = None,
+                             limit: int = 100, token: str = Depends(require("operator"))):
+    try:
+        return _operator_read(token, lambda db: reporting.operator_activity(
+            db, from_date=from_date, to_date=to_date, limit=limit))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+
+
+@app.get("/api/operator/reports/analytics")
+def operator_analytics_report(from_date: str | None = None, to_date: str | None = None,
+                              token: str = Depends(require("operator"))):
+    try:
+        return _operator_read(token, lambda db: reporting.analytics(
+            db, from_date=from_date, to_date=to_date))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+
+
+@app.get("/api/operator/reports/permits.pdf")
+def export_permits_pdf(token: str = Depends(require("operator"))):
+    body = _operator_read(token, reporting.permits_pdf)
+    return Response(body, media_type="application/pdf",
+                    headers={"Content-Disposition": "attachment; filename=lc-kavach-permits.pdf"})
+
+
+@app.get("/api/operator/reports/audit.pdf")
+def export_audit_pdf(token: str = Depends(require("operator"))):
+    body = _operator_read(token, reporting.audit_pdf)
+    return Response(body, media_type="application/pdf",
+                    headers={"Content-Disposition": "attachment; filename=lc-kavach-audit.pdf"})
+
+
+@app.get("/api/operator/audit")
+def searchable_operator_audit(q: str | None = None, action: str | None = None,
+                              actor: str | None = None, permit_id: int | None = None,
+                              from_date: str | None = None, to_date: str | None = None,
+                              limit: int = 100, offset: int = 0,
+                              token: str = Depends(require("operator"))):
+    try:
+        return _operator_read(token, lambda db: reporting.searchable_audit(
+            db, q=q, action=action, actor=actor, permit_id=permit_id,
+            from_date=from_date, to_date=to_date, limit=limit, offset=offset))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None

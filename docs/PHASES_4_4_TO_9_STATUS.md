@@ -187,3 +187,21 @@ Implemented directly on the existing `main` branch as one complete Phase 6C deli
 **Verification status:** implementation and test cases are committed to `main`. The owner must pull the latest main and run the complete Windows regression suite plus the Phase 6C API/browser acceptance checks before Phase 6C can be marked accepted. No local Windows test execution or browser verification is claimed here.
 
 **Safety:** this is synthetic workflow roster management only. Assignment or confirmation status is not proof that a person is physically clear of electrical equipment. No electrical control or production integration was added.
+
+
+## Phase 9 implementation — 26 December 2026
+
+Phase 9 reporting implementation has been added directly to the existing `main` branch:
+
+- Server-side searchable audit history with action, actor, permit and date filters plus bounded pagination.
+- Chronological permit timeline endpoint with safe event projection and assigned-crew confirmation status.
+- Operator activity aggregation based only on events linked to authenticated operator accounts.
+- Read-only analytics for permit state totals, daily permit creation and feeder distribution.
+- PDF permit-history and audit-history exports, alongside the existing CSV exports.
+- Operator dashboard integration for permit timelines, audit filters, analytics, operator activity and PDF downloads.
+- Transcript and credential fields remain excluded from reporting projections.
+- All reports remain synthetic-data-only and are not electrical safety assessments.
+
+**Verification status:** GitHub Actions full-suite execution is pending for this implementation commit. Owner pull, local Windows regression and browser acceptance are also pending. Phase 9 must not be marked complete until the CI run and owner verification pass.
+
+**Safety boundary:** no permit state, production database, environment variable or electrical control behavior is changed by these reporting features. Sarvam Document AI remains postponed.
