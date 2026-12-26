@@ -31,9 +31,12 @@ SYSTEM = (
     "Only describe a mismatch when workflow_state is MISMATCH or recorded_review_flag explicitly "
     "contains RECORDED_MISMATCH_STATE. Do not invent causes, inconsistencies, missing fields, or "
     "comparisons between timestamps. Preserve every date exactly as supplied; do not calculate, "
-    "correct, or reinterpret dates. For RETURNING permits, state the exact numeric count of "
-    "return_confirmations_missing. For an empty snapshot, explicitly state zero permits and zero "
-    "audit events. Human review items must point only to a recorded MISMATCH state or an explicit "
+    "correct, or reinterpret dates. For RETURNING permits in the supplied permit "
+    "sum of their return_confirmations_missing values. Do not present this sample total as a "
+    "database-wide total. When permit_count is zero, explicitly state zero permits. Describe "
+    "audit events according to audit_event_count, which may be nonzero even when "
+"there are no permits. Human review items must point only to a recorded MISMATCH "
+"state or an explicit "
     "incomplete recorded workflow fact, not prescribe actions. "
     "Use at most one human-review item per permit; do not repeat "
     "the same permit finding in different wording. "
@@ -65,11 +68,99 @@ class SummaryUnavailable(Exception):
         )
 
 
+def _validate_snapshot(data: dict) -> None:
+    """Validate the deterministic structure and arithmetic of the supplied snapshot."""
+    allowed_states = {
+        "READBACK", "APPROVAL", "ACTIVE", "RETURNING",
+        "RETURNED", "MISMATCH", "REJECTED", "CANCELLED",
+    }
+
+    def count(value, field):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"invalid snapshot count: {field}")
+        return value
+
+    permit_count = count(data.get("permit_count"), "permit_count")
+    audit_count = count(data.get("audit_event_count"), "audit_event_count")
+    open_count = count(data.get("open_permit_count"), "open_permit_count")
+
+    states = data.get("permit_states")
+    if not isinstance(states, dict):
+        raise ValueError("permit_states must be an object")
+
+    for state, value in states.items():
+        if state not in allowed_states:
+            raise ValueError("unknown persisted permit state")
+        count(value, f"permit_states.{state}")
+
+    if sum(states.values()) != permit_count:
+        raise ValueError("permit state totals do not match permit_count")
+
+    expected_open = sum(
+        states.get(state, 0)
+        for state in ("READBACK", "APPROVAL", "ACTIVE", "RETURNING")
+    )
+    if open_count != expected_open:
+        raise ValueError("open permit total does not match permit states")
+
+    permits = data.get("permits")
+    events = data.get("latest_audit_events")
+    feeders = data.get("feeders")
+
+    if not isinstance(permits, list) or len(permits) > min(permit_count, 100):
+        raise ValueError("invalid permit sample")
+    if not isinstance(events, list) or len(events) > min(audit_count, 10):
+        raise ValueError("invalid audit event sample")
+    if not isinstance(feeders, list):
+        raise ValueError("feeders must be an array")
+
+    seen_ids = set()
+    for item in permits:
+        if not isinstance(item, dict):
+            raise ValueError("invalid permit record")
+
+        pid = count(item.get("permit_id"), "permit_id")
+        if pid in seen_ids:
+            raise ValueError("duplicate permit record")
+        seen_ids.add(pid)
+
+        state = item.get("workflow_state")
+        if state not in allowed_states:
+            raise ValueError("invalid permit workflow state")
+
+        count(item.get("section"), "section")
+        required = count(item.get("assigned_crew_count"), "assigned_crew_count")
+        confirmed = count(
+            item.get("recorded_clear_confirmations"),
+            "recorded_clear_confirmations",
+        )
+        missing = count(
+            item.get("return_confirmations_missing"),
+            "return_confirmations_missing",
+        )
+
+        if confirmed > required:
+            raise ValueError("crew confirmations exceed assigned crew count")
+
+        expected_missing = max(0, required - confirmed) if state == "RETURNING" else 0
+        if missing != expected_missing:
+            raise ValueError("return confirmation count contradicts permit state")
+
+        expected_flag = "RECORDED_MISMATCH_STATE" if state == "MISMATCH" else None
+        if item.get("recorded_review_flag") != expected_flag:
+            raise ValueError("recorded review flag contradicts permit state")
+
+    for event in events:
+        if not isinstance(event, dict):
+            raise ValueError("invalid audit event record")
+
+
 def _validate_grounding(result: OperatorSummary, snapshot: str) -> None:
     """Reject model text that contradicts or goes beyond explicit snapshot facts."""
     data = json.loads(snapshot)
     if not isinstance(data, dict):
         raise ValueError("snapshot must be a JSON object")
+    _validate_snapshot(data)
 
     payload = result.model_dump()
     combined = " ".join(

@@ -518,3 +518,45 @@ def test_operator_summary_safe_logger_rejects_unknown_category(caplog):
 
     assert "UNKNOWN_ERROR" in caplog.text
     assert "UNTRUSTED_CATEGORY" not in caplog.text
+
+
+def test_snapshot_validator_accepts_valid_active_snapshot():
+    import json
+    data = json.loads(_snapshot("ACTIVE"))
+    operator_summary._validate_snapshot(data)
+
+
+def test_snapshot_validator_allows_audit_events_without_permits():
+    import json
+    data = json.loads(_snapshot("ACTIVE"))
+    data["permit_count"] = 0
+    data["permit_states"] = {}
+    data["open_permit_count"] = 0
+    data["permits"] = []
+    # Audit events can exist independently of permit records.
+    data["audit_event_count"] = 1
+    operator_summary._validate_snapshot(data)
+
+
+def test_snapshot_validator_rejects_inconsistent_state_totals():
+    import json
+    data = json.loads(_snapshot("ACTIVE"))
+    data["permit_states"] = {"ACTIVE": 2}
+    try:
+        operator_summary._validate_snapshot(data)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("inconsistent state totals were accepted")
+
+
+def test_snapshot_validator_rejects_missing_confirmations_on_active_permit():
+    import json
+    data = json.loads(_snapshot("ACTIVE"))
+    data["permits"][0]["return_confirmations_missing"] = 1
+    try:
+        operator_summary._validate_snapshot(data)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("ACTIVE permit was incorrectly given return gaps")
