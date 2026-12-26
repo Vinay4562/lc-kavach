@@ -54,6 +54,14 @@ def test_summary_uses_105b_strict_schema_and_validates_output():
     assert fake.kwargs["request_options"]["max_retries"] == 0
 
 
+def test_grounding_rejection_exposes_only_allowlisted_diagnostic_code():
+    payload = _summary_payload("Permit 101 is recorded as ACTIVE.")
+    with pytest.raises(operator_summary.SummaryUnavailable) as caught:
+        operator_summary.summarize(FakeClient(json.dumps(payload)), _snapshot("ACTIVE"))
+    assert caught.value.category == "GROUNDING_REJECTION"
+    assert caught.value.diagnostic_code == "SAFETY_DISCLAIMER_MISSING"
+
+
 def test_summary_rejects_extra_fields():
     payload = valid_payload() | {"permit_decision": "approve"}
     with pytest.raises(operator_summary.SummaryUnavailable):
