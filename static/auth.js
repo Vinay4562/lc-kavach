@@ -54,6 +54,26 @@ const accounts=[
 
 const notificationStyle = document.createElement('style');
 notificationStyle.textContent = `
+/* Dedicated, centered authentication screen for the operator console. */
+body.auth-screen{min-height:100vh;background:radial-gradient(ellipse at 18% 12%,#1d4264 0,transparent 42%),linear-gradient(145deg,#0b1d32,#173653);}
+body.auth-screen>header{min-height:100vh;display:flex;align-items:center;justify-content:center;border:0;background:transparent;}
+body.auth-screen>.nav,body.auth-screen>header>.nav{width:min(100%,520px);min-height:100vh;margin:0 auto;padding:36px 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;}
+body.auth-screen .brand{justify-content:center;text-align:left;}
+body.auth-screen #who{width:min(100%,420px);}
+body.auth-screen .login-panel{width:100%;padding:30px;border-radius:20px;border:1px solid #dce5ef;box-shadow:0 24px 70px #020b18a8;}
+body.auth-screen .login-heading{gap:7px;margin-bottom:20px;}
+body.auth-screen .login-heading strong{font-size:23px;letter-spacing:-.45px;}
+body.auth-screen .login-help{font-size:12px;}
+body.auth-screen .login-form{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;}
+body.auth-screen .login-form label,body.auth-screen .login-form label[for="n"],body.auth-screen .login-form label[for="p"]{grid-column:1; margin-top:4px;font-size:11px;}
+body.auth-screen .login-form select,body.auth-screen .login-form input{grid-column:1;width:100%;height:46px;padding:0 12px;font-size:13px;}
+body.auth-screen .login-submit{grid-column:1;height:46px;margin-top:8px;font-size:13px;}
+body.auth-screen .login-message,body.auth-screen .login-foot{grid-column:1;}
+body.auth-screen>main{display:none!important;}
+body.auth-screen .notification-panel{display:none!important;}
+@media(max-width:560px){body.auth-screen>header>.nav{padding:26px 20px;gap:24px;}body.auth-screen .login-panel{padding:24px 21px;border-radius:17px;}body.auth-screen .brand-sub{max-width:none;}}
+@media(max-height:620px){body.auth-screen>header>.nav{min-height:100vh;padding-top:18px;padding-bottom:18px;gap:16px;}body.auth-screen .login-panel{padding:20px 24px;}body.auth-screen .login-heading{margin-bottom:12px;}}
+
 .notification-trigger{position:relative;background:#244b73;color:#fff;border:1px solid #ffffff35;border-radius:9px;padding:8px 11px;font-size:11px;font-weight:800}
 .notification-trigger .notification-count{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:5px;padding:0 5px;border-radius:99px;background:#e8a23a;color:#17283d;font-size:10px}
 .notification-trigger:focus-visible,.notification-close:focus-visible,.notification-read:focus-visible{outline:3px solid #f3c66d;outline-offset:2px}
@@ -140,6 +160,7 @@ function startNotifications(){
 }
 
 function showLogin(roles,ready,msg=''){
+  document.body.classList.add('auth-screen');
   keep('',null);el('app').hidden=true;
   const allowed=accounts.filter(a=>roles.includes(a.role));
   const defaultAccount=allowed.find(a=>a.role==='operator')||allowed.find(a=>a.role==='lineman')||allowed[0];
@@ -175,6 +196,7 @@ function showLogin(roles,ready,msg=''){
 }
 let again=()=>{};
 function enter(roles,ready){
+  document.body.classList.remove('auth-screen');
   stopSessionTicker();
   el('who').innerHTML='';
   const badge=document.createElement('div');badge.className='session-badge';
