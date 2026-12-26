@@ -12,7 +12,8 @@ from security import Guard, RateLimiter, log_provider_error, setting, wav_proble
 
 load_dotenv()
 TTS_MODEL = os.getenv("TTS_MODEL", "bulbul:v4-flash")
-TTS_SPEAKER = os.getenv("TTS_SPEAKER", "kavitha_te_conversation")\nTTS_HI_SPEAKER = os.getenv("TTS_HI_SPEAKER", "aparna_hi_customer")
+TTS_SPEAKER = os.getenv("TTS_SPEAKER", "kavitha_te_conversation")
+TTS_HI_SPEAKER = os.getenv("TTS_HI_SPEAKER", "aparna_hi_customer")
 app = FastAPI(title="LC Kavach", docs_url=None, redoc_url=None, openapi_url=None)
 limiter = RateLimiter()
 app.add_middleware(Guard, limiter=limiter)
