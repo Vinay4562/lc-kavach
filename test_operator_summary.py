@@ -108,3 +108,65 @@ def test_summary_endpoint_handles_client_initialization_failure(operator_env, mo
     response = TestClient(app.app).post("/api/operator/ai-summary", headers=headers)
     assert response.status_code == 503
     assert "temporarily unavailable" in response.json()["detail"]
+
+
+
+def test_operator_snapshot_includes_sanitized_permit_and_return_confirmation_details(operator_env):
+    store, _ = operator_env
+    db = store._connect()
+    try:
+        db.execute("INSERT INTO feeders(id,name) VALUES(1,'Mango')")
+        db.execute("INSERT INTO users(id,name,role) VALUES(10,'Synthetic Lineman','lineman')")
+        db.execute("INSERT INTO users(id,name,role) VALUES(11,'Crew One','crew')")
+        db.execute("INSERT INTO users(id,name,role) VALUES(12,'Crew Two','crew')")
+        db.execute("INSERT INTO permits(id,feeder_id,section,state,holder_id,created_at,updated_at) VALUES(6,1,5,'RETURNING',10,'2026-12-25T10:00:00+00:00','2026-12-25T10:01:00+00:00')")
+        db.execute("INSERT INTO permit_crew(permit_id,user_id,cleared_at) VALUES(6,11,'2026-12-25T10:01:00+00:00')")
+        db.execute("INSERT INTO permit_crew(permit_id,user_id,cleared_at) VALUES(6,12,NULL)")
+        snapshot = json.loads(app._operator_summary_snapshot(db))
+    finally:
+        db.close()
+    permit = snapshot["permits"][0]
+    assert permit == {
+        "permit_id": 6,
+        "feeder": "Mango",
+        "section": 5,
+        "workflow_state": "RETURNING",
+        "assigned_crew_count": 2,
+        "recorded_clear_confirmations": 1,
+        "return_confirmations_missing": 1,
+    }
+    serialized = json.dumps(snapshot)
+    assert "Synthetic Lineman" not in serialized
+    assert "Crew One" not in serialized
+    assert "transcript" not in serialized.lower()
+
+
+def test_operator_snapshot_does_not_label_active_crew_gaps_as_return_gaps(operator_env):
+    store, _ = operator_env
+    db = store._connect()
+    try:
+        db.execute("INSERT INTO feeders(id,name) VALUES(1,'Mango')")
+        db.execute("INSERT INTO users(id,name,role) VALUES(10,'Synthetic Lineman','lineman')")
+        db.execute("INSERT INTO users(id,name,role) VALUES(11,'Crew One','crew')")
+        db.execute("INSERT INTO permits(id,feeder_id,section,state,holder_id,created_at,updated_at) VALUES(6,1,5,'ACTIVE',10,'2026-12-25T10:00:00+00:00','2026-12-25T10:01:00+00:00')")
+        db.execute("INSERT INTO permit_crew(permit_id,user_id,cleared_at) VALUES(6,11,NULL)")
+        snapshot = json.loads(app._operator_summary_snapshot(db))
+    finally:
+        db.close()
+    permit = snapshot["permits"][0]
+    assert permit["workflow_state"] == "ACTIVE"
+    assert permit["return_confirmations_missing"] == 0
+    assert permit["assigned_crew_count"] == 1
+    assert permit["recorded_clear_confirmations"] == 0
+
+
+def test_operator_snapshot_empty_database_reports_no_permits(operator_env):
+    store, _ = operator_env
+    db = store._connect()
+    try:
+        snapshot = json.loads(app._operator_summary_snapshot(db))
+    finally:
+        db.close()
+    assert snapshot["permit_count"] == 0
+    assert snapshot["permits"] == []
+    assert snapshot["permit_states"] == {}

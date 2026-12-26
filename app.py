@@ -275,6 +275,7 @@ import operator_summary
 def _operator_summary_snapshot(db):
     summary = reporting.report_summary(db)
     feeders = reporting.feeder_board(db)
+    permits = reporting.permit_history(db, 100)
     events = reporting.audit_history(db, 10)
     safe_events = [
         {key: event[key] for key in ("permit_id", "action", "from_state", "to_state", "created_at")}
@@ -286,6 +287,20 @@ def _operator_summary_snapshot(db):
             "crew_confirmations_required", "crew_confirmations_recorded")}
         for feeder in feeders
     ]
+    safe_permits = []
+    for permit in permits:
+        required = int(permit["crew_required"])
+        confirmed = int(permit["crew_confirmed"])
+        state = str(permit["state"])
+        safe_permits.append({
+            "permit_id": int(permit["id"]),
+            "feeder": str(permit["feeder_name"]),
+            "section": int(permit["section"]),
+            "workflow_state": state,
+            "assigned_crew_count": required,
+            "recorded_clear_confirmations": confirmed,
+            "return_confirmations_missing": max(0, required - confirmed) if state == "RETURNING" else 0,
+        })
     snapshot = json.dumps({
         "scope": "SYNTHETIC_DEMO_ONLY",
         "permit_count": summary["permit_count"],
@@ -293,6 +308,7 @@ def _operator_summary_snapshot(db):
         "open_permit_count": summary["open_permit_count"],
         "audit_event_count": summary["audit_event_count"],
         "feeders": safe_feeders,
+        "permits": safe_permits,
         "latest_audit_events": safe_events,
     }, ensure_ascii=False, separators=(",", ":"))
     return snapshot[:16000]
