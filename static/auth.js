@@ -3,6 +3,7 @@ let authExpired=false;
 let expiresAt=0;
 let sessionTicker=null;
 let sessionCleanup=()=>{};
+let escapeListenerBound=false;
 try{
   token=sessionStorage.getItem('t')||'';
   expiresAt=Number(sessionStorage.getItem('exp')||0);
@@ -37,7 +38,8 @@ function updateSessionClock(){
   const clock=el('session-countdown');
   if(clock){
     const mins=Math.floor(remaining/60),secs=remaining%60;
-    clock.textContent=remaining<=120?'Session expires in '+mins+':'+String(secs).padStart(2,'0'):'Session '+mins+':'+String(secs).padStart(2,'0');
+    const stamp=mins+':'+String(secs).padStart(2,'0');
+    clock.textContent=remaining<=120?'Expires in '+stamp:'Session '+stamp;
     clock.classList.toggle('urgent',remaining<=120);
     clock.setAttribute('aria-label',remaining<=120?'Session expires in '+mins+' minutes and '+secs+' seconds':'Session time remaining '+mins+' minutes and '+secs+' seconds');
     clock.title=remaining<=120?'Finish or discard any unsent recording before the session expires.':'Session automatically expires after 15 minutes.';
@@ -51,77 +53,146 @@ const accounts=[
   {name:'Suresh',role:'crew'},
   {name:'Mahesh',role:'crew'}
 ];
+const roleLabels={lineman:'Lineman',operator:'Operator',crew:'Crew'};
 
-const notificationStyle = document.createElement('style');
-notificationStyle.textContent = `
-/* Dedicated, centered authentication screen for the operator console. */
-/* The root lineman/crew workspace has a different shell from the operator page. */
-body.auth-screen .shell{min-height:100vh;max-width:100%;padding:28px 24px 40px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:24px;}
-body.auth-screen .topbar{width:min(100%,520px);padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;}
-body.auth-screen .topbar .identity{justify-content:center;}
-body.auth-screen .content{width:100%;min-height:0;display:grid;grid-template-columns:minmax(0,420px);justify-content:center;align-content:center;gap:0;}
-body.auth-screen .content>.hero{display:none!important;}
-body.auth-screen .content>#app{display:none!important;}
-body.auth-screen #who{width:100%;max-width:420px;}
-body.auth-screen .login-panel{padding:30px;}
-body.auth-screen .login-form{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;}
-body.auth-screen .login-form label,body.auth-screen .login-form label[for="n"],body.auth-screen .login-form label[for="p"]{grid-column:1;margin-top:4px;}
-body.auth-screen .login-form select,body.auth-screen .login-form input,body.auth-screen .login-submit,body.auth-screen .login-message,body.auth-screen .login-foot{grid-column:1;}
-@media(max-width:760px){body.auth-screen .shell{padding:22px 18px 30px;gap:20px;}body.auth-screen .topbar{padding:0;gap:20px;}body.auth-screen .content{grid-template-columns:minmax(0,1fr);}body.auth-screen #who{width:100%;}}
-@media(max-height:620px){body.auth-screen .shell{justify-content:flex-start;padding-top:18px;gap:14px;}body.auth-screen .topbar{gap:14px;}body.auth-screen .login-panel{padding:20px 24px;}}
-
-body.auth-screen{min-height:100vh;background:radial-gradient(ellipse at 18% 12%,#1d4264 0,transparent 42%),linear-gradient(145deg,#0b1d32,#173653);}
-body.auth-screen>header{min-height:100vh;display:flex;align-items:center;justify-content:center;border:0;background:transparent;}
-body.auth-screen>.nav,body.auth-screen>header>.nav{width:min(100%,520px);min-height:100vh;margin:0 auto;padding:36px 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;}
+const sharedStyle = document.createElement('style');
+sharedStyle.textContent = `
+/* Shared Phase 10E authentication, header session controls, and notifications. */
+[hidden]{display:none!important;}
+body.auth-screen{height:auto!important;min-height:100vh;min-height:100dvh;overflow-y:auto!important;overflow-x:hidden!important;background:radial-gradient(ellipse at 18% 12%,#1b446c 0,transparent 46%),linear-gradient(145deg,#0B2038 0%,#123451 62%,#0B2038 100%)!important;}
+body.auth-screen .shell{min-height:100vh;min-height:100dvh;max-width:100%!important;margin:0!important;padding:28px 20px 36px!important;display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:center!important;gap:22px!important;}
+body.auth-screen .topbar{width:min(100%,440px)!important;margin:0!important;padding:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:14px!important;background:transparent!important;border:0!important;box-shadow:none!important;}
+body.auth-screen .topbar .identity{justify-content:center;text-align:left;}
+body.auth-screen .content{width:100%!important;min-height:0!important;display:grid!important;grid-template-columns:minmax(0,440px)!important;justify-content:center!important;align-content:center!important;gap:0!important;padding:0!important;}
+body.auth-screen .content>.left-col,body.auth-screen .content>.hero,body.auth-screen .content>#app,body.auth-screen>main,body.auth-screen .notification-panel,body.auth-screen .notification-backdrop{display:none!important;}
+body.auth-screen>header{min-height:100vh;min-height:100dvh;display:flex!important;align-items:center!important;justify-content:center!important;border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;}
+body.auth-screen>.nav,body.auth-screen>header>.nav{width:min(100%,460px)!important;min-height:100vh;min-height:100dvh;margin:0 auto!important;padding:28px 20px 36px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:24px!important;}
 body.auth-screen .brand{justify-content:center;text-align:left;}
-body.auth-screen #who{width:min(100%,420px);}
-body.auth-screen .login-panel{width:100%;padding:30px;border-radius:20px;border:1px solid #dce5ef;box-shadow:0 24px 70px #020b18a8;}
-body.auth-screen .login-heading{gap:7px;margin-bottom:20px;}
-body.auth-screen .login-heading strong{font-size:23px;letter-spacing:-.45px;}
-body.auth-screen .login-help{font-size:12px;}
-body.auth-screen .login-form{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;}
-body.auth-screen .login-form label,body.auth-screen .login-form label[for="n"],body.auth-screen .login-form label[for="p"]{grid-column:1; margin-top:4px;font-size:11px;}
-body.auth-screen .login-form select,body.auth-screen .login-form input{grid-column:1;width:100%;height:46px;padding:0 12px;font-size:13px;}
-body.auth-screen .login-submit{grid-column:1;height:46px;margin-top:8px;font-size:13px;}
-body.auth-screen .login-message,body.auth-screen .login-foot{grid-column:1;}
-body.auth-screen>main{display:none!important;}
-body.auth-screen .notification-panel{display:none!important;}
-@media(max-width:560px){body.auth-screen>header>.nav{padding:26px 20px;gap:24px;}body.auth-screen .login-panel{padding:24px 21px;border-radius:17px;}body.auth-screen .brand-sub{max-width:none;}}
-@media(max-height:620px){body.auth-screen>header>.nav{min-height:100vh;padding-top:18px;padding-bottom:18px;gap:16px;}body.auth-screen .login-panel{padding:20px 24px;}body.auth-screen .login-heading{margin-bottom:12px;}}
+body.auth-screen #who{width:100%!important;max-width:440px!important;}
+body.auth-screen .login-panel{width:100%!important;background:#fff!important;color:#17283d!important;padding:28px 26px!important;border-radius:20px!important;border:1px solid #d7e2ee!important;box-shadow:0 24px 64px #04112090!important;text-align:left!important;}
+body.auth-screen .login-heading{display:grid;gap:6px;margin-bottom:20px;}
+body.auth-screen .login-eyebrow{font-size:11px!important;letter-spacing:1.3px;color:#276BD7!important;font-weight:800;}
+body.auth-screen .login-heading strong{font-size:24px!important;letter-spacing:-.45px;color:#0B2038!important;}
+body.auth-screen .login-help{font-size:13px!important;color:#5b6e84!important;line-height:1.45;}
+body.auth-screen .login-form{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;}
+body.auth-screen .login-form label,body.auth-screen .login-form label[for="n"],body.auth-screen .login-form label[for="p"]{grid-column:1!important;margin-top:6px!important;font-size:12px!important;font-weight:750!important;color:#233d59!important;}
+body.auth-screen .login-form select,body.auth-screen .login-form input{grid-column:1!important;width:100%!important;height:48px!important;min-height:48px!important;padding:0 14px!important;border:1px solid #c9d7e6!important;border-radius:11px!important;background:#f8fafd!important;color:#132b46!important;font:inherit!important;font-size:16px!important;outline:none!important;}
+body.auth-screen .login-form select:focus-visible,body.auth-screen .login-form input:focus-visible{border-color:#276BD7!important;box-shadow:0 0 0 3px #276bd72e!important;background:#fff!important;}
+body.auth-screen .login-submit{grid-column:1!important;width:100%!important;height:48px!important;min-height:48px!important;margin-top:12px!important;border:0!important;border-radius:11px!important;background:linear-gradient(105deg,#276BD7,#174ba8)!important;color:#fff!important;font-size:15px!important;font-weight:800!important;cursor:pointer!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;box-shadow:0 8px 18px #174ba83d!important;}
+body.auth-screen .login-submit:focus-visible{outline:3px solid #f0b94c!important;outline-offset:2px!important;}
+body.auth-screen .login-submit:disabled{opacity:.65!important;cursor:wait!important;}
+body.auth-screen .login-message{grid-column:1!important;min-height:18px;margin:4px 0 0!important;color:#B42E3A!important;font-size:12px!important;font-weight:650;line-height:1.45;}
+body.auth-screen .login-foot{grid-column:1!important;border-top:1px solid #e7eef6!important;margin-top:14px!important;padding-top:12px!important;color:#5b6e84!important;font-size:11px!important;display:flex;align-items:flex-start;gap:7px;line-height:1.45;}
+body.auth-screen .login-lock{color:#15734E;font-size:10px;flex:0 0 auto;margin-top:2px;}
+body.auth-screen .brand-name,body.auth-screen .brand{color:#fff!important;}
+body.auth-screen .brand-sub{color:#c2d4e7!important;font-size:10.5px!important;max-width:none!important;}
+body.auth-screen .shield,body.auth-screen .mark{width:46px!important;height:46px!important;flex:0 0 auto;}
 
-.notification-trigger{position:relative;background:#244b73;color:#fff;border:1px solid #ffffff35;border-radius:9px;padding:8px 11px;font-size:11px;font-weight:800}
-.notification-trigger .notification-count{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:5px;padding:0 5px;border-radius:99px;background:#e8a23a;color:#17283d;font-size:10px}
-.notification-trigger:focus-visible,.notification-close:focus-visible,.notification-read:focus-visible{outline:3px solid #f3c66d;outline-offset:2px}
-.notification-panel{position:fixed;z-index:1000;top:76px;right:18px;width:min(390px,calc(100vw - 24px));max-height:min(70vh,620px);overflow:hidden;background:#fff;color:#17283d;border:1px solid #dce5ef;border-radius:15px;box-shadow:0 18px 55px #071a2b35}
-.notification-panel[hidden]{display:none}
-.notification-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 15px;border-bottom:1px solid #e8edf3}
-.notification-head strong{font-size:13px}.notification-sub{font-size:10px;color:#7b8b9d;margin-top:3px}
-.notification-close{border:1px solid #dce5ef;background:#f7f9fc;color:#40566e;padding:7px 9px;border-radius:8px}
-.notification-list{overflow:auto;max-height:calc(min(70vh,620px) - 60px);padding:5px 12px 12px}
-.notification-item{padding:12px 4px;border-bottom:1px solid #edf1f5}
-.notification-item:last-child{border-bottom:0}
-.notification-item.unread{border-left:3px solid #3977d5;padding-left:9px}
-.notification-title{font-size:12px;font-weight:800;color:#243b55}
-.notification-message{font-size:11px;line-height:1.5;color:#64778d;margin-top:4px}
-.notification-time{font-size:9px;color:#8996a5;margin-top:6px}
-.notification-read{margin-top:8px;padding:6px 9px;background:#edf4ff;color:#2459a5;border:1px solid #d8e6fb;border-radius:7px;font-size:10px}
-.notification-empty,.notification-error{padding:25px 12px;text-align:center;color:#8290a1;font-size:11px;line-height:1.5}
-.notification-error{color:#a8313b}
-@media(max-width:560px){.notification-panel{top:70px;right:12px}.session-badge{flex-wrap:wrap;gap:8px}}
+/* Authenticated header session badge: crisp 1-row on desktop, structured compact card on mobile. */
+.session-badge{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;color:#eef4fb;font-size:13px;width:100%;}
+.session-identity{display:flex;align-items:center;gap:8px;min-width:0;}
+.session-user-dot{width:8px;height:8px;border-radius:99px;background:#3fd397;flex:0 0 auto;box-shadow:0 0 0 3px #3fd3972a;}
+.session-user{font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px;}
+.session-role-chip{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;background:#ffffff1a;border:1px solid #ffffff26;color:#d8e7f7;font-size:10.5px;font-weight:750;letter-spacing:.4px;text-transform:uppercase;flex:0 0 auto;}
+.session-controls{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;}
+.session-countdown{display:inline-flex;align-items:center;justify-content:center;padding:7px 10px;border-radius:9px;background:#07172880;border:1px solid #ffffff1c;font-size:11.5px;font-weight:650;color:#d0e0f0;font-variant-numeric:tabular-nums;white-space:nowrap;min-height:36px;}
+.session-countdown.urgent{background:#5f3b07cc;border-color:#f0b94c80;color:#ffe2a1;font-weight:800;}
+.notification-trigger{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 12px;border:1px solid #ffffff30;border-radius:10px;background:#1e456a;color:#fff;font:inherit;font-size:12px;font-weight:750;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s;}
+.notification-trigger:hover{background:#265480;border-color:#ffffff52;}
+.notification-trigger svg{width:15px;height:15px;flex:0 0 auto;}
+.notification-trigger .notification-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#f0b94c;color:#0B2038;font-size:11px;font-weight:850;line-height:1;}
+.notification-trigger .notification-count[hidden]{display:none;}
+.logout-link{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 13px;border:1px solid #ffffff35;border-radius:10px;background:#ffffff12;color:#fff;font:inherit;font-size:12px;font-weight:750;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s;}
+.logout-link:hover{background:#ffffff24;border-color:#ffffff5c;}
+.notification-trigger:focus-visible,.logout-link:focus-visible,.notification-close:focus-visible,.notification-read:focus-visible{outline:3px solid #f0b94c;outline-offset:2px;}
+
+/* Notification panel: anchored dropdown on desktop, accessible bottom sheet on mobile. */
+.notification-backdrop{position:fixed;inset:0;z-index:990;background:rgba(11,32,56,.42);backdrop-filter:blur(2px);}
+.notification-backdrop[hidden]{display:none;}
+.notification-panel{position:fixed;z-index:1000;top:76px;right:20px;width:min(410px,calc(100vw - 28px));max-height:min(74vh,640px);display:flex;flex-direction:column;overflow:hidden;background:#fff;color:#17283d;border:1px solid #d7e2ee;border-radius:16px;box-shadow:0 22px 60px rgba(7,26,43,.28);}
+.notification-panel[hidden]{display:none;}
+.notification-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 16px;border-bottom:1px solid #e6edf5;flex:0 0 auto;}
+.notification-head strong{font-size:15px;color:#0B2038;}
+.notification-sub{font-size:11.5px;color:#5b6e84;margin-top:2px;}
+.notification-close{min-height:40px;min-width:68px;padding:8px 13px;border:1px solid #d7e2ee;border-radius:10px;background:#f4f7fb;color:#1c3552;font:inherit;font-size:12px;font-weight:750;cursor:pointer;}
+.notification-list{overflow-y:auto;overscroll-behavior:contain;flex:1 1 auto;padding:8px 14px 16px;}
+.notification-item{padding:13px 10px;margin-bottom:8px;border:1px solid #e8eef5;border-radius:12px;background:#fbfcfe;}
+.notification-item:last-child{margin-bottom:0;}
+.notification-item.unread{border-left:4px solid #276BD7;background:#f4f8ff;border-color:#d8e6fb;}
+.notification-title{font-size:13px;font-weight:800;color:#122d4a;line-height:1.35;}
+.notification-message{font-size:12.5px;line-height:1.5;color:#4a5f76;margin-top:4px;overflow-wrap:anywhere;}
+.notification-time{font-size:11px;color:#62758a;margin-top:6px;}
+.notification-read{margin-top:10px;min-height:40px;padding:8px 13px;background:#e8f1ff;color:#1b4f9e;border:1px solid #c9defc;border-radius:9px;font:inherit;font-size:12px;font-weight:750;cursor:pointer;}
+.notification-empty,.notification-error{padding:28px 14px;text-align:center;color:#5b6e84;font-size:13px;line-height:1.55;}
+.notification-error{color:#B42E3A;}
+
+@media(max-width:760px){
+  body.auth-screen .shell{padding:22px 16px 32px!important;gap:20px!important;}
+  body.auth-screen>.nav,body.auth-screen>header>.nav{padding:22px 16px 32px!important;gap:20px!important;}
+  body.auth-screen .login-panel{padding:24px 20px!important;border-radius:18px!important;}
+  .session-badge{flex-direction:column;align-items:stretch;gap:8px;padding:9px 10px;border-radius:12px;background:#ffffff0d;border:1px solid #ffffff1a;}
+  .session-identity{justify-content:space-between;width:100%;gap:8px;}
+  .session-user{max-width:none;flex:1 1 auto;font-size:13px;}
+  .session-countdown{min-height:30px;padding:4px 8px;font-size:11px;}
+  .session-controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:7px;width:100%;align-items:center;}
+  .notification-trigger,.logout-link{min-height:44px;padding:0 12px;font-size:12.5px;}
+  .notification-trigger{width:100%;}
+  .notification-panel{top:auto;bottom:0;left:0;right:0;width:100%;max-height:78dvh;border-radius:20px 20px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom,0px);}
+  .notification-close,.notification-read{min-height:44px;}
+}
+@media(max-width:360px){
+  body.auth-screen .login-panel{padding:20px 16px!important;}
+  .session-badge{gap:7px;padding:8px 9px;}
+  .session-controls{grid-template-columns:minmax(0,1fr) auto;gap:6px;}
+  .notification-trigger,.logout-link{min-height:44px;padding:0 11px;font-size:12px;}
+  .session-countdown{grid-column:1/-1;justify-content:center;width:100%;min-height:26px;padding:3px 8px;font-size:11px;}
+  .session-role-chip{font-size:10px;padding:2px 7px;}
+}
+@media(max-height:620px){
+  body.auth-screen .shell,body.auth-screen>header>.nav{justify-content:flex-start!important;padding-top:16px!important;padding-bottom:24px!important;gap:14px!important;}
+  body.auth-screen .login-panel{padding:20px 22px!important;}
+  body.auth-screen .login-heading{margin-bottom:12px!important;}
+}
+@media(prefers-reduced-motion:reduce){
+  .notification-trigger,.logout-link{transition:none!important;}
+}
 `;
-document.head.appendChild(notificationStyle);
-let notificationPoll=null,notificationBusy=false,notificationItems=[];
+document.head.appendChild(sharedStyle);
+
+let notificationPoll=null,notificationBusy=false;
 function notificationTime(value){
   const d=new Date(value);return Number.isNaN(d.getTime())?'':d.toLocaleString();
 }
+function setNotificationOpen(open){
+  const panel=el('notification-panel'),backdrop=el('notification-backdrop'),trigger=el('notification-trigger');
+  if(!panel)return;
+  panel.hidden=!open;
+  if(backdrop)backdrop.hidden=!open;
+  trigger?.setAttribute('aria-expanded',String(open));
+  if(open)loadNotifications();
+}
 function notificationPanel(){
   if(el('notification-panel'))return;
+  const backdrop=document.createElement('div');
+  backdrop.id='notification-backdrop';backdrop.className='notification-backdrop';backdrop.hidden=true;
+  backdrop.onclick=()=>setNotificationOpen(false);
   const panel=document.createElement('section');
   panel.id='notification-panel';panel.className='notification-panel';panel.hidden=true;
+  panel.setAttribute('role','dialog');
+  panel.setAttribute('aria-modal','false');
   panel.setAttribute('aria-label','Notifications');
   panel.innerHTML='<div class="notification-head"><div><strong>Notifications</strong><div id="notification-summary" class="notification-sub">Private updates for this account</div></div><button id="notification-close" class="notification-close" type="button">Close</button></div><div id="notification-list" class="notification-list" aria-live="polite"><div class="notification-empty">Loading notifications…</div></div>';
-  document.body.appendChild(panel);
-  el('notification-close').onclick=()=>{panel.hidden=true;el('notification-trigger')?.setAttribute('aria-expanded','false')};
+  document.body.append(backdrop,panel);
+  el('notification-close').onclick=()=>setNotificationOpen(false);
+  if(!escapeListenerBound){
+    escapeListenerBound=true;
+    document.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&el('notification-panel')&&!el('notification-panel').hidden){
+        setNotificationOpen(false);
+        el('notification-trigger')?.focus();
+      }
+    });
+  }
   panel.addEventListener('click',async event=>{
     const button=event.target.closest('[data-notification-read]');
     if(!button)return;
@@ -161,21 +232,28 @@ async function loadNotifications(){
 }
 function stopNotificationPolling(){
   if(notificationPoll!==null){clearInterval(notificationPoll);notificationPoll=null}
-  const panel=el('notification-panel');if(panel)panel.remove();
+  el('notification-panel')?.remove();
+  el('notification-backdrop')?.remove();
 }
-function startNotifications(){
+function startNotifications(container){
   stopNotificationPolling();notificationPanel();
-  const badge=document.createElement('button');badge.type='button';badge.id='notification-trigger';badge.className='notification-trigger';badge.setAttribute('aria-controls','notification-panel');badge.setAttribute('aria-expanded','false');badge.innerHTML='Notifications <span id="notification-count" class="notification-count" hidden>0</span>';
-  badge.onclick=async()=>{
-    const panel=el('notification-panel');panel.hidden=!panel.hidden;badge.setAttribute('aria-expanded',String(!panel.hidden));
-    if(!panel.hidden)await loadNotifications();
+  const badge=document.createElement('button');
+  badge.type='button';badge.id='notification-trigger';badge.className='notification-trigger';
+  badge.setAttribute('aria-controls','notification-panel');badge.setAttribute('aria-expanded','false');
+  badge.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span>Alerts</span><span id="notification-count" class="notification-count" hidden>0</span>';
+  badge.onclick=()=>{
+    const panel=el('notification-panel');
+    if(!panel)return;
+    setNotificationOpen(panel.hidden);
   };
-  const clock=el('session-countdown');clock?.parentElement?.insertBefore(badge,clock);
+  const clock=el('session-countdown');
+  if(container){container.insertBefore(badge,clock||container.firstChild);}
+  else if(clock?.parentElement){clock.parentElement.insertBefore(badge,clock);}
   loadNotifications();notificationPoll=setInterval(loadNotifications,15000);
 }
 
 function showLogin(roles,ready,msg=''){
-  document.body.classList.remove('lineman-workspace');
+  document.body.classList.remove('lineman-workspace','operator-workspace');
   document.body.classList.add('auth-screen');
   keep('',null);el('app').hidden=true;
   const allowed=accounts.filter(a=>roles.includes(a.role));
@@ -189,13 +267,13 @@ function showLogin(roles,ready,msg=''){
       </div>
       <form id="login-form" class="login-form">
         <label for="n">Demo account</label>
-        <select id="n" name="account">${allowed.map(a=>`<option value="${a.name}" ${a.name===defaultAccount?.name?'selected':''}>${a.name}</option>`).join('')}</select>
+        <select id="n" name="account">${allowed.map(a=>`<option value="${safeText(a.name)}" ${a.name===defaultAccount?.name?'selected':''}>${safeText(a.name)} · ${safeText(roleLabels[a.role]||a.role)}</option>`).join('')}</select>
         <label for="p">PIN</label>
         <input id="p" name="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="Enter your PIN" required>
         <button id="go" class="login-submit" type="submit">Sign in <span aria-hidden="true">→</span></button>
-        <p id="m" class="login-message" role="alert" aria-live="polite">${msg}</p>
+        <p id="m" class="login-message" role="alert" aria-live="polite">${safeText(msg)}</p>
       </form>
-      <div class="login-foot"><span class="login-lock" aria-hidden="true">●</span> Protected demo session · 15-minute expiry</div>
+      <div class="login-foot"><span class="login-lock" aria-hidden="true">●</span><span>Protected demo session · 15-minute expiry · Synthetic data only</span></div>
     </section>`;
   const form=el('login-form'),submit=el('go');
   form.onsubmit=async e=>{
@@ -213,18 +291,31 @@ function showLogin(roles,ready,msg=''){
 let again=()=>{};
 function enter(roles,ready){
   document.body.classList.remove('auth-screen');
-  document.body.classList.add('lineman-workspace');
+  if(roles.includes('operator')&&!roles.includes('lineman')){
+    document.body.classList.remove('lineman-workspace');
+    document.body.classList.add('operator-workspace');
+  }else{
+    document.body.classList.remove('operator-workspace');
+    document.body.classList.add('lineman-workspace');
+  }
   stopSessionTicker();
   el('who').innerHTML='';
   const badge=document.createElement('div');badge.className='session-badge';
-  const label=document.createElement('span');label.textContent='Signed in as '+who.name;
+  const ident=document.createElement('div');ident.className='session-identity';
+  const dot=document.createElement('span');dot.className='session-user-dot';dot.setAttribute('aria-hidden','true');
+  const label=document.createElement('span');label.className='session-user';label.textContent=who.name;
+  label.title='Signed in as '+who.name;
+  const roleChip=document.createElement('span');roleChip.className='session-role-chip';roleChip.textContent=roleLabels[who.role]||who.role;
+  ident.append(dot,label,roleChip);
+  const controls=document.createElement('div');controls.className='session-controls';
   const clock=document.createElement('span');clock.id='session-countdown';clock.className='session-countdown';clock.setAttribute('aria-live','polite');
   const out=document.createElement('button');out.type='button';out.className='logout-link';out.textContent='Log out';
   out.onclick=async()=>{try{await fetch('/logout',{method:'POST',headers:{Authorization:'Bearer '+token}})}finally{again()}};
-  badge.append(label,clock,out);el('who').append(badge);
+  controls.append(clock,out);
+  badge.append(ident,controls);el('who').append(badge);
   el('app').hidden=false;
   updateSessionClock();sessionTicker=setInterval(updateSessionClock,1000);
-  startNotifications();
+  startNotifications(controls);
   ready(who.role);
 }
 async function api(url,opts={}){

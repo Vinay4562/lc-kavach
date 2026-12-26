@@ -1,158 +1,563 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B2038">
 <title>LC Kavach | Voice Permit Assistant</title>
 <style>
-:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#182b40;background:#f2f6fb}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 15% 10%,#dce9fb 0,transparent 42%),linear-gradient(145deg,#f7f9fc,#edf3fa)}
-.shell{max-width:1040px;margin:auto;padding:28px 24px 48px}
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0 30px}
-.identity{display:flex;align-items:center;gap:12px}.shield{width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#4387f5,#174fbd);display:grid;place-items:center;color:white;box-shadow:0 8px 20px #1d5ac333}
-.brand{font-size:18px;font-weight:850;color:#102942}.brand-sub{font-size:10px;letter-spacing:.55px;color:#71839a;margin-top:3px}
-#who{width:min(100%,390px)}.login-panel{background:#fff;border:1px solid #e1e8f1;border-radius:20px;padding:25px;box-shadow:0 18px 50px #183b6412;text-align:left}
-.login-heading{display:grid;gap:6px;margin-bottom:20px}.login-eyebrow{font-size:10px;letter-spacing:1.5px;color:#4675b7;font-weight:850}.login-heading strong{font-size:22px;letter-spacing:-.5px;color:#172d46}.login-help{font-size:12px;color:#7b8ba0}
-.login-form{display:grid;gap:8px}.login-form label{font-size:11px;font-weight:800;color:#425870;margin-top:5px}
-.login-form select,.login-form input{width:100%;height:44px;border:1px solid #dbe4ee;border-radius:10px;padding:0 12px;background:#fbfcfe;color:#20364d;font:inherit;font-size:13px;outline:none}
-.login-form select:focus,.login-form input:focus{border-color:#4d83db;box-shadow:0 0 0 3px #4d83db1c}
-.login-submit{width:100%;height:45px;border:0;border-radius:10px;background:linear-gradient(100deg,#2463d8,#174cae);color:#fff;font-weight:800;font-size:13px;margin-top:9px;cursor:pointer;box-shadow:0 7px 16px #1b56b52b}
-.login-submit:disabled{opacity:.65;cursor:wait}.login-submit span{float:right;font-size:17px;line-height:12px}
-.login-message{min-height:16px;margin:0;color:#b33a43;font-size:11px}.login-foot{border-top:1px solid #edf1f6;margin-top:14px;padding-top:13px;color:#8492a3;font-size:10px}.login-lock{color:#26966a;margin-right:6px}
-.session-badge{display:flex;align-items:center;justify-content:flex-end;gap:14px;color:#e4edf8;font-size:12px}.session-countdown{font-size:10px;color:#c7d8ed;font-variant-numeric:tabular-nums}.session-countdown.urgent{color:#ffd28a;font-weight:850}.logout-link{background:transparent;border:0;color:#a9c9ff;font:inherit;font-weight:800;cursor:pointer}
-.content{display:grid;grid-template-columns:1fr 390px;gap:50px;align-items:center;min-height:570px}
-.hero{padding:24px 0}.hero-tag{display:inline-flex;padding:7px 11px;border:1px solid #d7e4f4;background:#ffffffb8;border-radius:999px;color:#3d6fae;font-size:10px;font-weight:850;letter-spacing:1px}
-.hero h1{font-size:42px;line-height:1.12;letter-spacing:-1.5px;color:#132d49;margin:18px 0 14px;max-width:560px}.hero p{font-size:14px;line-height:1.8;color:#6d7f94;max-width:510px}
-.hero-note{margin-top:25px;padding:13px 15px;border-left:3px solid #d39a28;background:#fff9e9;color:#765b23;font-size:11px;line-height:1.65;border-radius:0 9px 9px 0}
-#app{text-align:center}.voice-card{background:#fff;border:1px solid #e1e8f1;border-radius:20px;padding:28px 22px;box-shadow:0 18px 50px #183b6412}
-.voice-card h2{margin:0;color:#1b334e;font-size:18px}.voice-card .hint{font-size:11px;color:#8090a3;margin:8px 0 22px}
-#b{width:142px;height:142px;border-radius:50%;border:9px solid #e9f1ff;background:linear-gradient(145deg,#3278e8,#174cae);color:#fff;font-size:14px;font-weight:850;box-shadow:0 12px 26px #1b56b52b;cursor:pointer}
-#b.on{background:linear-gradient(145deg,#d34c56,#a82936);border-color:#ffeded}
-#c{width:auto;height:auto;border-radius:9px;padding:12px 15px;margin-top:12px;background:#e8f6ee;color:#176b49;font-size:12px;font-weight:800;border:1px solid #ccebd9;cursor:pointer}
-#s,#h,#r{font-size:12px;line-height:1.6;color:#64778d;text-align:left;overflow-wrap:anywhere}
-.crew-mark{font-size:9px;letter-spacing:1.6px;font-weight:900;color:#3d6fae;margin-bottom:10px}
-.crew-state{margin:0 auto 16px;padding:12px 14px;border-radius:11px;background:#fff8e7;border:1px solid #f0dfb3;color:#795c20;font-size:12px;line-height:1.6;text-align:left}
-.crew-state.success{background:#eaf7ef;border-color:#c8ead6;color:#176b49}
-.crew-state.neutral{background:#f3f6fa;border-color:#e0e7f0;color:#53677e}
-.voice-instruction{max-width:320px;margin:15px auto 0;color:#71839a;font-size:11px;line-height:1.6}
-.audio-visual{margin:16px auto 0;max-width:320px;padding:10px 12px;border:1px solid #e3eaf3;border-radius:12px;background:#f8fafd}
-.audio-visual[hidden]{display:none}.audio-visual-head{display:flex;justify-content:space-between;gap:10px;align-items:center;color:#60758c;font-size:10px;font-weight:750}
-#audio-stage{font-variant-numeric:tabular-nums;color:#3c6da8}#waveform{display:block;width:100%;height:54px;margin-top:5px}
-.audio-visual-note{font-size:9px;color:#8997a7;text-align:center;margin-top:4px}
-@media(prefers-reduced-motion:reduce){#b{transition:none}}
-#b:disabled{opacity:.6;cursor:wait}
-#s{color:#b23d47;font-weight:700}.result{margin-top:18px;padding:12px;border-radius:10px;background:#f6f8fb;text-align:left}
-.safety{margin-top:22px;font-size:10px;line-height:1.65;color:#8794a4;text-align:center}
-@media(max-width:760px){.shell{padding:16px 18px 32px}.topbar{align-items:flex-start;flex-direction:column;padding-bottom:18px}.content{grid-template-columns:1fr;gap:12px;min-height:0}.hero{padding:12px 0 0}.hero h1{font-size:32px}.hero p{font-size:13px}#who{width:100%}.session-badge{justify-content:flex-start}.voice-card{padding:23px 18px}}
+:root{
+  --navy:#0B2038;
+  --navy-2:#123451;
+  --navy-3:#19476b;
+  --blue:#276BD7;
+  --blue-dark:#174ba8;
+  --bg:#F3F6FB;
+  --surface:#FFFFFF;
+  --ink:#14283f;
+  --muted:#5b6e84;
+  --line:#dce5ef;
+  --green:#15734E;
+  --green-bg:#eaf7ef;
+  --green-line:#bfe4ce;
+  --amber:#8c5b0a;
+  --amber-bg:#fff8e7;
+  --amber-line:#f0d9a3;
+  --red:#B42E3A;
+  --red-bg:#fff1f2;
+  --red-line:#f3c4c9;
+  --shadow:0 18px 46px rgba(11,32,56,.08);
+  font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  color:var(--ink);
+  background:var(--bg);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;min-height:100%;overflow-x:hidden}
+body{min-height:100dvh;background:var(--bg);color:var(--ink)}
+.shell{max-width:1240px;margin:0 auto;padding:0 32px 52px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 -32px 28px;padding:15px 32px;background:linear-gradient(112deg,var(--navy) 0%,var(--navy-2) 60%,var(--navy-3) 100%);border-bottom:1px solid #ffffff1a;box-shadow:0 10px 28px rgba(11,32,56,.14)}
+.identity{display:flex;align-items:center;gap:12px;min-width:0}
+.shield{width:42px;height:42px;flex:0 0 auto;border-radius:13px;background:linear-gradient(145deg,#4b91ff,#1b58c4);display:grid;place-items:center;color:#fff;font-size:0;box-shadow:0 8px 20px rgba(2,13,29,.35)}
+.shield:before{content:"";width:19px;height:22px;display:block;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 28' fill='none' stroke='white' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2 21 5v8c0 6-4 10-9 13-5-3-9-7-9-13V5z'/%3E%3Cpath d='m8 14 3 3 6-7'/%3E%3C/svg%3E")}
+.brand{font-size:19px;font-weight:850;letter-spacing:-.35px;color:#fff;line-height:1.15}
+.brand-sub{font-size:10px;letter-spacing:.75px;color:#bfd2e6;margin-top:3px;line-height:1.25}
+#who{min-width:0;flex:0 1 auto}
 
+/* Main authenticated layout: 2-column executive desktop, voice-first stacked mobile. */
+.content{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(360px,.92fr);gap:36px;align-items:start;padding:4px 0 12px}
+.left-col{display:grid;gap:20px;min-width:0}
+.hero{padding:6px 0 0}
+.hero-tag{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid #cdddf3;background:#e8f0fc;border-radius:999px;color:#1e5399;font-size:11px;font-weight:800;letter-spacing:.6px;line-height:1.2}
+.hero h1{margin:16px 0 12px;font-size:clamp(32px,3.6vw,48px);line-height:1.08;letter-spacing:-1.4px;color:#0e2744;max-width:580px}
+.hero p{margin:0;font-size:15px;line-height:1.7;color:var(--muted);max-width:540px}
 
-/* High-contrast brand mark on both login and authenticated screens. */
-body.auth-screen .brand{color:#fff;}
-body.auth-screen .brand-sub{color:#c2d3e5;}
-body.auth-screen .shield:before,body.lineman-workspace .shield:before{content:"";width:19px;height:22px;display:block;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 28' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2 21 5v8c0 6-4 10-9 13-5-3-9-7-9-13V5z'/%3E%3Cpath d='m8 14 3 3 6-7'/%3E%3C/svg%3E");}
-body.auth-screen .shield{font-size:0;}
-/* Phase 10B: premium authenticated lineman and crew workspace. */
-body.lineman-workspace:not(.auth-screen){background:#f3f6fb;color:#152d47;}
-body.lineman-workspace:not(.auth-screen) .shell{max-width:1240px;padding:0 36px 54px;}
-body.lineman-workspace:not(.auth-screen) .topbar{position:relative;margin:0 -36px 34px;padding:20px 36px;background:linear-gradient(112deg,#0b2038 0%,#123451 58%,#19476b 100%);border-bottom:1px solid #ffffff1a;box-shadow:0 12px 32px #0b20381c;}
-body.lineman-workspace:not(.auth-screen) .identity{gap:14px;}
-body.lineman-workspace:not(.auth-screen) .shield{width:46px;height:46px;border-radius:14px;background:linear-gradient(145deg,#4b91ff,#1b58c4);box-shadow:0 8px 22px #020d1d55;font-size:0;}
-body.lineman-workspace:not(.auth-screen) .shield:before{content:"";width:19px;height:22px;display:block;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 28' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2 21 5v8c0 6-4 10-9 13-5-3-9-7-9-13V5z'/%3E%3Cpath d='m8 14 3 3 6-7'/%3E%3C/svg%3E");}
-body.lineman-workspace:not(.auth-screen) .brand{color:#fff;font-size:20px;letter-spacing:-.45px;}
-body.lineman-workspace:not(.auth-screen) .brand-sub{color:#b8cce0;font-size:9px;letter-spacing:1px;}
-body.lineman-workspace:not(.auth-screen) #who{width:auto;max-width:520px;}
-body.lineman-workspace:not(.auth-screen) .session-badge{gap:16px;flex-wrap:wrap;color:#f2f7ff;}
-body.lineman-workspace:not(.auth-screen) .session-countdown{color:#b8cce0;}
-body.lineman-workspace:not(.auth-screen) .logout-link{padding:9px 12px;border:1px solid #ffffff35;border-radius:9px;color:#fff;background:#ffffff0c;}
-body.lineman-workspace:not(.auth-screen) .logout-link:hover{background:#ffffff19;}
-body.lineman-workspace:not(.auth-screen) .content{grid-template-columns:minmax(0,1.05fr) minmax(360px,.85fr);gap:clamp(38px,6vw,88px);min-height:calc(100vh - 150px);align-items:center;padding:8px 0 30px;}
-body.lineman-workspace:not(.auth-screen) .hero{padding:34px 0;}
-body.lineman-workspace:not(.auth-screen) .hero-tag{padding:9px 14px;background:#e8f0fc;border-color:#d6e4f8;color:#285d9d;font-size:10px;letter-spacing:1.25px;}
-body.lineman-workspace:not(.auth-screen) .hero h1{max-width:620px;margin:22px 0 18px;font-size:clamp(38px,4.2vw,56px);line-height:1.06;letter-spacing:-2px;color:#102b48;}
-body.lineman-workspace:not(.auth-screen) .hero p{max-width:540px;font-size:15px;line-height:1.85;color:#61758c;}
-body.lineman-workspace:not(.auth-screen) .hero-note{max-width:560px;margin-top:30px;padding:16px 18px;border:1px solid #f0dfb4;border-left:4px solid #d39a28;border-radius:12px;background:linear-gradient(110deg,#fff9e9,#fffdf7);color:#705821;font-size:11px;line-height:1.75;box-shadow:0 8px 24px #8a6b2510;}
-body.lineman-workspace:not(.auth-screen) #app{text-align:center;}
-body.lineman-workspace:not(.auth-screen) .voice-card{position:relative;overflow:hidden;padding:34px 30px 30px;border:1px solid #e0e8f2;border-radius:24px;background:linear-gradient(155deg,#fff 0%,#fbfdff 100%);box-shadow:0 24px 65px #183b6418,0 3px 10px #183b6408;}
-body.lineman-workspace:not(.auth-screen) .voice-card:before{content:"";position:absolute;top:0;left:0;right:0;height:5px;background:linear-gradient(90deg,#2366d5,#4d9cf6,#65b9e7);}
-body.lineman-workspace:not(.auth-screen) .voice-card h2{font-size:21px;letter-spacing:-.45px;color:#132f4d;}
-body.lineman-workspace:not(.auth-screen) .voice-card .hint{margin:9px 0 26px;font-size:12px;color:#77899e;}
-body.lineman-workspace:not(.auth-screen) #voice-language{min-width:170px;height:44px!important;padding:0 14px!important;border:1px solid #d8e3ef!important;border-radius:11px!important;background:#f8fafd!important;color:#233d59!important;font-size:13px!important;}
-body.lineman-workspace:not(.auth-screen) #b{display:block;width:154px;height:154px;margin:18px auto 0;border:9px solid #e9f1ff;background:radial-gradient(circle at 32% 24%,#5b9bff,#276bd7 48%,#174ba8 100%);box-shadow:0 14px 28px #1b56b52b,0 0 0 8px #f3f7ff;font-size:14px;letter-spacing:.2px;transition:transform .18s ease,box-shadow .18s ease;}
-body.lineman-workspace:not(.auth-screen) #b:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 18px 34px #1b56b53b,0 0 0 9px #edf4ff;}
-body.lineman-workspace:not(.auth-screen) #b:focus-visible,body.lineman-workspace:not(.auth-screen) #c:focus-visible{outline:3px solid #f0b94c;outline-offset:4px;}
-body.lineman-workspace:not(.auth-screen) #b.on{background:radial-gradient(circle at 32% 24%,#ef7880,#c23c4b 55%,#922634);border-color:#fff0f1;}
-body.lineman-workspace:not(.auth-screen) #c{min-height:44px;padding:12px 18px;border-radius:10px;font-size:12px;}
-body.lineman-workspace:not(.auth-screen) .audio-visual{max-width:360px;margin:22px auto 0;padding:14px 15px;border-color:#dce7f3;border-radius:14px;background:#f7faff;}
-body.lineman-workspace:not(.auth-screen) .result{margin-top:22px;padding:15px;border:1px solid #e7edf5;border-radius:13px;background:#f8fafd;}
-body.lineman-workspace:not(.auth-screen) .safety{max-width:440px;margin:22px auto 0;color:#8795a6;line-height:1.7;}
-@media(max-width:900px){body.lineman-workspace:not(.auth-screen) .shell{padding:0 24px 38px;}body.lineman-workspace:not(.auth-screen) .topbar{margin:0 -24px 20px;padding:18px 24px;}body.lineman-workspace:not(.auth-screen) .content{grid-template-columns:minmax(0,1fr) minmax(310px,.9fr);gap:30px;min-height:calc(100vh - 130px);}body.lineman-workspace:not(.auth-screen) .hero h1{font-size:clamp(34px,4.5vw,46px);}}
-@media(max-width:700px){body.lineman-workspace:not(.auth-screen) .shell{padding:0 18px 32px;}body.lineman-workspace:not(.auth-screen) .topbar{margin:0 -18px 12px;padding:16px 18px;align-items:center;flex-direction:row;gap:12px;}body.lineman-workspace:not(.auth-screen) #who{width:auto;max-width:58%;}body.lineman-workspace:not(.auth-screen) .session-badge{justify-content:flex-end;gap:8px;font-size:10px;}body.lineman-workspace:not(.auth-screen) .content{grid-template-columns:1fr;gap:12px;min-height:0;padding:0;}body.lineman-workspace:not(.auth-screen) .hero{padding:24px 2px 8px;}body.lineman-workspace:not(.auth-screen) .hero h1{font-size:clamp(34px,9vw,44px);line-height:1.08;}body.lineman-workspace:not(.auth-screen) .hero p{font-size:13px;}body.lineman-workspace:not(.auth-screen) .hero-note{margin-top:20px;}body.lineman-workspace:not(.auth-screen) .voice-card{padding:28px 20px 24px;border-radius:20px;}body.lineman-workspace:not(.auth-screen) #b{width:140px;height:140px;}}
-@media(max-width:420px){body.lineman-workspace:not(.auth-screen) .topbar{align-items:flex-start;flex-direction:column;}body.lineman-workspace:not(.auth-screen) #who{width:100%;max-width:none;}body.lineman-workspace:not(.auth-screen) .session-badge{justify-content:flex-start;}}
-@media(prefers-reduced-motion:reduce){body.lineman-workspace:not(.auth-screen) #b{transition:none;}}
+/* Safety boundary callout */
+.hero-note{display:flex;gap:11px;align-items:flex-start;padding:14px 16px;border:1px solid var(--amber-line);border-left:4px solid #c98f22;border-radius:12px;background:var(--amber-bg);color:#664916;font-size:12.5px;line-height:1.58}
+.hero-note svg{width:18px;height:18px;flex:0 0 auto;margin-top:2px;color:#a87212}
+.hero-note strong{color:#4e360d}
+
+/* Live Permit & Crew Status Card */
+.status-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 12px 30px rgba(11,32,56,.06);display:grid;gap:14px;min-width:0}
+.status-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.status-title-group{min-width:0}
+.status-eyebrow{font-size:11px;letter-spacing:.9px;text-transform:uppercase;color:#3d6694;font-weight:800}
+.status-title{margin:3px 0 0;font-size:17px;font-weight:800;color:#0e2744;letter-spacing:-.25px}
+.status-refresh{min-height:40px;padding:8px 13px;border:1px solid var(--line);border-radius:10px;background:#f7faff;color:#1d3b5c;font:inherit;font-size:12px;font-weight:750;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.status-refresh:hover:not(:disabled){background:#edf4fe;border-color:#c6d8ef}
+.status-refresh:disabled{opacity:.6;cursor:wait}
+.state-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.state-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;background:#edf2f7;color:#3a516a;font-size:11px;font-weight:850;letter-spacing:.5px;text-transform:uppercase}
+.state-pill:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.state-pill.good{background:var(--green-bg);color:var(--green)}
+.state-pill.warn{background:var(--amber-bg);color:var(--amber)}
+.state-pill.danger{background:var(--red-bg);color:var(--red)}
+.state-pill.info{background:#e8f1ff;color:#1d55a6}
+.permit-id-label{font-size:12px;font-weight:750;color:var(--muted)}
+.permit-headline{font-size:15px;font-weight:750;color:#132e4c;line-height:1.4;margin:0}
+.permit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.permit-field{background:#f7f9fc;border:1px solid #e6edf5;border-radius:11px;padding:11px 12px;min-width:0}
+.permit-field-label{font-size:11px;text-transform:uppercase;letter-spacing:.55px;color:#5b6e84;font-weight:750}
+.permit-field-value{font-size:14px;font-weight:750;color:#122c49;margin-top:4px;overflow-wrap:anywhere;line-height:1.35}
+.crew-block{border-top:1px solid #e8eef5;padding-top:14px;display:grid;gap:10px}
+.crew-block[hidden]{display:none!important}
+.crew-block-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.crew-block-title{font-size:13px;font-weight:800;color:#153150;margin:0}
+.crew-chips{display:flex;flex-wrap:wrap;gap:8px}
+.crew-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;font-size:12px;font-weight:750;border:1px solid var(--green-line);background:var(--green-bg);color:var(--green)}
+.crew-chip.pending{border-color:var(--amber-line);background:var(--amber-bg);color:var(--amber)}
+.crew-own-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 13px;border-radius:12px;border:1px solid #e3ebf4;background:#f7faff;flex-wrap:wrap}
+.crew-own-meta{font-size:12px;color:var(--muted);line-height:1.45}
+.status-note{font-size:11.5px;color:var(--muted);line-height:1.5;margin:0}
+
+/* Voice Assistant Card */
+#app{min-width:0;text-align:center}
+#app[hidden]{display:none!important}
+.voice-card{position:relative;overflow:hidden;background:linear-gradient(160deg,#fff 0%,#f9fbff 100%);border:1px solid #d7e2ee;border-radius:22px;padding:28px 24px 24px;box-shadow:var(--shadow);display:grid;gap:14px;justify-items:center}
+.voice-card:before{content:"";position:absolute;top:0;left:0;right:0;height:5px;background:linear-gradient(90deg,var(--blue),#4d9cf6,#65b9e7)}
+.voice-card[data-state="recording"]:before{background:linear-gradient(90deg,#c93645,#ef5d68,#c93645)}
+.voice-card[data-state="playing"]:before{background:linear-gradient(90deg,#15734E,#28a974,#15734E)}
+.crew-mark{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:#e8f1ff;color:#1b539f;font-size:10.5px;letter-spacing:.9px;font-weight:850}
+.crew-mark[hidden]{display:none!important}
+.voice-card h2{margin:0;color:#102944;font-size:21px;letter-spacing:-.4px;line-height:1.2}
+.voice-card .hint{margin:0;font-size:13px;color:var(--muted);line-height:1.45;max-width:340px}
+
+.lang-group{width:100%;max-width:340px;display:grid;gap:6px;text-align:left}
+.lang-group label{font-size:12px;font-weight:750;color:#274463}
+.lang-select-wrap{position:relative;width:100%}
+#voice-language{width:100%;height:48px;min-height:48px;padding:0 40px 0 14px;border:1px solid #c9d7e6;border-radius:12px;background:#f7faff;color:#132d4a;font:inherit;font-size:15px;font-weight:700;appearance:none;cursor:pointer}
+.lang-select-wrap:after{content:"";position:absolute;right:15px;top:50%;width:9px;height:9px;border-right:2px solid #2b4c70;border-bottom:2px solid #2b4c70;transform:translateY(-65%) rotate(45deg);pointer-events:none}
+.lang-helper{font-size:11.5px;color:var(--muted);line-height:1.4}
+
+.crew-state{width:100%;padding:12px 14px;border-radius:12px;background:var(--amber-bg);border:1px solid var(--amber-line);color:#654813;font-size:13px;font-weight:600;line-height:1.5;text-align:left;overflow-wrap:anywhere}
+.crew-state.success{background:var(--green-bg);border-color:var(--green-line);color:#12593c}
+.crew-state.neutral{background:#f3f6fa;border-color:#d8e2ee;color:#3d536b}
+.crew-state[hidden]{display:none!important}
+
+/* Microphone Action Button */
+.mic-wrap{padding:6px 0 2px;display:grid;place-items:center;gap:10px}
+#b{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:158px;height:158px;margin:0 auto;padding:14px;border-radius:50%;border:9px solid #e7f0ff;background:radial-gradient(circle at 32% 24%,#4d92ff,var(--blue) 52%,var(--blue-dark) 100%);color:#fff;font:inherit;font-size:14px;font-weight:850;line-height:1.2;letter-spacing:.1px;box-shadow:0 14px 30px rgba(23,75,168,.26),0 0 0 8px #f2f7ff;cursor:pointer;touch-action:manipulation;transition:transform .16s ease,box-shadow .16s ease,background .16s ease}
+#b:before{content:"";width:32px;height:32px;flex:0 0 auto;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='2' width='6' height='12' rx='3'/%3E%3Cpath d='M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8'/%3E%3C/svg%3E")}
+#b:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 18px 36px rgba(23,75,168,.32),0 0 0 9px #e8f1ff}
+#b:active:not(:disabled){transform:scale(.97)}
+#b.on{background:radial-gradient(circle at 32% 24%,#ef727c,#c83846 58%,#942230);border-color:#ffecee;box-shadow:0 14px 30px rgba(180,46,58,.32),0 0 0 10px rgba(200,56,70,.14);animation:micPulse 1.5s ease-in-out infinite}
+#b.on:before{width:28px;height:28px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Crect x='5' y='5' width='14' height='14' rx='3'/%3E%3C/svg%3E")}
+#b:disabled{opacity:.68;cursor:not-allowed;box-shadow:0 6px 18px rgba(11,32,56,.1),0 0 0 6px #f1f5f9}
+.voice-card[data-state="processing"] #b:before,.voice-card[data-state="playing"] #b:before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='11 5 6 9 2 9 2 15 6 15 11 19 11 5'/%3E%3Cpath d='M15.5 8.5a5 5 0 0 1 0 7M19 5a9.5 9.5 0 0 1 0 14'/%3E%3C/svg%3E")}
+.voice-card[data-state="playing"] #b{background:radial-gradient(circle at 32% 24%,#34c48a,var(--green) 58%,#0d573a);border-color:#e5f7ef;opacity:.92}
+@keyframes micPulse{
+  0%,100%{box-shadow:0 14px 30px rgba(180,46,58,.3),0 0 0 8px rgba(200,56,70,.16)}
+  50%{box-shadow:0 14px 34px rgba(180,46,58,.38),0 0 0 16px rgba(200,56,70,.08)}
+}
+
+.mic-state-caption{font-size:12px;font-weight:750;color:#2b4a6c;min-height:18px}
+.voice-instruction{width:100%;max-width:340px;margin:0;color:#3c5775;font-size:12.5px;line-height:1.55;background:#f4f8fe;border:1px solid #d9e7fa;border-radius:11px;padding:10px 12px;text-align:left}
+.voice-instruction[hidden]{display:none!important}
+
+/* Live Waveform Visualiser */
+.audio-visual{width:100%;max-width:360px;padding:12px 14px;border:1px solid #d8e5f3;border-radius:14px;background:#f5f9ff;text-align:left}
+.audio-visual[hidden]{display:none!important}
+.audio-visual-head{display:flex;justify-content:space-between;gap:10px;align-items:center;color:#3b5878;font-size:11px;font-weight:800;letter-spacing:.4px}
+#audio-stage{font-variant-numeric:tabular-nums;color:var(--blue)}
+#waveform{display:block;width:100%;height:54px;margin-top:6px;background:#fff;border-radius:9px;border:1px solid #e6eef7}
+.audio-visual-note{font-size:11px;color:var(--muted);text-align:center;margin-top:6px;line-height:1.4}
+
+#c{min-height:46px;padding:12px 18px;border-radius:11px;background:var(--green-bg);color:var(--green);font:inherit;font-size:13px;font-weight:800;border:1px solid var(--green-line);cursor:pointer}
+#c[hidden]{display:none!important}
+
+/* Structured Transcript / Read-back Output */
+.result{width:100%;padding:14px;border:1px solid #dde6f0;border-radius:14px;background:#f7faff;text-align:left;display:grid;gap:9px}
+.result-empty{display:none}
+#s,#h,#r{margin:0;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+#s:empty,#h:empty,#r:empty{display:none}
+#s{padding:10px 12px;border-radius:10px;font-weight:750;background:#e8f1ff;color:#174791;border:1px solid #c9dffb}
+.voice-card[data-state="recording"] #s{background:var(--red-bg);color:#98202c;border-color:var(--red-line)}
+.voice-card[data-state="processing"] #s{background:#e8f1ff;color:#174791;border-color:#c9dffb}
+.voice-card[data-state="playing"] #s,.voice-card[data-state="success"] #s{background:var(--green-bg);color:#12593c;border-color:var(--green-line)}
+.voice-card[data-state="error"] #s{background:var(--red-bg);color:var(--red);border-color:var(--red-line)}
+#h{padding:10px 12px;border-radius:10px;background:#fff;border:1px solid #e3ebf4;color:#203854;font-weight:600}
+#r{padding:10px 12px;border-radius:10px;background:#edf6f2;border:1px solid #cde7da;color:#134733;font-weight:700}
+.result-placeholder{font-size:12.5px;color:var(--muted);line-height:1.5;text-align:center;padding:4px 6px}
+.safety{margin-top:14px;font-size:11.5px;line-height:1.55;color:var(--muted);text-align:center}
+
+/* Focus states */
+#b:focus-visible,#c:focus-visible,#voice-language:focus-visible,.status-refresh:focus-visible{outline:3px solid #276BD7;outline-offset:3px}
+
+/* Mobile-first responsive reordering & touch polish */
+@media(max-width:900px){
+  .shell{padding:0 20px 38px}
+  .topbar{margin:0 -20px 16px;padding:13px 20px;flex-direction:column;align-items:stretch;gap:10px}
+  .identity{justify-content:flex-start;width:100%}
+  .identity-left{display:flex;align-items:center;gap:11px;min-width:0}
+  #who{width:100%;max-width:none}
+  .content{grid-template-columns:minmax(0,1fr);gap:14px;padding:0}
+  /* Voice assistant comes first on phones & tablets for rapid thumb operation. */
+  #app{order:1}
+  .left-col{order:2;gap:14px}
+  .hero{padding:0}
+  .hero h1{font-size:26px;letter-spacing:-.8px;margin:10px 0 8px}
+  .hero p{font-size:13.5px;line-height:1.6}
+  .voice-card{padding:22px 18px 20px;border-radius:20px;gap:12px}
+  .lang-group,.voice-instruction,.audio-visual{max-width:none}
+  #voice-language{font-size:16px}
+}
+@media(max-width:520px){
+  .shell{padding:0 14px calc(28px + env(safe-area-inset-bottom,0px))}
+  .topbar{margin:0 -14px 12px;padding:12px 14px;gap:9px}
+  .shield{width:38px;height:38px;border-radius:11px}
+  .brand{font-size:17px}
+  .brand-sub{font-size:9.5px;letter-spacing:.55px}
+  .voice-card{padding:20px 15px 18px;border-radius:18px}
+  .voice-card h2{font-size:19px}
+  .voice-card .hint{font-size:12.5px}
+  #b{width:144px;height:144px;border-width:8px;font-size:13.5px}
+  .status-card{padding:16px 15px;border-radius:16px}
+  .status-refresh{min-height:44px;width:100%;justify-content:center}
+  .permit-grid{grid-template-columns:1fr}
+  .hero-tag{font-size:10.5px}
+  .hero h1{font-size:22px}
+  .safety{font-size:11px}
+}
+@media(max-width:340px){
+  .shell{padding:0 10px calc(24px + env(safe-area-inset-bottom,0px))}
+  .topbar{margin:0 -10px 10px;padding:10px 10px}
+  .voice-card{padding:18px 12px 16px}
+  #b{width:136px;height:136px}
+  .brand-sub{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  #b,#b.on{transition:none!important;animation:none!important}
+}
 </style>
+</head>
+<body>
 <div class="shell">
-<header class="topbar"><div class="identity"><div class="shield" aria-hidden="true"></div><div><div class="brand">LC Kavach</div><div class="brand-sub">VOICE-ASSISTED PERMIT WORKFLOW · PROTOTYPE</div></div></div><div id="who"></div></header>
-<div class="content">
-<section class="hero"><span class="hero-tag">TELUGU + HINDI + ENGLISH VOICE ASSISTANT</span><h1>Clear communication.<br>Controlled decisions.</h1><p>Capture a synthetic Line Clear request by voice, verify feeder and pole details through read-back, and keep every decision visible to the authorized operator.</p><div class="hero-note"><strong>Safety first:</strong> This prototype does not operate electrical equipment or replace official Line Clear procedures. Voice recognition is not proof of field clearance.</div></section>
-<div id="app" hidden><section class="voice-card">
-<div id="crew-mark" class="crew-mark" hidden>INDIVIDUAL CREW VOICE CONFIRMATION</div>
-<h2 id="voice-title">Voice permit assistant</h2><div class="hint" id="voice-hint">Use a clear voice recording in Telugu or Hindi.</div>
-<label for="voice-language" style="display:block;margin:0 0 12px;color:#526b86;font-size:12px;font-weight:750">Voice language / आवाज़ की भाषा</label>
-<select id="voice-language" aria-label="Voice language" style="height:40px;padding:0 12px;border:1px solid #dbe4ee;border-radius:9px;background:#fbfcfe;color:#20364d;font:inherit;font-size:13px"><option value="te-IN">Telugu (తెలుగు)</option><option value="hi-IN">Hindi (हिन्दी)</option></select>
-<div id="crew-state" class="crew-state" hidden aria-live="polite"></div>
-<button id="b" type="button">Tap to talk</button>
-<div id="audio-visual" class="audio-visual" hidden aria-live="polite"><div class="audio-visual-head"><span id="audio-label">MICROPHONE</span><span id="audio-stage">Ready</span></div><canvas id="waveform" width="640" height="108" aria-label="Live audio level visualisation"></canvas><div id="audio-note" class="audio-visual-note">Visual level indicator only; it does not assess speech meaning.</div></div>
-<div id="voice-instruction" class="voice-instruction" hidden></div>
-<button id="c" type="button" hidden>Confirm I am clear</button>
-<div class="result"><p id="s" aria-live="polite"></p><p id="h"></p><p id="r"></p></div>
-</section><div class="safety">Synthetic demonstration data only · No switching, isolation, testing, earthing or energization controls.</div></div>
-</div></div>
+  <header class="topbar">
+    <div class="identity">
+      <div class="shield" aria-hidden="true"></div>
+      <div>
+        <div class="brand">LC Kavach</div>
+        <div class="brand-sub">VOICE-ASSISTED PERMIT WORKFLOW · PROTOTYPE</div>
+      </div>
+    </div>
+    <div id="who"></div>
+  </header>
+
+  <main class="content">
+    <div class="left-col">
+      <section class="hero">
+        <span class="hero-tag">TELUGU · HINDI · ENGLISH CODEMIX</span>
+        <h1>Clear communication.<br>Controlled decisions.</h1>
+        <p>Capture a synthetic Line Clear request by voice, verify feeder and pole details through read-back, and keep every decision visible to the authorized operator.</p>
+      </section>
+
+      <section id="permit-card" class="status-card" aria-labelledby="permit-card-title" hidden>
+        <div class="status-head">
+          <div class="status-title-group">
+            <div class="status-eyebrow" id="permit-card-eyebrow">Current permit</div>
+            <h2 class="status-title" id="permit-card-title">Permit status</h2>
+          </div>
+          <button id="status-refresh" class="status-refresh" type="button">Refresh status</button>
+        </div>
+        <div class="state-row">
+          <span id="permit-badge" class="state-pill">IDLE</span>
+          <span id="permit-id-label" class="permit-id-label"></span>
+        </div>
+        <p id="permit-headline" class="permit-headline">Checking latest workflow status…</p>
+        <div class="permit-grid">
+          <div class="permit-field">
+            <div class="permit-field-label">Feeder</div>
+            <div class="permit-field-value" id="permit-feeder">—</div>
+          </div>
+          <div class="permit-field">
+            <div class="permit-field-label">Section / pole</div>
+            <div class="permit-field-value" id="permit-section">—</div>
+          </div>
+          <div class="permit-field" style="grid-column:1/-1">
+            <div class="permit-field-label">Request status &amp; operator decision</div>
+            <div class="permit-field-value" id="permit-decision">Waiting for status…</div>
+          </div>
+        </div>
+
+        <div id="permit-cleared-wrap" class="crew-block" hidden>
+          <div class="crew-block-head">
+            <h3 class="crew-block-title">Recorded crew confirmations</h3>
+            <span class="state-pill info" id="permit-cleared-count">0 recorded</span>
+          </div>
+          <div id="permit-cleared-list" class="crew-chips"></div>
+          <p class="status-note">Full assigned roster verification is tracked on the operator console. Administrative return cannot finish until every assigned crew member confirms individually.</p>
+        </div>
+
+        <div id="permit-crew-own-wrap" class="crew-block" hidden>
+          <div class="crew-block-head">
+            <h3 class="crew-block-title">Your confirmation status</h3>
+          </div>
+          <div class="crew-own-row">
+            <div>
+              <strong id="permit-crew-own-name" style="font-size:14px;color:#112b47">Crew member</strong>
+              <div class="crew-own-meta" id="permit-crew-own-time">No confirmation recorded yet.</div>
+            </div>
+            <span id="permit-crew-own-badge" class="state-pill warn">Pending</span>
+          </div>
+          <p class="status-note">For privacy, crew accounts display only your own confirmation record. Confirmations are workflow acknowledgements — not proof of physical line clearance.</p>
+        </div>
+        <p id="permit-meta-note" class="status-note">Synthetic demonstration workflow · Not proof of electrical isolation or field safety.</p>
+      </section>
+
+      <div class="hero-note">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3 22 20H2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg>
+        <div><strong>Safety first:</strong> This prototype does not operate electrical equipment or replace official Line Clear procedures. Voice recognition and recorded crew acknowledgements are not proof of field clearance or electrical safety.</div>
+      </div>
+    </div>
+
+    <div id="app" hidden>
+      <section id="voice-card" class="voice-card" data-state="idle">
+        <div id="crew-mark" class="crew-mark" hidden>INDIVIDUAL CREW VOICE CONFIRMATION</div>
+        <h2 id="voice-title">Voice permit assistant</h2>
+        <div class="hint" id="voice-hint">Use a clear voice recording in Telugu or Hindi.</div>
+
+        <div class="lang-group">
+          <label for="voice-language">Voice language / आवाज़ की भाषा</label>
+          <div class="lang-select-wrap">
+            <select id="voice-language" aria-label="Voice language">
+              <option value="te-IN">Telugu (తెలుగు)</option>
+              <option value="hi-IN">Hindi (हिन्दी)</option>
+            </select>
+          </div>
+          <div class="lang-helper">Supports Telugu, Hindi &amp; English codemix words (e.g. feeder, pole, return, clear, cancel).</div>
+        </div>
+
+        <div id="crew-state" class="crew-state" hidden aria-live="polite"></div>
+
+        <div class="mic-wrap">
+          <button id="b" type="button">Tap to talk</button>
+          <div id="mic-state-caption" class="mic-state-caption" aria-live="polite">Ready for voice input</div>
+        </div>
+
+        <div id="audio-visual" class="audio-visual" hidden aria-live="polite">
+          <div class="audio-visual-head">
+            <span id="audio-label">MICROPHONE</span>
+            <span id="audio-stage">Ready</span>
+          </div>
+          <canvas id="waveform" width="640" height="108" aria-label="Live audio level visualisation"></canvas>
+          <div id="audio-note" class="audio-visual-note">Visual level indicator only; it does not assess speech meaning.</div>
+        </div>
+
+        <div id="voice-instruction" class="voice-instruction" hidden></div>
+        <button id="c" type="button" hidden>Confirm I am clear</button>
+
+        <div class="result" aria-live="polite">
+          <div id="result-placeholder" class="result-placeholder">Transcript and read-back confirmation will appear here after you speak.</div>
+          <p id="s" aria-live="polite"></p>
+          <p id="h"></p>
+          <p id="r"></p>
+        </div>
+      </section>
+      <div class="safety">Synthetic demonstration data only · No switching, isolation, testing, earthing or energization controls.</div>
+    </div>
+  </main>
+</div>
+
 <script src="/auth.js"></script>
 <script>
-const $=id=>document.getElementById(id);let rec,timer,crewPoll,roleNow='lineman',crewStatus=null,activeStream=null,discardRecording=false;
-const voiceLanguage=()=> $('voice-language').value;
+const $=id=>document.getElementById(id);
+let rec,timer,crewPoll,statusPoll,roleNow='lineman',crewStatus=null,activeStream=null,discardRecording=false;
+const FEEDER_NAMES={1:'Lotus',2:'Mango',3:'Temple'};
+const voiceLanguage=()=>$('voice-language').value;
 let audioContext=null,analyser=null,visualSource=null,visualFrame=0,elapsedTimer=null,voiceStartedAt=0,ttsPlaying=false;
 const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||false;
-function stopVisual(){if(visualFrame)cancelAnimationFrame(visualFrame);visualFrame=0;if(visualSource){try{visualSource.disconnect()}catch(_){}visualSource=null}if(analyser){try{analyser.disconnect()}catch(_){}analyser=null}if(audioContext){const old=audioContext;audioContext=null;old.close().catch(()=>{})}clearInterval(elapsedTimer);elapsedTimer=null;$('audio-visual').hidden=true}
+
+function setVoiceState(state,caption=''){
+  const card=$('voice-card');
+  if(card)card.dataset.state=state;
+  const cap=$('mic-state-caption');
+  if(cap&&caption)cap.textContent=caption;
+  syncResultPlaceholder();
+}
+function syncResultPlaceholder(){
+  const ph=$('result-placeholder');
+  if(!ph)return;
+  const hasContent=Boolean($('s').textContent.trim()||$('h').textContent.trim()||$('r').textContent.trim());
+  ph.hidden=hasContent;
+}
+function stopVisual(){
+  if(visualFrame)cancelAnimationFrame(visualFrame);visualFrame=0;
+  if(visualSource){try{visualSource.disconnect()}catch(_){}visualSource=null}
+  if(analyser){try{analyser.disconnect()}catch(_){}analyser=null}
+  if(audioContext){const old=audioContext;audioContext=null;old.close().catch(()=>{})}
+  clearInterval(elapsedTimer);elapsedTimer=null;$('audio-visual').hidden=true;
+}
 function startVisual(stream,label){
   stopVisual();$('audio-visual').hidden=false;$('audio-label').textContent=label;$('audio-stage').textContent='Starting…';
   if(!window.AudioContext){$('audio-stage').textContent='Visualiser unavailable';$('audio-note').textContent='Recording or playback continues without waveform display.';return}
-  try{audioContext=new AudioContext();analyser=audioContext.createAnalyser();analyser.fftSize=256;analyser.smoothingTimeConstant=.78;visualSource=stream?audioContext.createMediaStreamSource(stream):null;if(visualSource)visualSource.connect(analyser);audioContext.resume().catch(()=>{});const data=new Uint8Array(analyser.frequencyBinCount),canvas=$('waveform'),ctx=canvas.getContext('2d');$('audio-stage').textContent=label==='MICROPHONE'?'Listening':'Speaking';$('audio-note').textContent='Live audio level only. It does not verify words or crew clearance.';
-    const draw=()=>{if(!analyser||!ctx)return;analyser.getByteTimeDomainData(data);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.beginPath();ctx.lineWidth=3;ctx.strokeStyle=label==='MICROPHONE'?'#3278e8':'#23956c';const step=canvas.width/data.length;data.forEach((v,i)=>{const y=(v/255)*canvas.height;i?ctx.lineTo(i*step,y):ctx.moveTo(0,y)});ctx.stroke();if(!reducedMotion)visualFrame=requestAnimationFrame(draw)};draw();
+  try{
+    audioContext=new AudioContext();analyser=audioContext.createAnalyser();analyser.fftSize=256;analyser.smoothingTimeConstant=.78;
+    visualSource=stream?audioContext.createMediaStreamSource(stream):null;
+    if(visualSource)visualSource.connect(analyser);
+    audioContext.resume().catch(()=>{});
+    const data=new Uint8Array(analyser.frequencyBinCount),canvas=$('waveform'),ctx=canvas.getContext('2d');
+    $('audio-stage').textContent=label==='MICROPHONE'?'Listening':'Speaking';
+    $('audio-note').textContent='Live audio level only. It does not verify words or crew clearance.';
+    const draw=()=>{if(!analyser||!ctx)return;analyser.getByteTimeDomainData(data);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.beginPath();ctx.lineWidth=3;ctx.strokeStyle=label==='MICROPHONE'?'#276BD7':'#15734E';const step=canvas.width/data.length;data.forEach((v,i)=>{const y=(v/255)*canvas.height;i?ctx.lineTo(i*step,y):ctx.moveTo(0,y)});ctx.stroke();if(!reducedMotion)visualFrame=requestAnimationFrame(draw)};draw();
   }catch(_){$('audio-stage').textContent='Visualiser unavailable';$('audio-note').textContent='Audio continues; waveform display is not supported by this browser.'}
 }
 function updateElapsed(){const seconds=Math.max(0,Math.floor((Date.now()-voiceStartedAt)/1000));$('audio-stage').textContent=(ttsPlaying?'Speaking · ':'Listening · ')+seconds+'s'}
 function startElapsed(){voiceStartedAt=Date.now();clearInterval(elapsedTimer);elapsedTimer=setInterval(updateElapsed,250);updateElapsed()}
 async function playReply(base64){
-  const audio=new Audio('data:audio/wav;base64,'+base64);ttsPlaying=true;$('b').disabled=true;$('b').textContent='Voice reply playing';
+  const audio=new Audio('data:audio/wav;base64,'+base64);
+  ttsPlaying=true;$('b').disabled=true;$('b').textContent='Voice reply playing';
+  setVoiceState('playing','Playing read-back confirmation…');
   startVisual(null,'ASSISTANT AUDIO');startElapsed();
   try{
     if(audioContext&&analyser){const source=audioContext.createMediaElementSource(audio);source.connect(analyser);source.connect(audioContext.destination);visualSource=source}
     await audio.play();await new Promise(resolve=>{audio.onended=resolve;audio.onerror=resolve});
   }catch(_){}
-  finally{ttsPlaying=false;stopVisual();$('b').textContent=roleNow==='crew'?'Tap to speak':'Tap to talk';$('b').disabled=roleNow==='crew'&&(!crewStatus?.confirmation_required||crewStatus?.confirmed)}
+  finally{
+    ttsPlaying=false;stopVisual();
+    $('b').textContent=roleNow==='crew'?'Tap to speak':'Tap to talk';
+    const disabled=roleNow==='crew'&&(!crewStatus?.confirmation_required||crewStatus?.confirmed);
+    $('b').disabled=disabled;
+    setVoiceState('idle',disabled?'Voice confirmation not currently required':'Ready for voice input');
+  }
 }
-registerSessionCleanup(()=>{discardRecording=true;clearTimeout(timer);if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null}if(rec&&rec.state==='recording'){try{rec.stop()}catch(_){}}stopVisual();$('b').disabled=true;$('b').textContent='Recording discarded — sign in again';});
+
+function stopPolling(){
+  if(crewPoll){clearInterval(crewPoll);crewPoll=null}
+  if(statusPoll){clearInterval(statusPoll);statusPoll=null}
+}
+registerSessionCleanup(()=>{
+  discardRecording=true;clearTimeout(timer);stopPolling();
+  if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null}
+  if(rec&&rec.state==='recording'){try{rec.stop()}catch(_){}}
+  stopVisual();$('b').disabled=true;$('b').textContent='Recording discarded — sign in again';
+  setVoiceState('idle','Session ended — sign in again');
+  $('permit-card').hidden=true;
+});
+
 function setMessage(msg,kind=''){
   $('crew-state').hidden=!msg;$('crew-state').className='crew-state '+kind;$('crew-state').textContent=msg;
 }
+function pillTone(state){
+  if(state==='ACTIVE'||state==='RETURNED')return 'good';
+  if(state==='APPROVAL'||state==='READBACK')return 'warn';
+  if(state==='RETURNING')return 'info';
+  return '';
+}
+function decisionSummary(state){
+  switch(state){
+    case 'READBACK':return 'Awaiting your voice read-back confirmation before operator review.';
+    case 'APPROVAL':return 'Waiting for explicit operator approval or rejection.';
+    case 'ACTIVE':return 'Approved by operator · active in prototype workflow.';
+    case 'RETURNING':return 'Return initiated · waiting for individual crew acknowledgements.';
+    case 'RETURNED':return 'All recorded crew confirmations complete · return closed in prototype.';
+    default:return 'No active permit request. Check Alerts for recent operator decisions.';
+  }
+}
+function feederLabel(feederId){
+  if(feederId==null)return '—';
+  const name=FEEDER_NAMES[feederId];
+  return name?(name.charAt(0).toUpperCase()+name.slice(1)+' (Feeder #'+feederId+')'):('Feeder #'+feederId);
+}
+function renderPermitCard(statusData){
+  const card=$('permit-card');
+  if(!statusData||authExpired)return;
+  card.hidden=false;
+  const st=statusData.state||'IDLE';
+  const badge=$('permit-badge');
+  badge.textContent=st;
+  badge.className='state-pill '+pillTone(st);
+  $('permit-headline').textContent=st==='IDLE'?'No active permit in workflow':'Synthetic permit workflow status';
+  $('permit-feeder').textContent=feederLabel(statusData.feeder);
+  $('permit-section').textContent=statusData.section!=null?('Pole / section '+statusData.section):'—';
+  $('permit-decision').textContent=decisionSummary(st);
+
+  if(roleNow==='lineman'){
+    $('permit-card-eyebrow').textContent='Live permit status';
+    $('permit-card-title').textContent='Current Line Clear permit';
+    $('permit-id-label').textContent=st==='IDLE'?'Ready for request':'Active record';
+    $('permit-crew-own-wrap').hidden=true;
+    const clearedWrap=$('permit-cleared-wrap');
+    if(st==='RETURNING'||st==='RETURNED'){
+      const cleared=Array.isArray(statusData.cleared)?statusData.cleared:[];
+      clearedWrap.hidden=false;
+      $('permit-cleared-count').textContent=cleared.length+' recorded';
+      $('permit-cleared-count').className='state-pill '+(st==='RETURNED'?'good':'info');
+      const list=$('permit-cleared-list');
+      list.replaceChildren();
+      if(cleared.length){
+        cleared.forEach(name=>{
+          const chip=document.createElement('span');
+          chip.className='crew-chip';
+          chip.textContent=name+' · Confirmed';
+          list.appendChild(chip);
+        });
+      }else{
+        const chip=document.createElement('span');
+        chip.className='crew-chip pending';
+        chip.textContent='Waiting for crew voice confirmations';
+        list.appendChild(chip);
+      }
+    }else{
+      clearedWrap.hidden=true;
+    }
+  }
+}
 function renderCrewStatus(data){
   crewStatus=data;
+  $('permit-card').hidden=false;
+  $('permit-card-eyebrow').textContent='Crew assignment';
+  $('permit-card-title').textContent='Your permit & confirmation';
+  $('permit-cleared-wrap').hidden=true;
+  $('permit-crew-own-wrap').hidden=false;
+  $('permit-crew-own-name').textContent=data.name||'Crew member';
+  $('permit-id-label').textContent=data.permit_id?('Permit #'+data.permit_id):'No assignment';
+  const badge=$('permit-badge');
+  badge.textContent=data.state||'IDLE';
+  badge.className='state-pill '+pillTone(data.state||'IDLE');
+  $('permit-decision').textContent=decisionSummary(data.state||'IDLE');
+  const ownBadge=$('permit-crew-own-badge');
   if(data.confirmed){
+    ownBadge.textContent='Confirmed';
+    ownBadge.className='state-pill good';
+    $('permit-crew-own-time').textContent='Recorded at '+new Date(data.confirmed_at).toLocaleString();
     setMessage('Your voice acknowledgment has been recorded. Time: '+new Date(data.confirmed_at).toLocaleString(),'success');
     $('b').disabled=true;$('b').textContent='Confirmation recorded';
     $('voice-instruction').textContent='Your account has already confirmed this permit.';
+    setVoiceState('idle','Individual confirmation already recorded');
   }else if(data.confirmation_required){
+    ownBadge.textContent='Pending';
+    ownBadge.className='state-pill warn';
+    $('permit-crew-own-time').textContent='Waiting for your individual voice confirmation.';
     setMessage('LC return is waiting for your individual voice acknowledgment.');
     $('b').disabled=false;$('b').textContent='Tap to speak';
     $('voice-instruction').textContent='Say your own name followed by “clear”. For example: “'+data.name+' clear”.';
+    setVoiceState('idle','Tap the microphone to confirm');
   }else{
+    ownBadge.textContent=data.state==='RETURNED'?'Closed':'Not pending';
+    ownBadge.className='state-pill '+(data.state==='RETURNED'?'good':'');
+    $('permit-crew-own-time').textContent=data.state==='RETURNED'?'This permit return is already complete.':'Confirmation opens after the lineman initiates LC return.';
     setMessage(data.state==='RETURNED'?'This permit return is already complete.':'No crew confirmation is pending. Wait until the lineman initiates LC return.','neutral');
     $('b').disabled=true;$('b').textContent='Voice confirmation unavailable';
     $('voice-instruction').textContent='The microphone becomes available when a return confirmation is pending.';
+    setVoiceState('idle','Waiting for return request');
+  }
+}
+async function refreshPermitStatus(){
+  if(authExpired||!token)return;
+  const r=await api('/status');
+  const j=await r.json();
+  if(!r.ok)throw new Error(j.detail||'Unable to load permit status.');
+  if(roleNow==='crew'){
+    // Respect crew privacy: display only feeder/section metadata, never other crew statuses.
+    $('permit-feeder').textContent=feederLabel(j.feeder);
+    $('permit-section').textContent=j.section!=null?('Pole / section '+j.section):'—';
+    $('permit-headline').textContent=(j.state&&j.state!=='IDLE')?'Assigned synthetic Line Clear permit':'No active permit in workflow';
+  }else{
+    renderPermitCard(j);
   }
 }
 async function refreshCrewStatus(){
+  if(authExpired||!token)return;
   const r=await api('/crew-status'),j=await r.json();
   if(!r.ok)throw new Error(j.detail||'Unable to load crew status.');
   renderCrewStatus(j);
 }
+async function refreshAllStatus(){
+  const btn=$('status-refresh');
+  if(btn)btn.disabled=true;
+  try{
+    if(roleNow==='crew'){
+      await Promise.all([refreshCrewStatus(),refreshPermitStatus().catch(()=>{})]);
+    }else{
+      await refreshPermitStatus();
+    }
+  }catch(e){
+    $('permit-headline').textContent=e.message||'Unable to refresh permit status.';
+  }finally{
+    if(btn)btn.disabled=false;
+  }
+}
+$('status-refresh').onclick=refreshAllStatus;
+
 async function toWav(blob){
   const ac=new AudioContext();
   try{
@@ -169,41 +574,76 @@ async function toWav(blob){
   }finally{await ac.close()}
 }
 async function send(chunks){
-  stopVisual();$('s').textContent='Processing your voice…';$('audio-visual').hidden=false;$('audio-label').textContent='REQUEST';$('audio-stage').textContent='Uploading and processing';$('audio-note').textContent='Waiting for speech recognition and response.';startElapsed();$('b').disabled=true;
+  stopVisual();
+  $('s').textContent='Processing your voice…';
+  setVoiceState('processing','Processing your voice recording…');
+  $('audio-visual').hidden=false;$('audio-label').textContent='REQUEST';
+  $('audio-stage').textContent='Uploading and processing';
+  $('audio-note').textContent='Waiting for speech recognition and response.';
+  startElapsed();$('b').disabled=true;
   try{
     const f=new FormData();f.append('audio',await toWav(new Blob(chunks)),'speech.wav');f.append('language_code',voiceLanguage());
     const res=await api('/voice',{method:'POST',body:f}),j=await res.json();
     if(!res.ok)throw new Error(j.detail||'Voice request failed.');
     $('h').textContent='Heard: '+(j.transcript||'(no speech recognized)');
-    $('r').textContent='Reply: '+(j.reply||'');$('s').textContent='';
-    if(roleNow==='crew'){
-      await refreshCrewStatus();
-      if(!crewStatus.confirmed && j.transcript){
-        setMessage('Not recorded. Please say your own name followed by “clear”: '+who.name+' clear.');
-      }
+    $('r').textContent='Reply: '+(j.reply||'');
+    $('s').textContent=j.transcript?'Voice request processed.':'No speech detected — please try again.';
+    setVoiceState(j.transcript?'success':'idle',j.transcript?'Response ready':'Try speaking clearly again');
+    await refreshAllStatus().catch(()=>{});
+    if(roleNow==='crew'&&crewStatus&&!crewStatus.confirmed&&j.transcript){
+      setMessage('Not recorded. Please say your own name followed by “clear”: '+who.name+' clear.');
     }
     if(j.audio){await playReply(j.audio)}
-  }catch(e){$('s').textContent=e.message}
-  finally{if(!ttsPlaying){stopVisual();$('b').disabled=roleNow==='crew'&&(!crewStatus?.confirmation_required||crewStatus?.confirmed);$('b').textContent=roleNow==='crew'?'Tap to speak':'Tap to talk'}}
+  }catch(e){
+    $('s').textContent=e.message||'Voice request failed.';
+    setVoiceState('error','Voice request failed — retry when ready');
+  }finally{
+    if(!ttsPlaying){
+      stopVisual();
+      $('b').disabled=roleNow==='crew'&&(!crewStatus?.confirmation_required||crewStatus?.confirmed);
+      $('b').textContent=roleNow==='crew'?'Tap to speak':'Tap to talk';
+      syncResultPlaceholder();
+    }
+  }
 }
 $('c').onclick=async()=>{
   if(!confirm('Are you off the line and clear?'))return;
-  try{const r=await api('/clear',{method:'POST'}),j=await r.json();$('s').textContent=r.ok?j.reply:j.detail}
-  catch(e){$('s').textContent=e.message}
+  try{const r=await api('/clear',{method:'POST'}),j=await r.json();$('s').textContent=r.ok?j.reply:j.detail;setVoiceState(r.ok?'success':'error')}
+  catch(e){$('s').textContent=e.message;setVoiceState('error')}
 };
+function friendlyMicError(err){
+  const name=err?.name||'';
+  if(name==='NotAllowedError'||name==='PermissionDeniedError'){
+    return 'Microphone permission denied. Allow microphone access in your browser site settings, then tap again.';
+  }
+  if(name==='NotFoundError'||name==='DevicesNotFoundError'){
+    return 'No microphone was detected on this device. Connect a microphone and try again.';
+  }
+  if(name==='NotReadableError'){
+    return 'Microphone is busy or unavailable in another app. Close other apps using the mic and retry.';
+  }
+  return 'Microphone unavailable: '+(err?.message||'Please check device permissions.');
+}
 start(['lineman','crew'],async role=>{
-  roleNow=role;
+  roleNow=role;stopPolling();
+  $('h').textContent='';$('r').textContent='';$('s').textContent='';
+  syncResultPlaceholder();
   if(role==='crew'){
     $('crew-mark').hidden=false;$('voice-title').textContent='Crew voice confirmation';
     $('voice-hint').textContent='Speak your individual acknowledgment in Telugu or Hindi.';
     $('voice-instruction').hidden=false;$('c').hidden=true;
-    try{await refreshCrewStatus()}catch(e){setMessage(e.message)}
-    clearInterval(crewPoll);crewPoll=setInterval(()=>refreshCrewStatus().catch(()=>{}),5000);
+    setVoiceState('idle','Checking confirmation status…');
+    try{await refreshAllStatus()}catch(e){setMessage(e.message)}
+    crewPoll=setInterval(()=>refreshAllStatus().catch(()=>{}),5000);
   }else{
     $('crew-mark').hidden=true;$('voice-title').textContent='Voice permit assistant';
     $('voice-hint').textContent='Use a clear voice recording in Telugu or Hindi.';
     $('voice-instruction').hidden=true;$('c').hidden=true;
+    setMessage('');
     $('b').disabled=false;$('b').textContent='Tap to talk';
+    setVoiceState('idle','Ready for voice input');
+    await refreshPermitStatus().catch(e=>{$('permit-headline').textContent=e.message||'Status unavailable.'});
+    statusPoll=setInterval(()=>refreshPermitStatus().catch(()=>{}),5000);
   }
 });
 $('b').onclick=async()=>{
@@ -212,13 +652,27 @@ $('b').onclick=async()=>{
   if(roleNow==='crew'&&(!crewStatus?.confirmation_required||crewStatus?.confirmed))return;
   try{
     if(!navigator.mediaDevices?.getUserMedia)throw new Error('This browser does not support microphone recording.');
-    const stream=await navigator.mediaDevices.getUserMedia({audio:true}),chunks=[];activeStream=stream;discardRecording=false;startVisual(stream,'MICROPHONE');startElapsed();
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true}),chunks=[];
+    activeStream=stream;discardRecording=false;startVisual(stream,'MICROPHONE');startElapsed();
     rec=new MediaRecorder(stream);
     rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-    rec.onstop=()=>{clearTimeout(timer);if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null}stopVisual();$('b').className='';if(discardRecording){chunks.length=0;discardRecording=false;return}$('b').textContent=roleNow==='crew'?'Processing voice…':'Tap to talk';send(chunks)};
+    rec.onstop=()=>{
+      clearTimeout(timer);
+      if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null}
+      stopVisual();$('b').className='';
+      if(discardRecording){chunks.length=0;discardRecording=false;return}
+      $('b').textContent=roleNow==='crew'?'Processing voice…':'Tap to talk';
+      send(chunks);
+    };
     rec.start();$('b').className='on';$('b').textContent='Tap to stop';
-    $('h').textContent=$('r').textContent='';$('s').textContent='Listening…';
+    $('h').textContent=$('r').textContent='';$('s').textContent='Listening… Tap again when done (max 12s).';
+    setVoiceState('recording','Recording — tap to stop');
     timer=setTimeout(()=>{if(rec&&rec.state==='recording')rec.stop()},12000);
-  }catch(e){$('s').textContent='Microphone unavailable: '+e.message}
+  }catch(e){
+    $('s').textContent=friendlyMicError(e);
+    setVoiceState('error','Microphone unavailable — check permissions');
+  }
 };
 </script>
+</body>
+</html>
