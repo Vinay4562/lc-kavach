@@ -100,6 +100,7 @@ def handle(session, heard, crew_names=None, language_code="te-IN"):
     def say(key, **values):
         return catalog[key].format(**values)
     if "?" in heard or "？" in heard:
+        session.clear()
         return say("question")
     state = session.get("state")
     if state == "ACTIVE":
