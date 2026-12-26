@@ -61,13 +61,38 @@ def words(text):
 def parse(text):
     w = words(text)
     feeders = {i for i, names in FEEDERS.items() if any(n in w for n in names)}
-    joined = " ".join(w)
-    feeders |= {int(n) for n in re.findall(r"(?:feeder|ఫీడర్|फीडर) (?:number |నంబర్ |नंबर )?(\d+)", joined)}
-    sections = {int(n) for n in re.findall(r"(?:pole|section|పోల్|సెక్షన్|पोल|सेक्शन) (?:number |నంబర్ |नंबर )?(\d+)", joined)}
+
+    # Token-based label parsing handles spoken numbers and Hindi Unicode
+    # variants without relying on exact whitespace-sensitive regex patterns.
+    feeder_labels = {"feeder", "ఫీడర్", "फीडर", "फिडर"}
+    section_labels = {"pole", "section", "పోల్", "సెక్షన్", "पोल", "सेक्शन"}
+
+    def is_feeder_label(token):
+        return token in feeder_labels or token.startswith(("फी", "फि"))
+
+    def is_section_label(token):
+        return token in section_labels or token.startswith("पो")
+
+    def values_after(label_check):
+        found = set()
+        for index, token in enumerate(w):
+            if not label_check(token):
+                continue
+            cursor = index + 1
+            if cursor < len(w) and w[cursor] in {"number", "నంబర్", "नंबर"}:
+                cursor += 1
+            if cursor < len(w):
+                try:
+                    found.add(int(w[cursor]))
+                except ValueError:
+                    pass
+        return found
+
+    feeders |= values_after(is_feeder_label)
+    sections = values_after(is_section_label)
     feeder = feeders.pop() if len(feeders) == 1 else None
     section = sections.pop() if len(sections) == 1 else None
     return (feeder if feeder in FEEDERS else None), section
-
 
 def handle(session, heard, crew_names=None, language_code="te-IN"):
     catalog = HI if language_code == "hi-IN" else TE
