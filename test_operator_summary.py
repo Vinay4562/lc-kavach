@@ -714,3 +714,227 @@ def test_snapshot_validator_rejects_missing_confirmations_on_active_permit():
         pass
     else:
         raise AssertionError("ACTIVE permit was incorrectly given return gaps")
+
+
+def _mixed_snapshot(permits):
+    states = {}
+    for p in permits:
+        states[p["workflow_state"]] = states.get(p["workflow_state"], 0) + 1
+    open_count = sum(
+        states.get(st, 0) for st in ("READBACK", "APPROVAL", "ACTIVE", "RETURNING")
+    )
+    return json.dumps({
+        "scope": "SYNTHETIC_DEMO_ONLY",
+        "permit_count": len(permits),
+        "permit_states": states,
+        "open_permit_count": open_count,
+        "audit_event_count": len(permits),
+        "feeders": [],
+        "permits": permits,
+        "latest_audit_events": [],
+    })
+
+
+def test_classification_removes_mismatch_and_flag_from_pending_and_keeps_in_review():
+    snapshot = _mixed_snapshot([
+        {
+            "permit_id": 6, "feeder": "mango", "section": 5, "workflow_state": "ACTIVE",
+            "assigned_crew_count": 3, "recorded_clear_confirmations": 0,
+            "return_confirmations_missing": 0, "recorded_review_flag": None,
+        },
+        _mismatch_permit(1),
+    ])
+    payload = _summary_payload(
+        "Permit 6 is ACTIVE and permit 1 is in MISMATCH state. "
+        "Dashboard records are not proof of field safety.",
+        observations=[
+            "No line clear confirmations recorded for permit 6 in state ACTIVE.",
+            "No line clear confirmations recorded for permit 1 in state MISMATCH.",
+        ],
+        pending=[
+            "Permit 1 is in state MISMATCH with recorded_review_flag RECORDED_MISMATCH_STATE.",
+        ],
+        review=[
+            "Permit 1 is in state MISMATCH with recorded_review_flag RECORDED_MISMATCH_STATE.",
+        ],
+    )
+    result = operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+    assert result.recorded_observations == [
+        "Permit #6 is recorded in ACTIVE state.",
+        "Permit #1 is recorded in MISMATCH state.",
+    ]
+    assert result.pending_items == []
+    assert len(result.human_review_items) == 1
+    assert "Permit 1" in result.human_review_items[0]
+    assert "MISMATCH" in result.human_review_items[0]
+
+
+def test_direct_grounding_validator_rejects_mismatch_in_pending_items():
+    snapshot = _snapshot("MISMATCH")
+    raw = operator_summary.OperatorSummary.model_validate(_summary_payload(
+        "Permit 101 is recorded as MISMATCH. Dashboard records are not proof of field safety.",
+        pending=["Permit 101 is in state MISMATCH with recorded_review_flag RECORDED_MISMATCH_STATE."],
+        review=["Permit #101 has a recorded MISMATCH state."],
+    ))
+    with pytest.raises(ValueError, match="pending workflow items"):
+        operator_summary._validate_grounding(raw, snapshot)
+
+
+def test_classification_drops_false_zero_confirmation_pending_item_for_active_and_mismatch():
+    snapshot = _mixed_snapshot([
+        {
+            "permit_id": 6, "feeder": "mango", "section": 5, "workflow_state": "ACTIVE",
+            "assigned_crew_count": 3, "recorded_clear_confirmations": 0,
+            "return_confirmations_missing": 0, "recorded_review_flag": None,
+        },
+        _mismatch_permit(1),
+    ])
+    payload = _summary_payload(
+        "Two permits recorded. Dashboard records are not proof of field safety.",
+        observations=["Permit #6 is recorded in ACTIVE state."],
+        pending=[
+            "No line clear confirmations recorded for permit 6.",
+            "Permit 1 has zero confirmations recorded.",
+        ],
+        review=[],
+    )
+    result = operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+    assert result.pending_items == []
+    assert result.human_review_items == [
+        "Permit #1 has a recorded MISMATCH workflow state and requires "
+        "human review of the recorded workflow information."
+    ]
+
+
+def test_classification_moves_misplaced_returning_pending_item_out_of_human_review():
+    snapshot = _mixed_snapshot([
+        {
+            "permit_id": 5, "feeder": "lotus", "section": 2, "workflow_state": "RETURNING",
+            "assigned_crew_count": 3, "recorded_clear_confirmations": 1,
+            "return_confirmations_missing": 2, "recorded_review_flag": None,
+        },
+    ])
+    payload = _summary_payload(
+        "Permit 5 is RETURNING with 2 missing confirmations. "
+        "Dashboard records are not proof of field safety.",
+        observations=["Permit #5 is recorded in RETURNING state."],
+        pending=[],
+        review=["Permit #5 has 2 missing crew return confirmations."],
+    )
+    result = operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+    assert result.human_review_items == []
+    assert result.pending_items == ["Permit #5 has 2 missing crew return confirmations."]
+
+
+def test_classification_returning_with_zero_missing_emits_no_false_pending():
+    snapshot = _mixed_snapshot([
+        {
+            "permit_id": 8, "feeder": "temple", "section": 3, "workflow_state": "RETURNING",
+            "assigned_crew_count": 2, "recorded_clear_confirmations": 2,
+            "return_confirmations_missing": 0, "recorded_review_flag": None,
+        },
+    ])
+    payload = _summary_payload(
+        "Permit 8 is RETURNING. Dashboard records are not proof of field safety.",
+        observations=["No confirmations missing for permit 8."],
+        pending=["Permit 8 has 0 missing confirmations."],
+        review=[],
+    )
+    result = operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+    assert result.recorded_observations == ["Permit #8 is recorded in RETURNING state."]
+    assert result.pending_items == []
+    assert result.human_review_items == []
+
+
+def test_classification_surfaces_multiple_returning_totals_when_omitted_by_ai():
+    snapshot = _mixed_snapshot([
+        {
+            "permit_id": 5, "feeder": "lotus", "section": 2, "workflow_state": "RETURNING",
+            "assigned_crew_count": 3, "recorded_clear_confirmations": 1,
+            "return_confirmations_missing": 2, "recorded_review_flag": None,
+        },
+        {
+            "permit_id": 6, "feeder": "mango", "section": 4, "workflow_state": "RETURNING",
+            "assigned_crew_count": 2, "recorded_clear_confirmations": 1,
+            "return_confirmations_missing": 1, "recorded_review_flag": None,
+        },
+    ])
+    payload = _summary_payload(
+        "Two RETURNING permits are recorded. Dashboard records are not proof of field safety.",
+        observations=["Permit #5 is recorded in RETURNING state.", "Permit #6 is recorded in RETURNING state."],
+        pending=[],
+        review=[],
+    )
+    result = operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+    assert result.human_review_items == []
+    assert any("Permit #5" in item and "2 missing" in item for item in result.pending_items)
+    assert any("Permit #6" in item and "1 missing" in item for item in result.pending_items)
+    assert any("3" in item for item in result.pending_items)
+
+
+def test_classification_mixed_mismatch_and_returning_stay_in_separate_sections():
+    snapshot = _mixed_snapshot([
+        _mismatch_permit(1),
+        {
+            "permit_id": 2, "feeder": "mango", "section": 5, "workflow_state": "ACTIVE",
+            "assigned_crew_count": 3, "recorded_clear_confirmations": 0,
+            "return_confirmations_missing": 0, "recorded_review_flag": None,
+        },
+        {
+            "permit_id": 3, "feeder": "lotus", "section": 4, "workflow_state": "RETURNING",
+            "assigned_crew_count": 3, "recorded_clear_confirmations": 1,
+            "return_confirmations_missing": 2, "recorded_review_flag": None,
+        },
+    ])
+    payload = _summary_payload(
+        "Three permits recorded across MISMATCH, ACTIVE, and RETURNING states. "
+        "Dashboard records are not proof of field safety.",
+        observations=[
+            "No line clear confirmations recorded for permit 2 in state ACTIVE.",
+            "No line clear confirmations recorded for permit 1 in state MISMATCH.",
+        ],
+        pending=[
+            "Permit 1 is in state MISMATCH with recorded_review_flag RECORDED_MISMATCH_STATE.",
+            "Permit 3 (RETURNING) has 2 missing crew return confirmations.",
+        ],
+        review=["Permit #1 has a recorded MISMATCH state."],
+    )
+    result = operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+    assert result.recorded_observations == [
+        "Permit #2 is recorded in ACTIVE state.",
+        "Permit #1 is recorded in MISMATCH state.",
+    ]
+    assert result.pending_items == [
+        "Permit 3 (RETURNING) has 2 missing crew return confirmations."
+    ]
+    assert result.human_review_items == ["Permit #1 has a recorded MISMATCH state."]
+
+
+def test_classification_drops_fabricated_permit_id_and_wrong_readback_wait():
+    snapshot = _mixed_snapshot([
+        {
+            "permit_id": 5, "feeder": "temple", "section": 3, "workflow_state": "RETURNING",
+            "assigned_crew_count": 3, "recorded_clear_confirmations": 1,
+            "return_confirmations_missing": 2, "recorded_review_flag": None,
+        },
+    ])
+    payload = _summary_payload(
+        "Permit 5 is RETURNING. Dashboard records are not proof of field safety.",
+        observations=[
+            "Permit #5 is recorded in RETURNING state.",
+            "Permit #3 has 1 recorded clear confirmation.",
+        ],
+        pending=[
+            "Permit #5 is awaiting operator read-back/decision for RETURNING stage.",
+            "Permit #5 (RETURNING) has 2 missing crew return confirmations.",
+        ],
+        review=[],
+    )
+    payload["headline"] = "Permit #5 is in RETURNING state and awaiting read-back."
+    result = operator_summary.summarize(FakeClient(json.dumps(payload)), snapshot)
+    assert "read-back" not in result.headline.casefold()
+    assert result.recorded_observations == ["Permit #5 is recorded in RETURNING state."]
+    assert result.pending_items == [
+        "Permit #5 (RETURNING) has 2 missing crew return confirmations."
+    ]
+    assert result.human_review_items == []
