@@ -175,6 +175,7 @@ function startNotifications(){
 }
 
 function showLogin(roles,ready,msg=''){
+  document.body.classList.remove('lineman-workspace');
   document.body.classList.add('auth-screen');
   keep('',null);el('app').hidden=true;
   const allowed=accounts.filter(a=>roles.includes(a.role));
@@ -212,6 +213,7 @@ function showLogin(roles,ready,msg=''){
 let again=()=>{};
 function enter(roles,ready){
   document.body.classList.remove('auth-screen');
+  document.body.classList.add('lineman-workspace');
   stopSessionTicker();
   el('who').innerHTML='';
   const badge=document.createElement('div');badge.className='session-badge';
