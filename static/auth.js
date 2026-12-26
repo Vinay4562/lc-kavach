@@ -55,6 +55,21 @@ const accounts=[
 const notificationStyle = document.createElement('style');
 notificationStyle.textContent = `
 /* Dedicated, centered authentication screen for the operator console. */
+/* The root lineman/crew workspace has a different shell from the operator page. */
+body.auth-screen .shell{min-height:100vh;max-width:100%;padding:28px 24px 40px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:24px;}
+body.auth-screen .topbar{width:min(100%,520px);padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;}
+body.auth-screen .topbar .identity{justify-content:center;}
+body.auth-screen .content{width:100%;min-height:0;display:grid;grid-template-columns:minmax(0,420px);justify-content:center;align-content:center;gap:0;}
+body.auth-screen .content>.hero{display:none!important;}
+body.auth-screen .content>#app{display:none!important;}
+body.auth-screen #who{width:100%;max-width:420px;}
+body.auth-screen .login-panel{padding:30px;}
+body.auth-screen .login-form{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;}
+body.auth-screen .login-form label,body.auth-screen .login-form label[for="n"],body.auth-screen .login-form label[for="p"]{grid-column:1;margin-top:4px;}
+body.auth-screen .login-form select,body.auth-screen .login-form input,body.auth-screen .login-submit,body.auth-screen .login-message,body.auth-screen .login-foot{grid-column:1;}
+@media(max-width:760px){body.auth-screen .shell{padding:22px 18px 30px;gap:20px;}body.auth-screen .topbar{padding:0;gap:20px;}body.auth-screen .content{grid-template-columns:minmax(0,1fr);}body.auth-screen #who{width:100%;}}
+@media(max-height:620px){body.auth-screen .shell{justify-content:flex-start;padding-top:18px;gap:14px;}body.auth-screen .topbar{gap:14px;}body.auth-screen .login-panel{padding:20px 24px;}}
+
 body.auth-screen{min-height:100vh;background:radial-gradient(ellipse at 18% 12%,#1d4264 0,transparent 42%),linear-gradient(145deg,#0b1d32,#173653);}
 body.auth-screen>header{min-height:100vh;display:flex;align-items:center;justify-content:center;border:0;background:transparent;}
 body.auth-screen>.nav,body.auth-screen>header>.nav{width:min(100%,520px);min-height:100vh;margin:0 auto;padding:36px 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;}
