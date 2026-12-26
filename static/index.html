@@ -522,7 +522,7 @@ function renderCrewStatus(data){
   }
 }
 async function refreshPermitStatus(){
-  if(authExpired||!token)return;
+  if(authExpired||!hasSession)return;
   const r=await api('/status');
   const j=await r.json();
   if(!r.ok)throw new Error(j.detail||'Unable to load permit status.');
@@ -536,7 +536,7 @@ async function refreshPermitStatus(){
   }
 }
 async function refreshCrewStatus(){
-  if(authExpired||!token)return;
+  if(authExpired||!hasSession)return;
   const r=await api('/crew-status'),j=await r.json();
   if(!r.ok)throw new Error(j.detail||'Unable to load crew status.');
   renderCrewStatus(j);

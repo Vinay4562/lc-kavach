@@ -54,4 +54,4 @@ if __name__ == "__main__":
     api_key = os.getenv("SARVAM_API_KEY")
     if not api_key:
         sys.exit("SARVAM_API_KEY is missing from .env")
-    sys.exit(1 if run(SarvamAI(api_subscription_key=api_key), api_key) else 0)
+    sys.exit(1 if run(SarvamAI(api_subscription_key=api_key, timeout=15.0), api_key) else 0)

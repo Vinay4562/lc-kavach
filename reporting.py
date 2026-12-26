@@ -4,9 +4,35 @@ All records are synthetic demonstration data. Nothing in this module changes per
 """
 import csv
 import io
+import re
 from datetime import date, datetime, timezone
 
 from store import LIVE
+
+_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+def _csv_safe(value):
+    """Neutralize spreadsheet formula injection in exported CSV cells."""
+    if value is None:
+        return ""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return value
+    text = _CTRL_RE.sub("", str(value))
+    stripped = text.lstrip(" ")
+    if text and (text[0] in ("=", "+", "-", "@", "\t", "\r")
+                 or (stripped and stripped[0] in ("=", "+", "-", "@"))):
+        return "'" + text
+    return text
+
+
+def _like_pattern(value):
+    """Escape SQLite LIKE wildcards so searches match literal characters."""
+    escaped = (str(value).strip().lower()[:100]
+               .replace("\\", "\\\\")
+               .replace("%", "\\%")
+               .replace("_", "\\_"))
+    return f"%{escaped}%"
 
 
 def _date_range(from_date=None, to_date=None):
@@ -82,17 +108,17 @@ def searchable_audit(db, q=None, action=None, actor=None, permit_id=None,
     offset = max(0, int(offset))
     clauses, values = _date_clause("e.created_at", start, end)
     if q and str(q).strip():
-        term = "%" + str(q).strip().lower() + "%"
-        clauses.append("(lower(e.actor) LIKE ? OR lower(e.action) LIKE ? OR "
-                       "CAST(e.id AS TEXT) LIKE ? OR CAST(COALESCE(e.permit_id,'') AS TEXT) LIKE ? "
-                       "OR lower(e.from_state) LIKE ? OR lower(e.to_state) LIKE ?)")
+        term = _like_pattern(q)
+        clauses.append("(lower(e.actor) LIKE ? ESCAPE '\\' OR lower(e.action) LIKE ? ESCAPE '\\' OR "
+                       "CAST(e.id AS TEXT) LIKE ? ESCAPE '\\' OR CAST(COALESCE(e.permit_id,'') AS TEXT) LIKE ? ESCAPE '\\' "
+                       "OR lower(e.from_state) LIKE ? ESCAPE '\\' OR lower(e.to_state) LIKE ? ESCAPE '\\')")
         values.extend([term] * 6)
     if action:
         clauses.append("e.action = ?")
         values.append(str(action)[:80])
     if actor and str(actor).strip():
-        clauses.append("lower(e.actor) LIKE ?")
-        values.append("%" + str(actor).strip().lower() + "%")
+        clauses.append("lower(e.actor) LIKE ? ESCAPE '\\'")
+        values.append(_like_pattern(actor))
     if permit_id is not None:
         pid = int(permit_id)
         if pid < 1:
@@ -205,7 +231,7 @@ def audit_csv(db):
     writer = csv.writer(out)
     writer.writerow(["event_id", "permit_id", "actor", "action", "from_state", "to_state", "created_at"])
     for e in audit_history(db, 1000):
-        writer.writerow([e[k] for k in ("id", "permit_id", "actor", "action", "from_state", "to_state", "created_at")])
+        writer.writerow([_csv_safe(e[k]) for k in ("id", "permit_id", "actor", "action", "from_state", "to_state", "created_at")])
     return out.getvalue()
 
 
@@ -215,8 +241,8 @@ def permit_csv(db):
     writer.writerow(["permit_id", "feeder_id", "feeder_name", "section", "state", "holder",
                      "created_at", "updated_at", "crew_required", "crew_confirmed"])
     for p in permit_history(db, 500):
-        writer.writerow([p[k] for k in ("id", "feeder_id", "feeder_name", "section", "state",
-                                         "holder", "created_at", "updated_at", "crew_required", "crew_confirmed")])
+        writer.writerow([_csv_safe(p[k]) for k in ("id", "feeder_id", "feeder_name", "section", "state",
+                                                    "holder", "created_at", "updated_at", "crew_required", "crew_confirmed")])
     return out.getvalue()
 
 
@@ -226,18 +252,22 @@ def _pdf(title, headers, rows):
     from reportlab.lib.styles import getSampleStyleSheet
     from reportlab.lib.units import mm
     from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
-    from xml.sax.saxutils import escape
+    from html import escape
 
     out = io.BytesIO()
     doc = SimpleDocTemplate(out, pagesize=landscape(A4), rightMargin=12*mm, leftMargin=12*mm,
                             topMargin=12*mm, bottomMargin=12*mm, title=title)
     styles = getSampleStyleSheet()
-    safe = lambda value: escape(str(value if value is not None else "—").encode("ascii", "replace").decode("ascii"))
+    safe = lambda value: escape(_CTRL_RE.sub("", str(value if value is not None else "—")).encode("ascii", "replace").decode("ascii"), quote=True)
     story = [Paragraph(safe(title), styles["Title"]),
              Paragraph("LC Kavach · Synthetic demonstration data · Read-only report", styles["Normal"]),
              Spacer(1, 5*mm)]
     data = [[Paragraph("<b>" + safe(h) + "</b>", styles["BodyText"]) for h in headers]]
-    data.extend([[Paragraph(safe(v), styles["BodyText"]) for v in row] for row in rows])
+    if rows:
+        data.extend([[Paragraph(safe(v), styles["BodyText"]) for v in row] for row in rows])
+    else:
+        empty_row = [Paragraph("No records available.", styles["BodyText"])] + [Paragraph("", styles["BodyText"])] * (len(headers) - 1)
+        data.append(empty_row)
     table = Table(data, repeatRows=1, hAlign="LEFT")
     table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8eef5")),

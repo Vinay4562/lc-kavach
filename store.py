@@ -51,6 +51,7 @@ class Store:
 
     def _connect(self):
         db = sqlite3.connect(self.path, timeout=5, isolation_level=None)
+        db.execute("PRAGMA busy_timeout=5000")
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("PRAGMA recursive_triggers=ON")  # stops REPLACE bypassing the delete trigger
         return db
@@ -140,8 +141,20 @@ class Store:
                     "INSERT INTO permits(feeder_id, section, state, holder_id, created_at, updated_at) "
                     "VALUES(?,?,?,(SELECT id FROM users WHERE name='Demo Lineman'),?,?)",
                     (session["feeder"], session["section"], after, stamp, stamp)).lastrowid
-                db.executemany("INSERT INTO permit_crew(permit_id, user_id) "
-                               "SELECT ?, id FROM users WHERE name=?", [(pid, n) for n in CREW])
+                has_active = any(r[1] == "active" for r in db.execute("PRAGMA table_info(users)"))
+                crew_sql = (
+                    "INSERT INTO permit_crew(permit_id, user_id) "
+                    "SELECT ?, id FROM users WHERE name=? AND active=1"
+                    if has_active else
+                    "INSERT INTO permit_crew(permit_id, user_id) "
+                    "SELECT ?, id FROM users WHERE name=?"
+                )
+                db.executemany(crew_sql, [(pid, n) for n in CREW])
+                assigned_count = db.execute(
+                    "SELECT COUNT(*) FROM permit_crew WHERE permit_id=?", (pid,)
+                ).fetchone()[0]
+                if assigned_count == 0:
+                    raise sqlite3.IntegrityError("No active crew accounts available for assignment.")
                 action = "request"
             elif after == before:
                 duplicate = before == "RETURNING" and any(

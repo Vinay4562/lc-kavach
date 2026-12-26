@@ -1,15 +1,23 @@
 """LC Kavach: voice request and read-back check."""
-import os
-import sqlite3
+import hmac
 import json
+import logging
+import os
+import secrets
+import sqlite3
 from dotenv import load_dotenv
-from fastapi import Body, Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import Body, Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from sarvamai import SarvamAI
 import extraction
 from auth import AuthError, AuthStore
-from security import Guard, RateLimiter, log_operator_summary_error, log_provider_error, setting, wav_problem
+from security import Guard, RateLimiter, is_https_request, log_operator_summary_error, log_provider_error, setting, wav_problem
+
+SESSION_COOKIE = "lc_session"
+CSRF_COOKIE = "lc_csrf"
+CSRF_HEADER = "x-csrf-token"
+log = logging.getLogger("lckavach")
 
 load_dotenv()
 TTS_MODEL = os.getenv("TTS_MODEL", "bulbul:v4-flash")
@@ -24,6 +32,7 @@ store = AuthStore(os.getenv("LC_DB", "lc_kavach.db"))
 
 @app.exception_handler(sqlite3.Error)
 def database_error(request, exc):
+    log.error("database error (%s)", type(exc).__name__)
     return JSONResponse({"detail": "Database error. Nothing was changed. Follow the manual procedure."}, 503)
 
 
@@ -32,25 +41,94 @@ def auth_error(request, exc):
     return JSONResponse({"detail": exc.detail}, exc.status)
 
 
-def bearer(authorization: str = Header("")) -> str:
-    return authorization.removeprefix("Bearer ")
+@app.exception_handler(Exception)
+def unexpected_error(request, exc):
+    log.error("unhandled error (%s)", type(exc).__name__)
+    return JSONResponse({"detail": "Internal error. Nothing was changed. Follow the manual procedure."}, 500)
+
+
+def _request_https(request: Request) -> bool:
+    return is_https_request(request.scope, {k.lower(): v for k, v in request.headers.items()})
+
+
+def resolve_auth(request: Request) -> tuple[str, str]:
+    """Return (token, source) where source is 'bearer', 'cookie', or 'none'."""
+    auth_header = request.headers.get("authorization")
+    if auth_header is not None:
+        parts = auth_header.strip().split(None, 1)
+        if len(parts) == 2 and parts[0].lower() == "bearer" and parts[1].strip():
+            return parts[1].strip(), "bearer"
+        return "", "invalid"
+    cookie_token = request.cookies.get(SESSION_COOKIE, "").strip()
+    if cookie_token:
+        return cookie_token, "cookie"
+    return "", "none"
+
+
+def _verify_csrf(request: Request) -> None:
+    cookie_csrf = request.cookies.get(CSRF_COOKIE, "")
+    header_csrf = request.headers.get(CSRF_HEADER, "")
+    if not cookie_csrf or not header_csrf or not hmac.compare_digest(cookie_csrf, header_csrf):
+        raise HTTPException(403, "Invalid or missing CSRF token.")
 
 
 def require(*roles):
-    def check(token: str = Depends(bearer)):
+    def check(request: Request):
+        token, source = resolve_auth(request)
+        if source == "cookie" and request.method.upper() in {"POST", "PUT", "PATCH", "DELETE"}:
+            _verify_csrf(request)
         store.user(token, roles)
         return token
     return check
 
 
 @app.post("/login")
-def login(name: str = Body(), pin: str = Body()):
-    return store.login(name, pin)
+def login(request: Request, response: Response,
+          name: str = Body(min_length=1, max_length=64),
+          pin: str = Body(min_length=1, max_length=32)):
+    prior_cookie = request.cookies.get(SESSION_COOKIE, "")
+    result = store.login(name, pin, rotate_token=prior_cookie or None)
+    csrf_token = secrets.token_urlsafe(24)
+    secure = _request_https(request)
+    response.set_cookie(
+        SESSION_COOKIE, result["token"],
+        max_age=result["expires_in"], path="/",
+        httponly=True, samesite="strict", secure=secure,
+    )
+    response.set_cookie(
+        CSRF_COOKIE, csrf_token,
+        max_age=result["expires_in"], path="/",
+        httponly=False, samesite="strict", secure=secure,
+    )
+    return {**result, "csrf_token": csrf_token}
+
+
+@app.get("/api/session")
+def session_state(request: Request, response: Response,
+                  token: str = Depends(require("lineman", "operator", "crew"))):
+    info = store.session_info(token)
+    csrf_token = request.cookies.get(CSRF_COOKIE, "")
+    if not csrf_token:
+        csrf_token = secrets.token_urlsafe(24)
+        response.set_cookie(
+            CSRF_COOKIE, csrf_token,
+            max_age=max(1, info["expires_in"]), path="/",
+            httponly=False, samesite="strict", secure=_request_https(request),
+        )
+    return {**info, "csrf_token": csrf_token}
 
 
 @app.post("/logout")
-def logout(token: str = Depends(bearer)):
-    store.logout(token)
+def logout(request: Request, response: Response):
+    token, source = resolve_auth(request)
+    if source == "cookie":
+        _verify_csrf(request)
+    secure = _request_https(request)
+    try:
+        store.logout(token)
+    finally:
+        response.delete_cookie(SESSION_COOKIE, path="/", samesite="strict", secure=secure)
+        response.delete_cookie(CSRF_COOKIE, path="/", samesite="strict", secure=secure)
     return {"ok": True}
 
 
@@ -64,7 +142,7 @@ def client() -> SarvamAI:
     if not key:
         log_provider_error("configuration", RuntimeError("SARVAM_API_KEY is missing"))
         raise HTTPException(503, SPEECH_DOWN)
-    return SarvamAI(api_subscription_key=key)
+    return SarvamAI(api_subscription_key=key, timeout=setting("SARVAM_TIMEOUT_SECONDS", 15))
 
 
 @app.get("/")
@@ -95,8 +173,9 @@ def voice(audio: UploadFile = File(...), language_code: str = Form("te-IN"),
           token: str = Depends(require("lineman", "crew"))):
     if language_code not in {"te-IN", "hi-IN"}:
         raise HTTPException(422, "Choose Telugu or Hindi voice input.")
-    data = audio.file.read()
-    if len(data) > setting("MAX_AUDIO_BYTES", 1_000_000):
+    max_audio = setting("MAX_AUDIO_BYTES", 1_000_000)
+    data = audio.file.read(max_audio + 1)
+    if len(data) > max_audio:
         store.note_as(token, "audio_too_large")
         raise HTTPException(413, "Recording is too large. Nothing was changed.")
     if len(data) < 2000:
@@ -108,10 +187,12 @@ def voice(audio: UploadFile = File(...), language_code: str = Form("te-IN"),
         store.note_as(token, "invalid_audio")
         raise HTTPException(415, f"Audio {problem}. Nothing was changed.")
     sarvam = client()
+    voice_timeout = setting("SARVAM_TIMEOUT_SECONDS", 15)
     try:
         stt = sarvam.speech_to_text.transcribe(
             file=("speech.wav", data, "audio/wav"),
-            model="saaras:v4", mode="codemix", language_code=language_code)
+            model="saaras:v4", mode="codemix", language_code=language_code,
+            request_options={"timeout_in_seconds": voice_timeout, "max_retries": 0})
         heard = (stt.transcript or "").strip()
     except Exception as e:  # fail closed
         log_provider_error("speech_to_text", e)
@@ -125,7 +206,8 @@ def voice(audio: UploadFile = File(...), language_code: str = Form("te-IN"),
     try:  # the change is already saved, so a speech failure must not hide it
         audio_out = sarvam.text_to_speech.convert(
             text=reply[:1000], language_code=language_code,
-            model=TTS_MODEL, speaker=TTS_HI_SPEAKER if language_code == "hi-IN" else TTS_SPEAKER).audios[0]
+            model=TTS_MODEL, speaker=TTS_HI_SPEAKER if language_code == "hi-IN" else TTS_SPEAKER,
+            request_options={"timeout_in_seconds": voice_timeout, "max_retries": 0}).audios[0]
     except Exception as e:
         log_provider_error("text_to_speech", e)
         audio_out = None
@@ -194,7 +276,7 @@ def deactivate_operator_user(account_id: int, token: str = Depends(require("oper
 
 
 @app.post("/api/operator/users/{account_id}/pin")
-def reset_operator_user_pin(account_id: int, pin: str = Body(embed=True),
+def reset_operator_user_pin(account_id: int, pin: str = Body(embed=True, min_length=1, max_length=32),
                             token: str = Depends(require("operator"))):
     if account_id < 1:
         raise HTTPException(404, "Account not found.")
@@ -222,7 +304,6 @@ def update_operator_permit_crew(account_ids: list[int] = Body(embed=True),
 # Phase 5–9 read-only operator projections. These endpoints do not approve,
 # return, clear, switch, energize, or otherwise mutate a permit.
 import reporting
-from fastapi.responses import Response
 
 
 def _operator_read(token, fn):
@@ -403,8 +484,10 @@ def operator_permit_timeline(permit_id: int, token: str = Depends(require("opera
 
 
 @app.get("/api/operator/reports/operator-activity")
-def operator_activity_report(from_date: str | None = None, to_date: str | None = None,
-                             limit: int = 100, token: str = Depends(require("operator"))):
+def operator_activity_report(from_date: str | None = Query(default=None, max_length=10),
+                             to_date: str | None = Query(default=None, max_length=10),
+                             limit: int = Query(default=100, ge=1, le=500),
+                             token: str = Depends(require("operator"))):
     try:
         return _operator_read(token, lambda db: reporting.operator_activity(
             db, from_date=from_date, to_date=to_date, limit=limit))
@@ -413,7 +496,8 @@ def operator_activity_report(from_date: str | None = None, to_date: str | None =
 
 
 @app.get("/api/operator/reports/analytics")
-def operator_analytics_report(from_date: str | None = None, to_date: str | None = None,
+def operator_analytics_report(from_date: str | None = Query(default=None, max_length=10),
+                              to_date: str | None = Query(default=None, max_length=10),
                               token: str = Depends(require("operator"))):
     try:
         return _operator_read(token, lambda db: reporting.analytics(
@@ -437,10 +521,14 @@ def export_audit_pdf(token: str = Depends(require("operator"))):
 
 
 @app.get("/api/operator/audit")
-def searchable_operator_audit(q: str | None = None, action: str | None = None,
-                              actor: str | None = None, permit_id: int | None = None,
-                              from_date: str | None = None, to_date: str | None = None,
-                              limit: int = 100, offset: int = 0,
+def searchable_operator_audit(q: str | None = Query(default=None, max_length=100),
+                              action: str | None = Query(default=None, max_length=80),
+                              actor: str | None = Query(default=None, max_length=80),
+                              permit_id: int | None = Query(default=None, ge=1),
+                              from_date: str | None = Query(default=None, max_length=10),
+                              to_date: str | None = Query(default=None, max_length=10),
+                              limit: int = Query(default=100, ge=1, le=500),
+                              offset: int = Query(default=0, ge=0, le=100_000),
                               token: str = Depends(require("operator"))):
     try:
         return _operator_read(token, lambda db: reporting.searchable_audit(

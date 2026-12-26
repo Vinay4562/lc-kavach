@@ -219,6 +219,16 @@ textarea.field-input{height:auto;min-height:120px;padding:12px;resize:vertical;l
 .ai-summary-card ul{margin:0;padding-left:20px;display:grid;gap:6px}
 .timeline-box{margin-top:16px;border-color:#c8dcf6;background:#f9fcff}
 
+/* Accessible masked PIN reset modal (replaces plaintext window.prompt). */
+.modal-backdrop{position:fixed;inset:0;z-index:1100;background:rgba(11,32,56,.48);backdrop-filter:blur(2px);display:grid;place-items:center;padding:16px}
+.modal-backdrop[hidden]{display:none!important}
+.modal-card{width:min(100%,420px);background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 24px 64px rgba(11,32,56,.28);display:grid;gap:12px}
+.modal-card h3{margin:0;font-size:18px;color:#0f2742}
+.modal-card p{margin:0;font-size:13px;color:var(--muted);line-height:1.5}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px}
+.modal-actions button{min-height:44px}
+@media(max-width:480px){.modal-actions{display:grid;grid-template-columns:1fr 1fr}}
+
 footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;line-height:1.6;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 
 /* Tablet & smaller desktop (<= 1080px) */
@@ -610,6 +620,21 @@ footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;lin
   <footer>LC Kavach · Demonstration environment · Synthetic data only<br>No automated approval, switching or electrical control is provided.</footer>
 </main>
 
+<div id="pin-reset-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="pin-reset-title">
+  <form id="pin-reset-form" class="modal-card">
+    <h3 id="pin-reset-title">Reset account PIN</h3>
+    <p id="pin-reset-desc">Enter a new 6–12 digit PIN. Existing sessions for this account will be signed out.</p>
+    <label class="field-label">New PIN
+      <input id="pin-reset-input" class="field-input" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="12" pattern="\d{6,12}" placeholder="6–12 digits" required>
+    </label>
+    <div id="pin-reset-error" class="error" role="alert"></div>
+    <div class="modal-actions">
+      <button id="pin-reset-cancel" class="refresh" type="button">Cancel</button>
+      <button id="pin-reset-submit" class="approve" type="submit">Reset PIN</button>
+    </div>
+  </form>
+</div>
+
 <script src="/auth.js"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -626,7 +651,7 @@ function renderEmpty(){
   $('actions').hidden=true;$('crew').innerHTML='<div class="crew-empty">No crew is assigned because there is no permit yet.</div>';$('crew-summary').textContent='Crew assignment will appear after a request is created.';$('audit').innerHTML='<div class="audit-empty">No audit events are associated with a permit yet.</div>';
 }
 async function load(){
-  if(authExpired||!token)return;
+  if(authExpired||!hasSession)return;
   $('refresh').disabled=true;$('error').textContent='';
   try{
     const r=await api('/dashboard');if(!r.ok)throw new Error((await r.json()).detail||'Unable to load dashboard');
@@ -754,7 +779,7 @@ function stateTag(s){return '<span class="state-tag '+pillClass(s)+'">'+esc(s||'
 function renderPermitTable(){
   const q=$('permit-search').value.trim().toLowerCase(),st=$('permit-state').value;
   const rows=permitRows.filter(p=>(!st||p.state===st)&&[p.id,p.feeder_id,p.feeder_name,p.section,p.holder,p.state].some(v=>String(v??'').toLowerCase().includes(q)));
-  $('permit-table').innerHTML=rows.length?'<table class="data-table responsive-table"><thead><tr><th>Permit</th><th>Feeder</th><th>Section / pole</th><th>Holder</th><th>State</th><th>Crew</th><th>Created</th><th>Updated</th><th>Timeline</th></tr></thead><tbody>'+rows.map(p=>'<tr><td data-label="Permit"><span class="cell-val"><strong>#'+esc(p.id)+'</strong></span></td><td data-label="Feeder"><span class="cell-val">'+esc(p.feeder_name)+' <small>('+esc(p.feeder_id)+')</small></span></td><td data-label="Section"><span class="cell-val">'+esc(p.section)+'</span></td><td data-label="Holder"><span class="cell-val">'+esc(p.holder)+'</span></td><td data-label="State"><span class="cell-val">'+stateTag(p.state)+'</span></td><td data-label="Crew"><span class="cell-val">'+esc(p.crew_confirmed)+' / '+esc(p.crew_required)+'</span></td><td data-label="Created"><span class="cell-val">'+esc(dateText(p.created_at))+'</span></td><td data-label="Updated"><span class="cell-val">'+esc(dateText(p.updated_at))+'</span></td><td class="cell-actions"><button class="refresh" type="button" onclick="loadTimeline('+Number(p.id)+')">View timeline</button></td></tr>').join('')+'</tbody></table>':'<div class="table-empty">No permits match these filters.</div>';
+  $('permit-table').innerHTML=rows.length?'<table class="data-table responsive-table"><thead><tr><th>Permit</th><th>Feeder</th><th>Section / pole</th><th>Holder</th><th>State</th><th>Crew</th><th>Created</th><th>Updated</th><th>Timeline</th></tr></thead><tbody>'+rows.map(p=>'<tr><td data-label="Permit"><span class="cell-val"><strong>#'+esc(p.id)+'</strong></span></td><td data-label="Feeder"><span class="cell-val">'+esc(p.feeder_name)+' <small>('+esc(p.feeder_id)+')</small></span></td><td data-label="Section"><span class="cell-val">'+esc(p.section)+'</span></td><td data-label="Holder"><span class="cell-val">'+esc(p.holder)+'</span></td><td data-label="State"><span class="cell-val">'+stateTag(p.state)+'</span></td><td data-label="Crew"><span class="cell-val">'+esc(p.crew_confirmed)+' / '+esc(p.crew_required)+'</span></td><td data-label="Created"><span class="cell-val">'+esc(dateText(p.created_at))+'</span></td><td data-label="Updated"><span class="cell-val">'+esc(dateText(p.updated_at))+'</span></td><td class="cell-actions"><button class="refresh" type="button" data-timeline-id="'+Number(p.id)+'">View timeline</button></td></tr>').join('')+'</tbody></table>':'<div class="table-empty">No permits match these filters.</div>';
 }
 async function loadTimeline(id){
   const panel=$('timeline-panel');panel.hidden=false;$('timeline-title').textContent='Permit #'+id+' timeline';$('timeline-content').innerHTML='<div class="table-empty">Loading timeline…</div>';
@@ -848,18 +873,56 @@ async function loadAccounts(){
     $('account-table').innerHTML=accountRows.length?'<table class="data-table responsive-table"><thead><tr><th>Account</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead><tbody>'+accountRows.map(a=>'<tr><td data-label="Account"><span class="cell-val"><strong>'+esc(a.name)+'</strong></span></td><td data-label="Role" style="text-transform:capitalize"><span class="cell-val">'+esc(a.role)+'</span></td><td data-label="Status"><span class="cell-val">'+(a.active?'<span class="state-tag good">Active</span>':'<span class="state-tag danger">Inactive</span>')+'</span></td><td class="cell-actions"><div class="table-actions"><button class="refresh" type="button" data-account-pin="'+Number(a.id)+'" '+(!a.active?'disabled':'')+'>Reset PIN</button><button class="reject" type="button" data-account-deactivate="'+Number(a.id)+'" '+(!a.active?'disabled':'')+'>Deactivate</button></div></td></tr>').join('')+'</tbody></table>':'<div class="table-empty">No accounts found.</div>';
   }catch(e){$('account-table').innerHTML='<div class="table-empty">Account list could not be loaded.</div>';$('account-error').textContent=e.message||'Unable to load accounts.'}
 }
+let pinResetTarget=null;
+function closePinModal(){
+  pinResetTarget=null;
+  $('pin-reset-input').value='';
+  $('pin-reset-error').textContent='';
+  $('pin-reset-submit').disabled=false;
+  $('pin-reset-modal').hidden=true;
+}
+function openPinModal(account){
+  pinResetTarget=account;
+  $('pin-reset-title').textContent='Reset PIN for '+account.name;
+  $('pin-reset-desc').textContent='Enter a new 6–12 digit PIN for '+account.name+'. Their existing sessions will be signed out. The PIN will not be shown again.';
+  $('pin-reset-input').value='';
+  $('pin-reset-error').textContent='';
+  $('pin-reset-submit').disabled=false;
+  $('pin-reset-modal').hidden=false;
+  $('pin-reset-input').focus();
+}
+$('pin-reset-cancel').addEventListener('click',closePinModal);
+$('pin-reset-modal').addEventListener('click',e=>{if(e.target===$('pin-reset-modal'))closePinModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('pin-reset-modal').hidden)closePinModal()});
+$('pin-reset-form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(!pinResetTarget)return;
+  const account=pinResetTarget;
+  const pin=$('pin-reset-input').value;
+  if(!/^\d{6,12}$/.test(pin)){$('pin-reset-error').textContent='PIN must contain 6–12 digits.';return;}
+  if(!confirm('Reset the PIN for '+account.name+'? Their existing sessions will be signed out.'))return;
+  $('pin-reset-submit').disabled=true;$('pin-reset-error').textContent='';
+  try{
+    const r=await api('/api/operator/users/'+account.id+'/pin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin})});
+    if(!r.ok){let j={};try{j=await r.json()}catch{}throw new Error(j.detail||'PIN reset failed.')}
+    closePinModal();
+    $('account-message').textContent='PIN reset completed. Existing sessions were invalidated.';
+    await loadAccounts();
+  }catch(err){
+    $('pin-reset-error').textContent=err.message||'PIN reset failed.';
+    $('pin-reset-submit').disabled=false;
+  }
+});
+$('permit-table').addEventListener('click',event=>{
+  const btn=event.target.closest('[data-timeline-id]');
+  if(btn)loadTimeline(Number(btn.dataset.timelineId));
+});
 $('account-table').addEventListener('click',async event=>{
   const pinButton=event.target.closest('[data-account-pin]');
   const deactivateButton=event.target.closest('[data-account-deactivate]');
   if(pinButton){
     const id=Number(pinButton.dataset.accountPin),account=accountRows.find(a=>a.id===id);if(!account)return;
-    const pin=prompt('Enter a new 6–12 digit PIN for '+account.name+'. The PIN will not be shown again.');
-    if(pin===null)return;
-    if(!/^\d{6,12}$/.test(pin)){$('account-error').textContent='PIN must contain 6–12 digits.';return;}
-    if(!confirm('Reset the PIN for '+account.name+'? Their existing sessions will be signed out.'))return;
-    pinButton.disabled=true;
-    try{const r=await api('/api/operator/users/'+id+'/pin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin})});if(!r.ok){let j={};try{j=await r.json()}catch{}throw new Error(j.detail||'PIN reset failed.')}$('account-message').textContent='PIN reset completed. Existing sessions were invalidated.';await loadAccounts();}
-    catch(e){$('account-error').textContent=e.message||'PIN reset failed.';pinButton.disabled=false;}
+    openPinModal(account);
   }
   if(deactivateButton){
     const id=Number(deactivateButton.dataset.accountDeactivate),account=accountRows.find(a=>a.id===id);if(!account)return;
@@ -883,7 +946,7 @@ async function downloadPdf(kind){
     const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='lc-kavach-'+kind+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }catch(e){$('report-error').textContent=e.message}
 }
-registerSessionCleanup(()=>{if(dashboardPoll){clearInterval(dashboardPoll);dashboardPoll=null}});
+registerSessionCleanup(()=>{if(dashboardPoll){clearInterval(dashboardPoll);dashboardPoll=null}closePinModal()});
 let auditSearchTimer=null;
 $('permit-search').addEventListener('input',renderPermitTable);
 $('permit-state').addEventListener('change',renderPermitTable);
