@@ -146,8 +146,7 @@ class Store:
             elif after == before:
                 duplicate = before == "RETURNING" and any(
                     n in cleared and any(a in heard.lower() for a in CREW[n]) for n in CREW)
-                action = "crew_confirmed" if new_cleared else (
-                    "duplicate_confirmation" if duplicate and reply.startswith(tuple(CREW)) else "blocked")
+                action = "crew_confirmed" if new_cleared else ("duplicate_confirmation" if duplicate else "blocked")
             elif after == "IDLE" and before == "RETURNED":
                 action = "blocked"  # the returned permit stays as it is
             elif after == "IDLE":

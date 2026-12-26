@@ -89,7 +89,9 @@ def handle(session, heard, crew_names=None, language_code="te-IN"):
             session["cleared"].append(named[0])
         left = [n for n in roster if n not in session["cleared"]]
         if left:
-            return say("crew_left", name=named[0], left=", ".join(left))
+            display_name = {"Ramesh": "रमेश", "Suresh": "सुरेश", "Mahesh": "महेश"}.get(named[0], named[0]) if language_code == "hi-IN" else named[0]
+            display_left = ", ".join({"Ramesh": "रमेश", "Suresh": "सुरेश", "Mahesh": "महेश"}.get(n, n) for n in left) if language_code == "hi-IN" else ", ".join(left)
+            return say("crew_left", name=display_name, left=display_left)
         session["state"] = "RETURNED"
         return say("all_clear")
     if state == "RETURNED":

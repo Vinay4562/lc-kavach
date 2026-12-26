@@ -90,3 +90,9 @@ def test_hindi_cancel_and_question_do_not_advance_workflow():
     handle(session, "फीडर नंबर दो पोल पांच के लिए एलसी चाहिए", language_code="hi-IN")
     handle(session, "रद्द करें", language_code="hi-IN")
     assert session == {}
+
+
+def test_hindi_devanagari_numerals_are_normalized():
+    session = {}
+    handle(session, "फीडर नंबर २ पोल ५ के लिए एलसी चाहिए", language_code="hi-IN")
+    assert session == {"state": "READBACK", "feeder": 2, "section": 5}
