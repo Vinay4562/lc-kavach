@@ -38,7 +38,7 @@ def translate_text(*, text, source_language_code, target_language_code,
     if os.getenv("LC_MAYURA_ENABLED", "off").strip().lower() not in {"1", "true", "on", "yes"}:
         raise TranslationUnavailable("Mayura translation is disabled by configuration.")
     try:
-        sarvam = SarvamAI(api_subscription_key=key, timeout=12.0, max_retries=0)
+        sarvam = SarvamAI(api_subscription_key=key, timeout=12.0)
         kwargs = {
             "input": text,
             "source_language_code": source_language_code,
@@ -47,6 +47,7 @@ def translate_text(*, text, source_language_code, target_language_code,
             "mode": mode,
             "output_script": output_script,
             "numerals_format": numerals_format,
+            "request_options": {"max_retries": 0},
         }
         if speaker_gender:
             kwargs["speaker_gender"] = speaker_gender

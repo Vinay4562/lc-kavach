@@ -147,8 +147,9 @@ def test_sdk_call_uses_explicit_mayura_model_timeout_and_no_retries(monkeypatch)
     result = translation.translate_text(text="Hello", source_language_code="en-IN",
                                         target_language_code="te-IN")
     assert result["translated_text"] == "నమస్కారం"
-    assert captured["client"] == {"api_subscription_key": "test-only-key", "timeout": 12.0, "max_retries": 0}
+    assert captured["client"] == {"api_subscription_key": "test-only-key", "timeout": 12.0}
     assert captured["kwargs"]["model"] == "mayura:v1"
+    assert captured["kwargs"]["request_options"] == {"max_retries": 0}
 
 
 def test_translation_endpoint_has_its_own_rate_limit(setup, monkeypatch):
