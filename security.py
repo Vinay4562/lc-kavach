@@ -127,6 +127,19 @@ def log_operator_summary_error(stage, error):
 
     cause = error.__cause__
     error_type = type(cause).__name__ if cause is not None else type(error).__name__
+    diagnostic = getattr(error, "diagnostic_code", None)
+    if category == "GROUNDING_REJECTION" and isinstance(diagnostic, str):
+        allowed = {
+            "SNAPSHOT_JSON_INVALID", "SNAPSHOT_STRUCTURE_INVALID",
+            "UNSUPPORTED_DATE", "INCONSISTENCY_TERM", "RETURN_CONFIRMATION_STATE",
+            "RETURN_CONFIRMATION_COUNT", "RETURN_CONFIRMATION_WORDING",
+            "REVIEW_FLAG_UNGROUNDED", "MISMATCH_NOT_SURFACED",
+            "DUPLICATE_REVIEW_FINDING", "EMPTY_PERMIT_COUNT",
+            "EMPTY_AUDIT_COUNT", "SAFETY_DISCLAIMER_MISSING", "GROUNDING_OTHER",
+        }
+        if diagnostic in allowed:
+            log.error("%s failed [%s:%s] (%s)", stage, category, diagnostic, error_type)
+            return
     log.error("%s failed [%s] (%s)", stage, category, error_type)
 
 
