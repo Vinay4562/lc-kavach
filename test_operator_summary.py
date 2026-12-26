@@ -207,3 +207,45 @@ def test_operator_snapshot_empty_database_reports_no_permits(operator_env):
     assert snapshot["permit_count"] == 0
     assert snapshot["permits"] == []
     assert snapshot["permit_states"] == {}
+
+
+def test_operator_snapshot_marks_mismatch_for_human_review_without_inventing_a_cause(operator_env):
+    store, _ = operator_env
+    db = store._connect()
+    try:
+        feeder_id = db.execute(
+            "SELECT id FROM feeders WHERE name='mango'"
+        ).fetchone()[0]
+        db.execute("INSERT INTO users(name,role) VALUES('Mismatch Test Lineman','lineman')")
+        holder_id = db.execute(
+            "SELECT id FROM users WHERE name='Mismatch Test Lineman'"
+        ).fetchone()[0]
+        permit_id = db.execute(
+            "INSERT INTO permits(feeder_id,section,state,holder_id,created_at,updated_at) "
+            "VALUES(?,5,'MISMATCH',?,'2026-12-25T10:00:00+00:00','2026-12-25T10:01:00+00:00')",
+            (feeder_id, holder_id),
+        ).lastrowid
+        snapshot = json.loads(app._operator_summary_snapshot(db))
+    finally:
+        db.close()
+    permit = next(item for item in snapshot["permits"] if item["permit_id"] == permit_id)
+    assert permit["workflow_state"] == "MISMATCH"
+    assert permit["recorded_review_flag"] == "RECORDED_MISMATCH_STATE"
+    assert permit["return_confirmations_missing"] == 0
+    assert set(permit) == {
+        "permit_id", "feeder", "section", "workflow_state",
+        "assigned_crew_count", "recorded_clear_confirmations",
+        "return_confirmations_missing", "recorded_review_flag",
+    }
+
+
+def test_summary_system_prompt_preserves_operator_safety_boundaries():
+    prompt = operator_summary.SYSTEM.lower()
+    for required in (
+        "report only facts explicitly present",
+        "do not infer electrical safety",
+        "never recommend approval",
+        "human review items",
+        "dashboard records are not proof of field safety",
+    ):
+        assert required in prompt

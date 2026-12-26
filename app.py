@@ -300,6 +300,7 @@ def _operator_summary_snapshot(db):
             "assigned_crew_count": required,
             "recorded_clear_confirmations": confirmed,
             "return_confirmations_missing": max(0, required - confirmed) if state == "RETURNING" else 0,
+            "recorded_review_flag": "RECORDED_MISMATCH_STATE" if state == "MISMATCH" else None,
         })
     snapshot = json.dumps({
         "scope": "SYNTHETIC_DEMO_ONLY",
