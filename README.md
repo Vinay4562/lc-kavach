@@ -1,6 +1,6 @@
 # LC Kavach
 
-**A Telugu–English voice-assisted Line Clear (LC) permit workflow prototype.**
+**A multilingual voice-assisted Line Clear (LC) permit workflow prototype, with Telugu, Hindi, English and code-mixed interaction.**
 
 ## Hackathon demo — start here
 
@@ -11,7 +11,7 @@
 
 **Demo access:** Demo PINs are shared privately with judges and are intentionally not published in this repository.
 
-**Sarvam models integrated:** Saaras v4 (speech-to-text), Bulbul v4 Flash (text-to-speech), Sarvam 105B (structured request extraction), and Mayura v1 (operator-only advisory translation; feature flag disabled by default).
+**Sarvam models integrated:** Saaras v4 (speech-to-text for Telugu and Hindi), Bulbul v4 Flash (Telugu and Hindi text-to-speech), Sarvam 105B (structured request extraction), and Mayura v1 (operator-only advisory translation; feature flag disabled by default). Hindi voice and Mayura translation have both been manually tested live by the project owner and confirmed working.
 
 > **Safety notice:** LC Kavach is a hackathon/research prototype using synthetic feeder, pole and crew data. It is not an electrical safety system and must not replace approved utility procedures. It does not connect to SCADA or utility infrastructure and cannot switch, isolate, test, earth, energize or certify any equipment as safe.
 
@@ -37,7 +37,7 @@ The current single-permit prototype uses these states:
 
 `IDLE → READBACK → APPROVAL → ACTIVE → RETURNING → RETURNED`
 
-1. The lineman submits a Telugu/English voice request.
+1. The lineman submits a Telugu, Hindi, English or code-mixed voice request.
 2. The application transcribes the audio and checks the request with deterministic parsing and, when enabled, Sarvam 105B structured extraction.
 3. The application asks for a feeder/section read-back. A mismatch, missing value, ambiguous feeder or conflicting interpretation is blocked.
 4. An authenticated operator must explicitly approve or reject the request.
@@ -66,9 +66,10 @@ Questions, negations, silence and unclear speech must not be treated as positive
 
 The current defaults documented and exercised by the project are:
 
-- STT: `saaras:v4`, `mode=codemix`, `language_code=te-IN or hi-IN`
-- TTS: `bulbul:v4-flash`, `language_code=te-IN`, speaker `kavitha_te_conversation`
-- Structured extraction: `sarvam-105b` through `POST /v2/chat/completions`
+- **Speech-to-text:** `saaras:v4`, `mode=codemix`, with `language_code=te-IN` or `hi-IN` selected for Telugu or Hindi input.
+- **Text-to-speech:** `bulbul:v4-flash`, with `language_code=te-IN` or `hi-IN`. The documented Telugu speaker default is `kavitha_te_conversation`; the Hindi speaker default is `aparna_hi_customer`.
+- **Structured extraction:** `sarvam-105b` through `POST /v2/chat/completions`.
+- **Translation:** `mayura:v1` through the Sarvam text-translation API, exposed in the authenticated operator dashboard as an advisory translation tool.
 
 The Sarvam API key is read server-side from `SARVAM_API_KEY`. Never put it in browser code, commit it, paste it into an issue, or share it in screenshots. Live provider calls use API credits.
 
@@ -179,7 +180,8 @@ Optional settings documented by the application include:
 | `RATE_API_PER_MIN` | General API rate limit |
 | `LOG_FILE` | Optional server log destination |
 | `TTS_MODEL` | Override the default TTS model |
-| `TTS_SPEAKER` | Override the default TTS speaker |
+| `TTS_SPEAKER` | Override the default Telugu TTS speaker |
+| `TTS_HI_SPEAKER` | Override the default Hindi TTS speaker (`aparna_hi_customer`) |
 | `EXTRACTION` | Set to `off` to disable 105B extraction and use deterministic rules only |
 | `LC_MAYURA_ENABLED` | Set to `on` to enable operator-only Mayura translation; defaults to `off` |
 | `RATE_TRANSLATE_PER_MIN` | Mayura translation requests per minute per client address; defaults to `10` |
@@ -271,12 +273,19 @@ The owner reported **6/6 live cases passed** on 25 December 2026:
 
 ### Live STT and TTS checks
 
-The project owner separately verified:
-- Saaras v4 transcribed a synthetic Telugu voice test.
-- Bulbul v4 Flash generated Telugu speech.
-- Browser playback was audible and the voice response was heard clearly.
+The project owner has manually tested both Telugu and Hindi voice support and confirmed that they work:
+- Saaras v4 speech-to-text is configured for Telugu (`te-IN`) and Hindi (`hi-IN`) in code-mixed mode.
+- Bulbul v4 Flash text-to-speech supports Telugu and Hindi, using the configured locale and speaker for each language.
+- Hindi voice interaction has been tested live by the project owner, including the application's voice response.
+- The Hindi request flow retains the same read-back, mismatch handling, operator approval and individual crew-confirmation gates as the other supported voice paths.
 
-These are limited acceptance checks using tested synthetic phrases. They do not establish accuracy across accents, speakers, microphones, noise conditions or all Telugu-English wording. Repeat live checks when changing SDK versions, prompts, models or audio handling.
+### Live Mayura translation check
+
+Mayura v1 is integrated as an operator-only, advisory translation feature in the operator dashboard. The implementation supports source-language auto-detection and the configured Sarvam language set: Bengali (`bn-IN`), English (`en-IN`), Gujarati (`gu-IN`), Hindi (`hi-IN`), Kannada (`kn-IN`), Malayalam (`ml-IN`), Marathi (`mr-IN`), Odia (`od-IN`), Punjabi (`pa-IN`), Tamil (`ta-IN`) and Telugu (`te-IN`). Translation options include formal, modern-colloquial, classic-colloquial and code-mixed styles, with output-script and numeral-format controls.
+
+The project owner has manually tested Mayura translation live and confirmed that it works. The feature remains disabled by default and must be deliberately enabled with `LC_MAYURA_ENABLED=on` in the intended demo environment. It is advisory only: translated text does not update permit fields or change workflow state. Translation requests are operator-authenticated, rate-limited and bounded by the configured input limit; the audit event records completion without storing the source or translated text.
+
+These owner-confirmed live checks establish successful testing for the tested phrases and environment, not universal accuracy across accents, speakers, microphones, noise conditions, language pairs or all translation styles. Automated provider tests use mocks and should not be described as live provider verification. Repeat live checks after changing SDK versions, models, prompts, configuration or audio handling.
 
 ## 11. API overview
 
@@ -326,7 +335,8 @@ Known limitations include no HTTPS in the local development setup, in-memory rat
 
 - Core deterministic permit workflow and SQLite persistence.
 - PIN authentication, role authorization and append-only audit trail.
-- Telugu, Hindi and English voice request, read-back and operator approval flow.
+- Telugu, Hindi and English voice request, read-back and operator approval flow; Hindi voice support manually live-tested and owner-confirmed.
+- Mayura v1 operator-only advisory translation, manually live-tested and owner-confirmed; disabled by default.
 - Individual crew self-confirmation and return workflow.
 - Operator read-only permit history, feeder overview, audit projection, summary and CSV exports.
 - Automated Windows test run: 98 passed.
@@ -342,7 +352,7 @@ The later milestone is **in progress**, not complete. The tracked backlog is:
 4. Operator-managed user/crew account administration and crew assignment workflows, with audit coverage.
 5. PDF reports and validated report layouts.
 6. Expanded analytics and multi-permit edge-case coverage.
-7. Repeated live Sarvam speech/105B/TTS checks and desktop/mobile manual acceptance.
+7. Additional cross-device and broader language/accent acceptance testing for Sarvam speech, extraction, TTS and Mayura. The project owner has already confirmed live Hindi voice and Mayura translation checks; broader coverage remains outstanding.
 
 The current implementation status and acceptance notes are in [Phases 4.4–9 status](docs/PHASES_4_4_TO_9_STATUS.md). Do not mark an item complete without implementation and corresponding tests.
 
