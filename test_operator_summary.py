@@ -115,19 +115,41 @@ def test_operator_snapshot_includes_sanitized_permit_and_return_confirmation_det
     store, _ = operator_env
     db = store._connect()
     try:
-        db.execute("INSERT INTO feeders(id,name) VALUES(1,'Mango')")
-        db.execute("INSERT INTO users(id,name,role) VALUES(10,'Synthetic Lineman','lineman')")
-        db.execute("INSERT INTO users(id,name,role) VALUES(11,'Crew One','crew')")
-        db.execute("INSERT INTO users(id,name,role) VALUES(12,'Crew Two','crew')")
-        db.execute("INSERT INTO permits(id,feeder_id,section,state,holder_id,created_at,updated_at) VALUES(6,1,5,'RETURNING',10,'2026-12-25T10:00:00+00:00','2026-12-25T10:01:00+00:00')")
-        db.execute("INSERT INTO permit_crew(permit_id,user_id,cleared_at) VALUES(6,11,'2026-12-25T10:01:00+00:00')")
-        db.execute("INSERT INTO permit_crew(permit_id,user_id,cleared_at) VALUES(6,12,NULL)")
+        feeder_id = db.execute(
+            "SELECT id FROM feeders WHERE name='mango'"
+        ).fetchone()[0]
+        db.execute("INSERT INTO users(name,role) VALUES('Synthetic Lineman','lineman')")
+        holder_id = db.execute(
+            "SELECT id FROM users WHERE name='Synthetic Lineman'"
+        ).fetchone()[0]
+        db.execute("INSERT INTO users(name,role) VALUES('Snapshot Crew One','crew')")
+        crew_one_id = db.execute(
+            "SELECT id FROM users WHERE name='Snapshot Crew One'"
+        ).fetchone()[0]
+        db.execute("INSERT INTO users(name,role) VALUES('Snapshot Crew Two','crew')")
+        crew_two_id = db.execute(
+            "SELECT id FROM users WHERE name='Snapshot Crew Two'"
+        ).fetchone()[0]
+        permit_id = db.execute(
+            "INSERT INTO permits(feeder_id,section,state,holder_id,created_at,updated_at) "
+            "VALUES(?,5,'RETURNING',?,'2026-12-25T10:00:00+00:00','2026-12-25T10:01:00+00:00')",
+            (feeder_id, holder_id),
+        ).lastrowid
+        db.execute(
+            "INSERT INTO permit_crew(permit_id,user_id,cleared_at) "
+            "VALUES(?,?,'2026-12-25T10:01:00+00:00')",
+            (permit_id, crew_one_id),
+        )
+        db.execute(
+            "INSERT INTO permit_crew(permit_id,user_id,cleared_at) VALUES(?,?,NULL)",
+            (permit_id, crew_two_id),
+        )
         snapshot = json.loads(app._operator_summary_snapshot(db))
     finally:
         db.close()
     permit = snapshot["permits"][0]
     assert permit == {
-        "permit_id": 6,
+        "permit_id": permit_id,
         "feeder": "Mango",
         "section": 5,
         "workflow_state": "RETURNING",
@@ -145,11 +167,26 @@ def test_operator_snapshot_does_not_label_active_crew_gaps_as_return_gaps(operat
     store, _ = operator_env
     db = store._connect()
     try:
-        db.execute("INSERT INTO feeders(id,name) VALUES(1,'Mango')")
-        db.execute("INSERT INTO users(id,name,role) VALUES(10,'Synthetic Lineman','lineman')")
-        db.execute("INSERT INTO users(id,name,role) VALUES(11,'Crew One','crew')")
-        db.execute("INSERT INTO permits(id,feeder_id,section,state,holder_id,created_at,updated_at) VALUES(6,1,5,'ACTIVE',10,'2026-12-25T10:00:00+00:00','2026-12-25T10:01:00+00:00')")
-        db.execute("INSERT INTO permit_crew(permit_id,user_id,cleared_at) VALUES(6,11,NULL)")
+        feeder_id = db.execute(
+            "SELECT id FROM feeders WHERE name='mango'"
+        ).fetchone()[0]
+        db.execute("INSERT INTO users(name,role) VALUES('Synthetic Lineman','lineman')")
+        holder_id = db.execute(
+            "SELECT id FROM users WHERE name='Synthetic Lineman'"
+        ).fetchone()[0]
+        db.execute("INSERT INTO users(name,role) VALUES('Snapshot Crew One','crew')")
+        crew_one_id = db.execute(
+            "SELECT id FROM users WHERE name='Snapshot Crew One'"
+        ).fetchone()[0]
+        permit_id = db.execute(
+            "INSERT INTO permits(feeder_id,section,state,holder_id,created_at,updated_at) "
+            "VALUES(?,5,'ACTIVE',?,'2026-12-25T10:00:00+00:00','2026-12-25T10:01:00+00:00')",
+            (feeder_id, holder_id),
+        ).lastrowid
+        db.execute(
+            "INSERT INTO permit_crew(permit_id,user_id,cleared_at) VALUES(?,?,NULL)",
+            (permit_id, crew_one_id),
+        )
         snapshot = json.loads(app._operator_summary_snapshot(db))
     finally:
         db.close()
