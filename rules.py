@@ -100,7 +100,10 @@ def handle(session, heard, crew_names=None, language_code="te-IN"):
     def say(key, **values):
         return catalog[key].format(**values)
     if "?" in heard or "？" in heard:
-        session.clear()
+        # Cancel an incomplete request/read-back, but preserve RETURNING so a
+        # question cannot erase the permit workflow or crew confirmation state.
+        if session.get("state") == "READBACK":
+            session.clear()
         return say("question")
     state = session.get("state")
     if state == "ACTIVE":
