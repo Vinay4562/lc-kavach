@@ -7,7 +7,9 @@
 - **Live demo:** [https://lc-kavach-demo.onrender.com](https://lc-kavach-demo.onrender.com)
 - **Demo video:** [Watch the LC Kavach Sarvam voice demo on YouTube](https://youtu.be/Hg6E7qJm-pw?si=V2sBla6sBfc3jxxP)
 
-**Cold-start note:** The live demo is hosted on Render's free instance. After a period of inactivity, the service may spin down. The first visit can take extra time while the instance wakes up; if the page does not load immediately, wait briefly and refresh.
+**Cold-start note:** The live demo is hosted on Render's free instance. After a period of inactivity, the service may spin down. The first visit may take about one minute while the instance wakes up. If the page does not load immediately, wait and refresh.
+
+**Demo access:** Demo PINs are shared privately with judges and are intentionally not published in this repository.
 
 **Sarvam models demonstrated:** Saaras v4 (speech-to-text), Bulbul v4 Flash (text-to-speech), and Sarvam 105B (structured request extraction).
 
