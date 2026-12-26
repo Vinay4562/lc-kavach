@@ -21,7 +21,7 @@ LC Kavach helps demonstrate a safer communication workflow around an LC permit b
 
 **Project principle:** No line gets charged while someone may still be on it, checked in the language the crew speaks.
 
-The prototype supports Telugu, English and code-mixed speech. Speech and language models help interpret a request, but **deterministic application rules control permit state changes**. AI output cannot approve, return or otherwise advance a permit.
+The prototype supports Telugu, Hindi, English and code-mixed speech. Speech and language models help interpret a request, but **deterministic application rules control permit state changes**. AI output cannot approve, return or otherwise advance a permit.
 
 ### Intended demo roles
 
@@ -55,10 +55,10 @@ Questions, negations, silence and unclear speech must not be treated as positive
 | Workflow and safety rules | Deterministic Python state machine (`rules.py`) |
 | Persistence | SQLite, transactional updates and append-only audit events |
 | Authentication | PIN login, salted scrypt hashes, hashed session tokens and role checks |
-| Speech-to-text | Sarvam Saaras v4, code-mixed mode, Telugu locale |
+| Speech-to-text | Sarvam Saaras v4, code-mixed mode, Telugu or Hindi locale |
 | Structured request extraction | Sarvam 105B through Chat Completions V2 |
 | Operator text translation | Sarvam Mayura v1, advisory-only and disabled by default |
-| Text-to-speech | Sarvam Bulbul v4 Flash |
+| Text-to-speech | Sarvam Bulbul v4 Flash (Telugu and Hindi voices) |
 | Browser UI | HTML, CSS and JavaScript under `static/` |
 | Tests | pytest, FastAPI TestClient and mocked provider tests |
 
@@ -66,7 +66,7 @@ Questions, negations, silence and unclear speech must not be treated as positive
 
 The current defaults documented and exercised by the project are:
 
-- STT: `saaras:v4`, `mode=codemix`, `language_code=te-IN`
+- STT: `saaras:v4`, `mode=codemix`, `language_code=te-IN or hi-IN`
 - TTS: `bulbul:v4-flash`, `language_code=te-IN`, speaker `kavitha_te_conversation`
 - Structured extraction: `sarvam-105b` through `POST /v2/chat/completions`
 
@@ -326,7 +326,7 @@ Known limitations include no HTTPS in the local development setup, in-memory rat
 
 - Core deterministic permit workflow and SQLite persistence.
 - PIN authentication, role authorization and append-only audit trail.
-- Telugu-English voice request, read-back and operator approval flow.
+- Telugu, Hindi and English voice request, read-back and operator approval flow.
 - Individual crew self-confirmation and return workflow.
 - Operator read-only permit history, feeder overview, audit projection, summary and CSV exports.
 - Automated Windows test run: 98 passed.
