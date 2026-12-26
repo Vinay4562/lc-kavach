@@ -297,6 +297,8 @@ def test_summary_system_prompt_preserves_operator_safety_boundaries():
         "dashboard records are not proof of field safety",
         "preserve every date exactly as supplied",
         "a zero clear-confirmation count",
+        "calculate the total missing crew confirmations",
+        "never calculate missing confirmations for other states",
     ):
         assert required in prompt
 
