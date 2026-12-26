@@ -31,6 +31,11 @@
 .crew-state.success{background:#eaf7ef;border-color:#c8ead6;color:#176b49}
 .crew-state.neutral{background:#f3f6fa;border-color:#e0e7f0;color:#53677e}
 .voice-instruction{max-width:320px;margin:15px auto 0;color:#71839a;font-size:11px;line-height:1.6}
+.audio-visual{margin:16px auto 0;max-width:320px;padding:10px 12px;border:1px solid #e3eaf3;border-radius:12px;background:#f8fafd}
+.audio-visual[hidden]{display:none}.audio-visual-head{display:flex;justify-content:space-between;gap:10px;align-items:center;color:#60758c;font-size:10px;font-weight:750}
+#audio-stage{font-variant-numeric:tabular-nums;color:#3c6da8}#waveform{display:block;width:100%;height:54px;margin-top:5px}
+.audio-visual-note{font-size:9px;color:#8997a7;text-align:center;margin-top:4px}
+@media(prefers-reduced-motion:reduce){#b{transition:none}}
 #b:disabled{opacity:.6;cursor:wait}
 #s{color:#b23d47;font-weight:700}.result{margin-top:18px;padding:12px;border-radius:10px;background:#f6f8fb;text-align:left}
 .safety{margin-top:22px;font-size:10px;line-height:1.65;color:#8794a4;text-align:center}
@@ -45,6 +50,7 @@
 <h2 id="voice-title">Voice permit assistant</h2><div class="hint" id="voice-hint">Use a clear voice recording in Telugu or English.</div>
 <div id="crew-state" class="crew-state" hidden aria-live="polite"></div>
 <button id="b" type="button">Tap to talk</button>
+<div id="audio-visual" class="audio-visual" hidden aria-live="polite"><div class="audio-visual-head"><span id="audio-label">MICROPHONE</span><span id="audio-stage">Ready</span></div><canvas id="waveform" width="640" height="108" aria-label="Live audio level visualisation"></canvas><div id="audio-note" class="audio-visual-note">Visual level indicator only; it does not assess speech meaning.</div></div>
 <div id="voice-instruction" class="voice-instruction" hidden></div>
 <button id="c" type="button" hidden>Confirm I am clear</button>
 <div class="result"><p id="s" aria-live="polite"></p><p id="h"></p><p id="r"></p></div>
@@ -53,7 +59,28 @@
 <script src="/auth.js"></script>
 <script>
 const $=id=>document.getElementById(id);let rec,timer,crewPoll,roleNow='lineman',crewStatus=null,activeStream=null,discardRecording=false;
-registerSessionCleanup(()=>{discardRecording=true;clearTimeout(timer);if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null}if(rec&&rec.state==='recording'){try{rec.stop()}catch(_){}}$('b').disabled=true;$('b').textContent='Recording discarded — sign in again';});
+let audioContext=null,analyser=null,visualSource=null,visualFrame=0,elapsedTimer=null,voiceStartedAt=0,ttsPlaying=false;
+const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||false;
+function stopVisual(){if(visualFrame)cancelAnimationFrame(visualFrame);visualFrame=0;if(visualSource){try{visualSource.disconnect()}catch(_){}visualSource=null}if(analyser){try{analyser.disconnect()}catch(_){}analyser=null}if(audioContext){const old=audioContext;audioContext=null;old.close().catch(()=>{})}clearInterval(elapsedTimer);elapsedTimer=null;$('audio-visual').hidden=true}
+function startVisual(stream,label){
+  stopVisual();$('audio-visual').hidden=false;$('audio-label').textContent=label;$('audio-stage').textContent='Starting…';
+  if(!window.AudioContext){$('audio-stage').textContent='Visualiser unavailable';$('audio-note').textContent='Recording or playback continues without waveform display.';return}
+  try{audioContext=new AudioContext();analyser=audioContext.createAnalyser();analyser.fftSize=256;analyser.smoothingTimeConstant=.78;visualSource=stream?audioContext.createMediaStreamSource(stream):null;if(visualSource)visualSource.connect(analyser);audioContext.resume().catch(()=>{});const data=new Uint8Array(analyser.frequencyBinCount),canvas=$('waveform'),ctx=canvas.getContext('2d');$('audio-stage').textContent=label==='MICROPHONE'?'Listening':'Speaking';$('audio-note').textContent='Live audio level only. It does not verify words or crew clearance.';
+    const draw=()=>{if(!analyser||!ctx)return;analyser.getByteTimeDomainData(data);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.beginPath();ctx.lineWidth=3;ctx.strokeStyle=label==='MICROPHONE'?'#3278e8':'#23956c';const step=canvas.width/data.length;data.forEach((v,i)=>{const y=(v/255)*canvas.height;i?ctx.lineTo(i*step,y):ctx.moveTo(0,y)});ctx.stroke();if(!reducedMotion)visualFrame=requestAnimationFrame(draw)};draw();
+  }catch(_){$('audio-stage').textContent='Visualiser unavailable';$('audio-note').textContent='Audio continues; waveform display is not supported by this browser.'}
+}
+function updateElapsed(){const seconds=Math.max(0,Math.floor((Date.now()-voiceStartedAt)/1000));$('audio-stage').textContent=(ttsPlaying?'Speaking · ':'Listening · ')+seconds+'s'}
+function startElapsed(){voiceStartedAt=Date.now();clearInterval(elapsedTimer);elapsedTimer=setInterval(updateElapsed,250);updateElapsed()}
+async function playReply(base64){
+  const audio=new Audio('data:audio/wav;base64,'+base64);ttsPlaying=true;$('b').disabled=true;$('b').textContent='Voice reply playing';
+  startVisual(null,'ASSISTANT AUDIO');startElapsed();
+  try{
+    if(audioContext&&analyser){const source=audioContext.createMediaElementSource(audio);source.connect(analyser);source.connect(audioContext.destination);visualSource=source}
+    await audio.play();await new Promise(resolve=>{audio.onended=resolve;audio.onerror=resolve});
+  }catch(_){}
+  finally{ttsPlaying=false;stopVisual();$('b').textContent=roleNow==='crew'?'Tap to speak':'Tap to talk';$('b').disabled=roleNow==='crew'&&(!crewStatus?.confirmation_required||crewStatus?.confirmed)}
+}
+registerSessionCleanup(()=>{discardRecording=true;clearTimeout(timer);if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null}if(rec&&rec.state==='recording'){try{rec.stop()}catch(_){}}stopVisual();$('b').disabled=true;$('b').textContent='Recording discarded — sign in again';});
 function setMessage(msg,kind=''){
   $('crew-state').hidden=!msg;$('crew-state').className='crew-state '+kind;$('crew-state').textContent=msg;
 }
@@ -94,7 +121,7 @@ async function toWav(blob){
   }finally{await ac.close()}
 }
 async function send(chunks){
-  $('s').textContent='Processing your voice…';$('b').disabled=true;
+  stopVisual();$('s').textContent='Processing your voice…';$('audio-visual').hidden=false;$('audio-label').textContent='REQUEST';$('audio-stage').textContent='Uploading and processing';$('audio-note').textContent='Waiting for speech recognition and response.';startElapsed();$('b').disabled=true;
   try{
     const f=new FormData();f.append('audio',await toWav(new Blob(chunks)),'speech.wav');
     const res=await api('/voice',{method:'POST',body:f}),j=await res.json();
@@ -107,9 +134,9 @@ async function send(chunks){
         setMessage('Not recorded. Please say your own name followed by “clear”: '+who.name+' clear.');
       }
     }
-    if(j.audio){try{await new Audio('data:audio/wav;base64,'+j.audio).play()}catch(_){}}
+    if(j.audio){await playReply(j.audio)}
   }catch(e){$('s').textContent=e.message}
-  finally{$('b').disabled=roleNow==='crew'&&(!crewStatus?.confirmation_required||crewStatus?.confirmed)}
+  finally{if(!ttsPlaying){stopVisual();$('b').disabled=roleNow==='crew'&&(!crewStatus?.confirmation_required||crewStatus?.confirmed);$('b').textContent=roleNow==='crew'?'Tap to speak':'Tap to talk'}}
 }
 $('c').onclick=async()=>{
   if(!confirm('Are you off the line and clear?'))return;
@@ -132,14 +159,15 @@ start(['lineman','crew'],async role=>{
   }
 });
 $('b').onclick=async()=>{
+  if(ttsPlaying)return;
   if(rec&&rec.state==='recording'){rec.stop();return}
   if(roleNow==='crew'&&(!crewStatus?.confirmation_required||crewStatus?.confirmed))return;
   try{
     if(!navigator.mediaDevices?.getUserMedia)throw new Error('This browser does not support microphone recording.');
-    const stream=await navigator.mediaDevices.getUserMedia({audio:true}),chunks=[];activeStream=stream;discardRecording=false;
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true}),chunks=[];activeStream=stream;discardRecording=false;startVisual(stream,'MICROPHONE');startElapsed();
     rec=new MediaRecorder(stream);
     rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-    rec.onstop=()=>{clearTimeout(timer);if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null}$('b').className='';if(discardRecording){chunks.length=0;discardRecording=false;return}$('b').textContent=roleNow==='crew'?'Processing voice…':'Tap to talk';send(chunks)};
+    rec.onstop=()=>{clearTimeout(timer);if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null}stopVisual();$('b').className='';if(discardRecording){chunks.length=0;discardRecording=false;return}$('b').textContent=roleNow==='crew'?'Processing voice…':'Tap to talk';send(chunks)};
     rec.start();$('b').className='on';$('b').textContent='Tap to stop';
     $('h').textContent=$('r').textContent='';$('s').textContent='Listening…';
     timer=setTimeout(()=>{if(rec&&rec.state==='recording')rec.stop()},12000);
