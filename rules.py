@@ -53,7 +53,9 @@ TE = {
 
 
 def words(text):
-    return [str(NUMBERS.get(w, w)) for w in re.split(r"[\s,.?!:;\-]+", text.lower()) if w]
+    digit_map = str.maketrans("०१२३४५६७८९", "0123456789")
+    normalized = text.lower().translate(digit_map)
+    return [str(NUMBERS.get(w, w)) for w in re.split(r"[\s,.?!:;\-]+", normalized) if w]
 
 
 def parse(text):
