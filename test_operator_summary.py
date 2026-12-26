@@ -45,7 +45,7 @@ def operator_env(tmp_path, monkeypatch):
 
 def test_summary_uses_105b_strict_schema_and_validates_output():
     fake = FakeClient(json.dumps(valid_payload()))
-    result = operator_summary.summarize(fake, '{"scope":"SYNTHETIC_DEMO_ONLY"}')
+    result = operator_summary.summarize(fake, _snapshot("ACTIVE"))
     assert result.headline.startswith("Two permits")
     assert fake.kwargs["model"] == "sarvam-105b"
     assert fake.kwargs["response_format"]["json_schema"]["strict"] is True
@@ -82,8 +82,30 @@ def test_summary_config_requires_operator_and_is_disabled_by_default(operator_en
 def test_summary_endpoint_is_read_only_and_returns_advisory_payload(operator_env, monkeypatch):
     store, headers = operator_env
     monkeypatch.setenv("LC_OPERATOR_AI_SUMMARY_ENABLED", "on")
-    fake = FakeClient(json.dumps(valid_payload()))
+    endpoint_snapshot = {
+        "scope": "SYNTHETIC_DEMO_ONLY",
+        "permit_count": 1,
+        "permit_states": {"ACTIVE": 1},
+        "open_permit_count": 1,
+        "audit_event_count": 1,
+        "feeders": [],
+        "permits": [{
+            "permit_id": 101, "feeder": "mango", "section": 5,
+            "workflow_state": "ACTIVE", "assigned_crew_count": 1,
+            "recorded_clear_confirmations": 0,
+            "return_confirmations_missing": 0, "recorded_review_flag": None,
+        }],
+        "latest_audit_events": [],
+    }
+    fake_payload = _summary_payload(
+        "Permit 101 is recorded as ACTIVE. Dashboard records are not proof of field safety."
+    )
+    fake = FakeClient(json.dumps(fake_payload))
     monkeypatch.setattr(app, "client", lambda: fake)
+    monkeypatch.setattr(
+        app, "_operator_summary_snapshot",
+        lambda db: json.dumps(endpoint_snapshot),
+    )
     db = store._connect()
     try:
         before = db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
