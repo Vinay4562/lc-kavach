@@ -513,6 +513,163 @@ class AuthStore(Store):
             return ok
         return self._run(token, ("operator",), work)
 
+    def field_overview_as(self, token):
+        """Read-only workflow confirmation and feeder overview for lineman, crew, and operator.
+
+        Preserves crew privacy: crew callers receive aggregate confirmation counts and only
+        their own confirmation record, never other crew members' names or timestamps.
+        Never mutates permit or audit state.
+        """
+        status_labels = {
+            "IDLE": "No permit",
+            "READBACK": "Awaiting read-back",
+            "APPROVAL": "Pending approval",
+            "ACTIVE": "LC Active",
+            "RETURNING": "Returning",
+            "RETURNED": "Returned",
+            "REJECTED": "Rejected",
+            "MISMATCH": "Mismatch",
+            "CANCELLED": "Cancelled",
+        }
+        live_states = ("READBACK", "APPROVAL", "ACTIVE", "RETURNING")
+
+        def work(db, uid, name, role):
+            permit = db.execute(
+                "SELECT p.id, p.feeder_id, f.name, p.section, p.state, u.name, p.created_at, p.updated_at "
+                "FROM permits p JOIN feeders f ON f.id=p.feeder_id "
+                "JOIN users u ON u.id=p.holder_id ORDER BY p.id DESC LIMIT 1"
+            ).fetchone()
+
+            latest_permit = None
+            if permit:
+                pid, feeder_id, feeder_name, section, state, holder, created_at, updated_at = permit
+                ev_rows = db.execute(
+                    "SELECT action, actor, created_at, detail FROM events "
+                    "WHERE permit_id=? AND action IN "
+                    "('request','readback_ok','approval','rejection','return_requested','returned','mismatch','cancelled') "
+                    "ORDER BY id DESC",
+                    (pid,),
+                ).fetchall()
+                ev_by_action = {}
+                for act, act_actor, act_time, act_detail in ev_rows:
+                    if act not in ev_by_action:
+                        ev_by_action[act] = (act_actor, act_time, act_detail)
+
+                crew_rows = db.execute(
+                    "SELECT u.id, u.name, c.cleared_at FROM permit_crew c "
+                    "JOIN users u ON u.id=c.user_id WHERE c.permit_id=? ORDER BY u.name",
+                    (pid,),
+                ).fetchall()
+                crew_total = len(crew_rows)
+                crew_confirmed = sum(1 for _, _, stamp in crew_rows if stamp is not None)
+                own_row = next(((u_id, n, stamp) for u_id, n, stamp in crew_rows if u_id == uid), None)
+
+                own_confirmation = None
+                if role == "crew":
+                    own_confirmation = {
+                        "name": name,
+                        "assigned": own_row is not None,
+                        "confirmation_required": bool(own_row is not None and state == "RETURNING"),
+                        "confirmed": bool(own_row is not None and own_row[2] is not None),
+                        "confirmed_at": own_row[2] if own_row is not None else None,
+                    }
+
+                crew_list = (
+                    [{"name": n, "confirmed": stamp is not None, "confirmed_at": stamp}
+                     for _, n, stamp in crew_rows]
+                    if role in ("lineman", "operator") else []
+                )
+
+                approval = ev_by_action.get("approval")
+                rejection = ev_by_action.get("rejection")
+                readback_ok = ev_by_action.get("readback_ok")
+                return_req = ev_by_action.get("return_requested")
+                returned = ev_by_action.get("returned")
+
+                latest_permit = {
+                    "id": pid,
+                    "feeder_id": feeder_id,
+                    "feeder_name": feeder_name,
+                    "section": section,
+                    "state": state,
+                    "status_label": status_labels.get(state, state),
+                    "holder": holder,
+                    "created_at": created_at,
+                    "updated_at": updated_at,
+                    "readback_confirmed_at": readback_ok[1] if readback_ok else None,
+                    "approved_by": approval[0] if approval else None,
+                    "approved_at": approval[1] if approval else None,
+                    "rejected_by": rejection[0] if rejection else None,
+                    "rejected_at": rejection[1] if rejection else None,
+                    "rejected_reason": rejection[2] if (rejection and rejection[2]) else None,
+                    "return_requested_by": return_req[0] if return_req else None,
+                    "return_requested_at": return_req[1] if return_req else None,
+                    "returned_at": returned[1] if returned else None,
+                    "crew_total": crew_total,
+                    "crew_confirmed": crew_confirmed,
+                    "crew": crew_list,
+                    "own_confirmation": own_confirmation,
+                }
+
+            feeder_rows = db.execute("SELECT id, name FROM feeders ORDER BY id").fetchall()
+            feeders = []
+            for fid, fname in feeder_rows:
+                # Prefer any open/live permit on this feeder; otherwise fall back to its latest permit.
+                f_permit = db.execute(
+                    "SELECT p.id, p.section, p.state, p.updated_at FROM permits p "
+                    "WHERE p.feeder_id=? AND p.state IN (?,?,?,?) "
+                    "ORDER BY p.id DESC LIMIT 1",
+                    (fid, *live_states),
+                ).fetchone()
+                if not f_permit:
+                    f_permit = db.execute(
+                        "SELECT p.id, p.section, p.state, p.updated_at FROM permits p "
+                        "WHERE p.feeder_id=? ORDER BY p.id DESC LIMIT 1",
+                        (fid,),
+                    ).fetchone()
+                if f_permit:
+                    fpid, fsec, fst, fupd = f_permit
+                    f_total, f_conf = db.execute(
+                        "SELECT COUNT(*), COUNT(cleared_at) FROM permit_crew WHERE permit_id=?",
+                        (fpid,),
+                    ).fetchone()
+                    feeders.append({
+                        "feeder_id": fid,
+                        "feeder_name": fname,
+                        "permit_id": fpid,
+                        "section": fsec,
+                        "current_state": fst,
+                        "status_label": status_labels.get(fst, fst),
+                        "crew_confirmed": f_conf,
+                        "crew_total": f_total,
+                        "updated_at": fupd,
+                        "charge_safety": "NOT_ASSESSED_BY_THIS_PROTOTYPE",
+                    })
+                else:
+                    feeders.append({
+                        "feeder_id": fid,
+                        "feeder_name": fname,
+                        "permit_id": None,
+                        "section": None,
+                        "current_state": "IDLE",
+                        "status_label": "No permit",
+                        "crew_confirmed": 0,
+                        "crew_total": 0,
+                        "updated_at": None,
+                        "charge_safety": "NOT_ASSESSED_BY_THIS_PROTOTYPE",
+                    })
+
+            return {
+                "role": role,
+                "viewer": name,
+                "latest_permit": latest_permit,
+                "feeders": feeders,
+                "scope": "SYNTHETIC_DEMO_ONLY",
+                "electrical_safety_assessment": False,
+            }
+
+        return self._run(token, ("lineman", "operator", "crew"), work)
+
     def dashboard_as(self, token):
         """Read-only operator dashboard data; never mutates permit or audit state."""
         def work(db, uid, name, role):

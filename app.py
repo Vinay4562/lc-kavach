@@ -230,6 +230,12 @@ def crew_status(token: str = Depends(require("crew"))):
     return store.crew_status_as(token)
 
 
+@app.get("/api/field/overview")
+def field_overview(token: str = Depends(require("lineman", "operator", "crew"))):
+    """Read-only workflow confirmation and feeder overview scoped safely by role."""
+    return store.field_overview_as(token)
+
+
 @app.post("/clear")
 def clear(token: str = Depends(require("crew"))):
     reply, state = store.clear_as(token)

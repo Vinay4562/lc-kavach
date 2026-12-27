@@ -719,9 +719,9 @@ footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;lin
 const $=id=>document.getElementById(id);
 const labels={READBACK:'Awaiting operator read-back',APPROVAL:'Operator decision required',ACTIVE:'Permit marked active in prototype',RETURNING:'Return requested · crew confirmations pending',RETURNED:'Crew confirmations recorded · return complete in prototype',REJECTED:'Request rejected',CANCELLED:'Request cancelled',MISMATCH:'Read-back mismatch',IDLE:'No permit has been created'};
 const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||false;
-let dashboardPoll=null;
+let dashboardPoll=null,dashboardBusy=false;
 function pillClass(s){return s==='ACTIVE'||s==='RETURNED'?'good':s==='APPROVAL'?'warn':s==='RETURNING'||s==='REJECTED'||s==='CANCELLED'||s==='MISMATCH'?'danger':''}
-function dateText(v){if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?v:d.toLocaleString()}
+function dateText(v){if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?v:d.toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST'}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function initials(n){return String(n||'?').split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase()}
 function renderEmpty(){
@@ -730,7 +730,8 @@ function renderEmpty(){
   $('actions').hidden=true;$('crew').innerHTML='<div class="crew-empty">No crew is assigned because there is no permit yet.</div>';$('crew-summary').textContent='Crew assignment will appear after a request is created.';$('audit').innerHTML='<div class="audit-empty">No audit events are associated with a permit yet.</div>';
 }
 async function load(){
-  if(authExpired||!hasSession)return;
+  if(authExpired||!hasSession||dashboardBusy)return;
+  dashboardBusy=true;
   $('refresh').disabled=true;$('error').textContent='';
   try{
     const r=await api('/dashboard');if(!r.ok)throw new Error((await r.json()).detail||'Unable to load dashboard');
@@ -741,13 +742,13 @@ async function load(){
     $('permit-ref').textContent='PERMIT #'+esc(p.id);
     $('permit-content').innerHTML=`<div class="state-line"><span class="pill ${pillClass(st)}">${esc(st)}</span></div><h3 class="state">${esc(labels[st]||'Status: '+st)}</h3><div class="detail-grid"><div class="detail"><div class="detail-label">Feeder</div><div class="detail-value">${esc(p.feeder_name)} (${esc(p.feeder_id)})</div></div><div class="detail"><div class="detail-label">Section / pole</div><div class="detail-value">${esc(p.section)}</div></div><div class="detail"><div class="detail-label">Request holder</div><div class="detail-value">${esc(p.holder)}</div></div><div class="detail"><div class="detail-label">Last updated</div><div class="detail-value">${esc(dateText(p.updated_at))}</div></div></div>`;
     $('actions').hidden=st!=='APPROVAL';
-    $('crew').innerHTML=crew.length?'<div class="crew-list">'+crew.map(x=>`<div class="crew-row"><span class="person"><span class="avatar">${esc(initials(x.name))}</span>${esc(x.name)}</span><span class="crew-status ${x.cleared?'done':''}">${x.cleared?'Confirmed':'Pending'}</span></div>`).join('')+'</div>':'<div class="crew-empty">No crew assignment recorded for this permit.</div>';
-    $('crew-summary').textContent=crew.length?`${count} of ${crew.length} confirmations recorded`:'No crew assignment';
+    $('crew').innerHTML=crew.length?'<div class="crew-list">'+crew.map(x=>`<div class="crew-row"><span class="person"><span class="avatar">${esc(initials(x.name))}</span><span>${esc(x.name)}${x.cleared&&x.cleared_at?`<br><small style="color:var(--muted);font-weight:500">${esc(dateText(x.cleared_at))}</small>`:''}</span></span><span class="crew-status ${x.cleared?'done':''}">${x.cleared?'Confirmed':'Pending'}</span></div>`).join('')+'</div>':'<div class="crew-empty">No crew assignment recorded for this permit.</div>';
+    $('crew-summary').textContent=crew.length?`Crew confirmations: ${count}/${crew.length}`:'No crew assignment';
     $('audit').innerHTML=events.length?events.map(e=>`<div class="event"><div class="event-icon">•</div><div><div class="event-name">${esc(e.action.replaceAll('_',' '))}</div><div class="event-meta">${esc(e.actor)} · ${esc(e.from_state||'—')} → ${esc(e.to_state||'—')}</div></div><div class="event-time">${esc(dateText(e.created_at))}</div></div>`).join(''):'<div class="audit-empty">No audit events for this permit.</div>';
   }catch(e){
     if(authExpired)return;
     $('metric-state').textContent='Unavailable';$('permit-content').innerHTML='<div class="permit-empty"><div><div class="empty-title">Dashboard data unavailable</div><div class="empty-copy">The protected service could not be reached. Please retry.</div></div></div>';$('actions').hidden=true;$('error').textContent=e.message||'Unable to load dashboard.';
-  }finally{$('refresh').disabled=false}
+  }finally{dashboardBusy=false;$('refresh').disabled=false}
 }
 async function act(action){
   if(!confirm(action==='approve'?'Confirm this explicit prototype approval? This does not establish field safety.':'Reject this LC request?'))return;
@@ -1250,7 +1251,7 @@ $('audit-limit').addEventListener('change',loadAudit);
 start(['operator'],()=>{
   load();
   if(dashboardPoll)clearInterval(dashboardPoll);
-  dashboardPoll=setInterval(load,5000);
+  dashboardPoll=setInterval(load,3000);
 });
 </script>
 </body>

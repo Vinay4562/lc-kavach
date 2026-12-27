@@ -17,6 +17,7 @@ Authentication supports:
 | `/logout` | POST | Yes (or cookie w/ CSRF) | `lineman`, `operator`, `crew` | `401` (clears cookies) | `403` on missing/bad CSRF cookie | Deletes server session row and clears both cookies |
 | `/status` | GET | Yes | `lineman`, `operator`, `crew` | `401` | — | Returns current workflow state (`feeder`, `section`, `state`, and `cleared` in `RETURNING`/`RETURNED`); frontend hides `cleared` from crew UI |
 | `/crew-status` | GET | Yes | `crew` | `401` | `403` | Strictly private: authenticated crew member's own confirmation status only |
+| `/api/field/overview` | GET | Yes | `lineman`, `operator`, `crew` | `401` | — | Read-only confirmation + feeder overview (`REJECTED`/`MISMATCH` preserved); crew receives aggregate `confirmed/total` + own record only (never other crew members' names/timestamps) |
 | `/voice` | POST | Yes (+ CSRF if cookie) | `lineman`, `crew` | `401` | `403` | Server enforces holder/crew identity rules (`named - {name}` denied, crew cannot request/cancel/start return, lineman cannot confirm for crew) |
 | `/clear` | POST | Yes (+ CSRF if cookie) | `crew` | `401` | `403` (`409` if not `RETURNING`) | Assigned crew member confirms self only; unassigned crew returns `403` |
 | `/dashboard` | GET | Yes | `operator` | `401` | `403` | Read-only snapshot; excludes raw transcripts and credentials |
