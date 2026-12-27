@@ -102,6 +102,18 @@ def test_readback_negation_question_or_return_fails_closed(text):
     "LC vapas ichestunna",
     "తిరిగి ఇస్తున్నాను",
     "close cheyandi",
+    "Close చేయండి.",
+    "క్లోజ్ చేయండి",
+    "వాపస్ ఇస్తున్నాను",
+    "వాపసు ఇస్తున్నాను",
+    "వాపస్ ఇచ్చేస్తున్నా",
+    "తిరిగి ఇచ్చేస్తున్నా",
+    "రిటర్న్ చేయండి",
+    "Return చేయండి.",
+    "LC వాపస్",
+    "LC వాపసు",
+    "LC रिटर्न",
+    "बंद करो",
 ])
 def test_active_state_guarded_return_phrases_start_returning(text):
     session = active_permit()
@@ -113,18 +125,94 @@ def test_active_state_guarded_return_phrases_start_returning(text):
 @pytest.mark.parametrize("text", [
     "LC vapas ivvadu",
     "close cheyoddu",
+    "close చేయొద్దు",
+    "close చేయవద్దు",
+    "close చేయకండి",
+    "వాపస్ ఇవ్వద్దు",
+    "వాపసు ఇవ్వకండి",
+    "రిటర్న్ చేయొద్దు",
     "don't close cheyandi",
     "LC return नहीं।",
+    "LC return नही",
     "LC return kaaledu",
     "LC return kab",
     "close",
+    "క్లోజ్",
+    "చేయండి",
+    "ఇస్తున్నాను",
     "తిరిగి",
+    "करो",
+    "बंद",
     "close cheyandi?",
+    "Close చేయండి?",
 ])
 def test_active_negated_question_or_partial_return_stays_active(text):
     session = active_permit()
     handle(session, text)
     assert session["state"] == "ACTIVE"
+
+
+def test_active_unrecognized_utterance_does_not_report_missing_feeder():
+    assert blocked_reason_code("blocked", "hello testing", "ACTIVE", "ACTIVE", "te-IN") == "UNCLEAR_OR_SILENCE"
+
+
+@pytest.mark.parametrize("text", [
+    "Close చేయండి.",
+    "క్లోజ్ చేయండి",
+    "వాపస్ ఇస్తున్నాను",
+    "వాపసు ఇస్తున్నాను",
+    "రిటర్న్ చేయండి",
+    "बंद करो",
+])
+def test_script_return_phrases_never_create_lc_in_idle_or_confirm_readback(text):
+    s_idle = {}
+    handle(s_idle, f"Feeder 2 pole 5 {text}")
+    assert s_idle == {}
+
+    s_rb = readback()
+    handle(s_rb, f"Feeder 2 pole 5 {text}")
+    assert s_rb == {}
+
+
+@pytest.mark.parametrize("text", [
+    "రమేష్ క్లియర్ అయ్యింది",
+    "రమేష్ clear ayyindi",
+    "Ramesh clear.",
+])
+def test_script_positive_variants_confirm_crew(text):
+    s = returning()
+    handle(s, text)
+    assert s["cleared"] == ["Ramesh"]
+
+
+@pytest.mark.parametrize("text", [
+    "Ramesh clear అయ్యిందా",
+    "Ramesh clear ఏంటి",
+    "Ramesh clear eppudu",
+    "Ramesh क्लियर नही",
+    "Feeder 2 pole 5 LC చేయవద్దు",
+    "Feeder 2 pole 5 LC नही",
+])
+def test_script_negation_and_question_variants_fail_closed(text):
+    if "Ramesh" in text:
+        s = returning()
+        handle(s, text)
+        assert s["cleared"] == []
+    else:
+        s = {}
+        handle(s, text)
+        assert s == {}
+
+
+def test_readback_script_feeder_and_number_variants():
+    s = {}
+    handle(s, "Feeder 2 pole 5 ki LC kavali")
+    handle(s, "ఫిడర్ 2 పోల్ ఫైవ్")
+    assert s["state"] == "APPROVAL"
+
+    s_hi = {}
+    handle(s_hi, "मैंगो पोल 5 LC चाहिए")
+    assert s_hi == {"state": "READBACK", "feeder": 2, "section": 5}
 
 
 def test_localised_blocked_reason_codes_and_replies_in_returning():

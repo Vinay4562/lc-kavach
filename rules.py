@@ -1,25 +1,31 @@
 """Deterministic LC checks for Telugu, English and Hindi. No LLM decides state."""
 import re
 
-FEEDERS = {1: ["lotus", "లోటస్"], 2: ["mango", "మామిడి", "మ్యాంగో"], 3: ["temple", "టెంపుల్", "గుడి"]}
+FEEDERS = {
+    1: ["lotus", "లోటస్", "लोटस"],
+    2: ["mango", "మామిడి", "మ్యాంగో", "मैंगो"],
+    3: ["temple", "టెంపుల్", "గుడి", "टेम्पल", "मंदिर"],
+}
 NUMBERS = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
     "ఒకటి": 1, "రెండు": 2, "మూడు": 3, "నాలుగు": 4, "ఐదు": 5,
-    "వన్": 1, "టూ": 2, "త్రీ": 3,
+    "వన్": 1, "టూ": 2, "త్రీ": 3, "ఫోర్": 4, "ఫైవ్": 5,
     "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5,
     "छह": 6, "छः": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10,
 }
 NEGATIONS = {
     "not", "no", "never", "cannot", "can't", "dont", "don't", "isnt", "isn't", "ain't",
-    "కాదు", "వద్దు", "లేదు", "కాలేదు", "అవ్వలేదు", "లేను", "చేయొద్దు", "ఇవ్వద్దు",
+    "కాదు", "వద్దు", "వద్దూ", "లేదు", "కాలేదు", "అవ్వలేదు", "లేను",
+    "చేయొద్దు", "చేయవద్దు", "చేయకండి", "ఇవ్వద్దు", "ఇవ్వకండి", "ఇవ్వదు", "కావొద్దు",
     "vaddu", "vaddhu", "kadu", "kaadu", "ledu", "kaaledu", "kaledu", "avvaledu", "avvadu",
     "cheyoddu", "ivvadu", "cheyakandi", "ivvakandi",
-    "नहीं", "मत", "ना", "nahi", "nahin", "nhi", "mat",
+    "नहीं", "नही", "मत", "ना", "nahi", "nahin", "nhi", "mat",
 }
 QUESTION_WORDS = {
     "kya", "क्या", "kab", "कब", "kaun", "कौन", "kahan", "कहाँ", "कहां",
-    "kaise", "कैसे", "kyun", "क्यों",
-    "ayyada", "ayyinda", "kavala", "కావాలా", "అయిందా", "అయ్యాడా",
+    "kaise", "कैसे", "kyun", "क्यों", "क्यो",
+    "ayyada", "ayinda", "ayyinda", "kavala", "eppudu", "ekkada", "evaru", "enduku", "ela",
+    "కావాలా", "అయిందా", "అయ్యిందా", "అయ్యాడా", "ఏంటి",
     "ఏమిటి", "ఎప్పుడు", "ఎక్కడ", "ఎవరు", "ఎందుకు", "ఎలా",
 }
 CREW = {
@@ -27,21 +33,37 @@ CREW = {
     "Suresh": ["suresh", "సురేష్", "सुरेश"],
     "Mahesh": ["mahesh", "మహేష్", "महेश"],
 }
-RETURN = {"return", "రిటర్న్", "वापस", "लौटाना", "लौटाएं", "vapas", "wapas"}
+RETURN = {"return", "రిటర్న్", "రెటర్న్", "రెట్న్", "रिटर्न", "వాపస్", "వాపసు", "वापस", "लौटाना", "लौटाएं", "vapas", "wapas"}
 RETURN_PHRASES = (
     {"తిరిగి", "ఇస్తున్నాను"},
+    {"తిరిగి", "ఇచ్చేస్తున్నా"},
     {"close", "cheyandi"},
+    {"close", "చేయండి"},
+    {"క్లోజ్", "చేయండి"},
+    {"క్లోజ్", "cheyandi"},
+    {"వాపస్", "ఇస్తున్నాను"},
+    {"వాపసు", "ఇస్తున్నాను"},
+    {"వాపస్", "ఇచ్చేస్తున్నా"},
+    {"వాపసు", "ఇచ్చేస్తున్నా"},
+    {"వాపస్", "చేయండి"},
+    {"వాపసు", "చేయండి"},
+    {"రిటర్న్", "చేయండి"},
+    {"return", "చేయండి"},
+    {"क्लोज", "करो"},
+    {"क्लोज", "करें"},
+    {"बंद", "करो"},
+    {"बंद", "करें"},
 )
 CLEAR = {"clear", "క్లియర్", "क्लियर", "साफ"}
-GIVING_BACK = RETURN | {"returned", "returning", "surrender", "వాపస్", "వాపసు", "वापसी"}
+GIVING_BACK = RETURN | {"returned", "returning", "surrender", "वापसी"}
 CANCEL = {"cancel", "రద్దు", "క్యాన్సిల్", "रद्द"}
 
 # Positive-only allowlist for crew confirmations: only the crew member's name,
 # a clear word, and these plain first-person/status words are accepted.
 # "is" is intentionally excluded so "is Ramesh clear" (missing '?') fails closed.
 CONFIRM_WORDS = {
-    "i", "am", "now", "nenu", "నేను", "అయ్యాను", "అయింది", "ayyanu", "ayyindi",
-    "मैं", "हूं", "हूँ", "है", "हो", "गया",
+    "i", "am", "now", "nenu", "నేను", "అయ్యాను", "అయింది", "అయ్యింది", "ayyanu", "ayyindi",
+    "मैं", "हूं", "हूँ", "है", "हो", "गया", "गई",
 }
 
 HI = {
@@ -106,7 +128,7 @@ def parse(text):
 
     # Token-based label parsing handles spoken numbers and Hindi Unicode
     # variants without relying on exact whitespace-sensitive regex patterns.
-    feeder_labels = {"feeder", "ఫీడర్", "फीडर", "फिडर"}
+    feeder_labels = {"feeder", "ఫీడర్", "ఫిడర్", "फीडर", "फिडर"}
     section_labels = {"pole", "section", "పోల్", "సెక్షన్", "पोल", "सेक्शन"}
 
     def is_feeder_label(token):
@@ -233,7 +255,7 @@ def blocked_reason_code(action, heard="", before="IDLE", after="IDLE", language_
             return "NEGATION_OR_CANCEL"
         if "?" in (heard or "") or "？" in (heard or "") or (w & QUESTION_WORDS):
             return "QUESTION_NOT_CONFIRMATION"
-        if before == "RETURNING":
+        if before in ("RETURNING", "ACTIVE"):
             return "UNCLEAR_OR_SILENCE"
         if is_giving_back(w):
             return "NOT_A_NEW_REQUEST"
