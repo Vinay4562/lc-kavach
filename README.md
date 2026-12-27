@@ -477,13 +477,13 @@ Historical Phase 4.4–9 notes are in [Phases 4.4–9 status](docs/PHASES_4_4_TO
 
 Use only synthetic data.
 
-1. Start the app and sign in as Demo Lineman.
+1. Open the app (live demo or local server) — no URL typing is needed to switch between roles. Sign in as **Demo Lineman** on the Field sign-in page (`FIELD ACCESS`).
 2. Say a request such as `Feeder number 2 pole 5 ki LC kavali`.
 3. Read back the exact feeder and pole/section requested by the application.
-4. Sign in as Demo Operator in a separate tab and explicitly approve the request.
-5. Return to the lineman tab and initiate the LC return workflow.
-6. Sign in separately as each demo crew member and submit their own confirmation.
-7. Return to the operator dashboard and inspect the final workflow state and audit sequence.
+4. Click **Operator view** in the header (or **Operator sign in →** on the Field sign-in page) to open the Operator Console (`OPERATOR ACCESS`), sign in as **Demo Operator**, and explicitly approve the request.
+5. Click **Field view** in the header (or **Lineman / Crew sign in →** on the Operator sign-in page) to return to the Field dashboard, sign in as **Demo Lineman**, and initiate the LC return workflow.
+6. Sign in separately as each demo crew member on the Field sign-in page and submit their own confirmation.
+7. Click **Operator view**, sign in as **Demo Operator**, and inspect the final workflow state and audit sequence.
 8. *(Optional, when `LC_DOCUMENT_AI_ENABLED=on`)* Open **Document AI**, download the synthetic matching and mismatched sample PDFs, and run **Check document** to observe advisory `MATCH` and `BLOCKED` verdicts without changing permit state.
 9. *(Optional, when `LC_PRISM_ENABLED=on`)* Speak a Telugu negation (`"Feeder 2 pole 5 ki LC vaddu"`), Hindi negation (`"Feeder 2 pole 5 ke liye LC nahi chahiye"`), or ambiguous phrase (`"LC kavali"`) to observe fail-closed blocking (`IDLE`) with distinct reason messages and `prism_check` audit metadata (`content=not_stored`).
 

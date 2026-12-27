@@ -75,18 +75,23 @@ sharedStyle.textContent = `
 body.auth-screen{height:auto!important;min-height:100vh;min-height:100dvh;overflow-y:auto!important;overflow-x:hidden!important;background:radial-gradient(ellipse at 18% 12%,#1b446c 0,transparent 46%),linear-gradient(145deg,#0B2038 0%,#123451 62%,#0B2038 100%)!important;}
 body.auth-screen .shell{min-height:100vh;min-height:100dvh;max-width:100%!important;margin:0!important;padding:28px 20px 36px!important;display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:center!important;gap:22px!important;}
 body.auth-screen .topbar{width:min(100%,440px)!important;margin:0!important;padding:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:14px!important;background:transparent!important;border:0!important;box-shadow:none!important;}
+body.auth-screen .topbar-inner{width:100%!important;max-width:440px!important;margin:0!important;padding:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:14px!important;}
 body.auth-screen .topbar .identity{justify-content:center;text-align:left;}
 body.auth-screen .content{width:100%!important;min-height:0!important;display:grid!important;grid-template-columns:minmax(0,440px)!important;justify-content:center!important;align-content:center!important;gap:0!important;padding:0!important;}
-body.auth-screen .content>.left-col,body.auth-screen .content>.hero,body.auth-screen .content>#app,body.auth-screen>main,body.auth-screen .notification-panel,body.auth-screen .notification-backdrop{display:none!important;}
+body.auth-screen .content>.left-col,body.auth-screen .content>.hero,body.auth-screen .content>.field-head,body.auth-screen .content>.stage-banner,body.auth-screen .content>.feeder-section,body.auth-screen .content>.field-safety,body.auth-screen .content>#app,body.auth-screen>main,body.auth-screen .notification-panel,body.auth-screen .notification-backdrop{display:none!important;}
 body.auth-screen>header{min-height:100vh;min-height:100dvh;display:flex!important;align-items:center!important;justify-content:center!important;border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;}
 body.auth-screen>.nav,body.auth-screen>header>.nav{width:min(100%,460px)!important;min-height:100vh;min-height:100dvh;margin:0 auto!important;padding:28px 20px 36px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:24px!important;}
 body.auth-screen .brand{justify-content:center;text-align:left;}
 body.auth-screen #who{width:100%!important;max-width:440px!important;}
 body.auth-screen .login-panel{width:100%!important;background:#fff!important;color:#17283d!important;padding:28px 26px!important;border-radius:20px!important;border:1px solid #d7e2ee!important;box-shadow:0 24px 64px #04112090!important;text-align:left!important;}
 body.auth-screen .login-heading{display:grid;gap:6px;margin-bottom:20px;}
-body.auth-screen .login-eyebrow{font-size:11px!important;letter-spacing:1.3px;color:#276BD7!important;font-weight:800;}
+body.auth-screen .login-eyebrow{display:inline-flex;align-items:center;width:fit-content;padding:4px 10px;border-radius:999px;background:#e8f0fc;border:1px solid #cdddf3;font-size:10.5px!important;letter-spacing:1.1px;color:#1d4e97!important;font-weight:850;}
 body.auth-screen .login-heading strong{font-size:24px!important;letter-spacing:-.45px;color:#0B2038!important;}
 body.auth-screen .login-help{font-size:13px!important;color:#5b6e84!important;line-height:1.45;}
+body.auth-screen .login-demo-note{margin-top:12px;padding:10px 12px;border-radius:10px;background:#f4f8fe;border:1px solid #d9e6f6;color:#274463;font-size:12px;line-height:1.45;}
+body.auth-screen .role-switch-btn{margin-top:10px;width:100%;min-height:44px;padding:10px 14px;border-radius:11px;border:1px solid #c9d7e6;background:#fff;color:#143861;font:inherit;font-size:13.5px;font-weight:750;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .15s,border-color .15s,color .15s;}
+body.auth-screen .role-switch-btn:hover{background:#f2f7ff;border-color:#93b6e6;color:#0B2038;}
+body.auth-screen .role-switch-btn:focus-visible{outline:3px solid #276BD7;outline-offset:2px;}
 body.auth-screen .login-form{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;}
 body.auth-screen .login-form label,body.auth-screen .login-form label[for="n"],body.auth-screen .login-form label[for="p"]{grid-column:1!important;margin-top:6px!important;font-size:12px!important;font-weight:750!important;color:#233d59!important;}
 body.auth-screen .login-form select,body.auth-screen .login-form input{grid-column:1!important;width:100%!important;height:48px!important;min-height:48px!important;padding:0 14px!important;border:1px solid #c9d7e6!important;border-radius:11px!important;background:#f8fafd!important;color:#132b46!important;font:inherit!important;font-size:16px!important;outline:none!important;}
@@ -117,7 +122,9 @@ body.auth-screen .shield,body.auth-screen .mark{width:46px!important;height:46px
 .notification-trigger .notification-count[hidden]{display:none;}
 .logout-link{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 13px;border:1px solid #ffffff35;border-radius:10px;background:#ffffff12;color:#fff;font:inherit;font-size:12px;font-weight:750;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s;}
 .logout-link:hover{background:#ffffff24;border-color:#ffffff5c;}
-.notification-trigger:focus-visible,.logout-link:focus-visible,.notification-close:focus-visible,.notification-read:focus-visible{outline:3px solid #f0b94c;outline-offset:2px;}
+.role-switch-link{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:40px;padding:8px 13px;border:1px solid #8cb7f566;border-radius:10px;background:#276BD738;color:#fff;font:inherit;font-size:12px;font-weight:750;text-decoration:none;white-space:nowrap;transition:background .15s,border-color .15s;}
+.role-switch-link:hover{background:#276BD766;border-color:#b8d4fb99;}
+.role-switch-link:focus-visible,.notification-trigger:focus-visible,.logout-link:focus-visible,.notification-close:focus-visible,.notification-read:focus-visible{outline:3px solid #f0b94c;outline-offset:2px;}
 
 /* Notification panel: anchored dropdown on desktop, accessible bottom sheet on mobile. */
 .notification-backdrop{position:fixed;inset:0;z-index:990;background:rgba(11,32,56,.42);backdrop-filter:blur(2px);}
@@ -146,9 +153,9 @@ body.auth-screen .shield,body.auth-screen .mark{width:46px!important;height:46px
   .session-badge{flex-direction:column;align-items:stretch;gap:8px;padding:9px 10px;border-radius:12px;background:#ffffff0d;border:1px solid #ffffff1a;}
   .session-identity{justify-content:space-between;width:100%;gap:8px;}
   .session-user{max-width:none;flex:1 1 auto;font-size:13px;}
-  .session-countdown{min-height:30px;padding:4px 8px;font-size:11px;}
-  .session-controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:7px;width:100%;align-items:center;}
-  .notification-trigger,.logout-link{min-height:44px;padding:0 12px;font-size:12.5px;}
+  .session-countdown{min-height:44px;padding:0 10px;font-size:11.5px;}
+  .session-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:100%;align-items:stretch;}
+  .notification-trigger,.logout-link,.role-switch-link{min-height:44px;padding:0 12px;font-size:12.5px;width:100%;}
   .notification-trigger{width:100%;}
   .notification-panel{top:auto;bottom:0;left:0;right:0;width:100%;max-height:78dvh;border-radius:20px 20px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom,0px);}
   .notification-close,.notification-read{min-height:44px;}
@@ -156,9 +163,9 @@ body.auth-screen .shield,body.auth-screen .mark{width:46px!important;height:46px
 @media(max-width:360px){
   body.auth-screen .login-panel{padding:20px 16px!important;}
   .session-badge{gap:7px;padding:8px 9px;}
-  .session-controls{grid-template-columns:minmax(0,1fr) auto;gap:6px;}
-  .notification-trigger,.logout-link{min-height:44px;padding:0 11px;font-size:12px;}
-  .session-countdown{grid-column:1/-1;justify-content:center;width:100%;min-height:26px;padding:3px 8px;font-size:11px;}
+  .session-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+  .notification-trigger,.logout-link,.role-switch-link{min-height:44px;padding:0 9px;font-size:12px;}
+  .session-countdown{justify-content:center;width:100%;min-height:44px;padding:0 8px;font-size:11px;}
   .session-role-chip{font-size:10px;padding:2px 7px;}
 }
 @media(max-height:620px){
@@ -167,7 +174,7 @@ body.auth-screen .shield,body.auth-screen .mark{width:46px!important;height:46px
   body.auth-screen .login-heading{margin-bottom:12px!important;}
 }
 @media(prefers-reduced-motion:reduce){
-  .notification-trigger,.logout-link{transition:none!important;}
+  .notification-trigger,.logout-link,.role-switch-link,.role-switch-btn{transition:none!important;}
 }
 `;
 document.head.appendChild(sharedStyle);
@@ -269,14 +276,20 @@ function showLogin(roles,ready,msg=''){
   document.body.classList.remove('lineman-workspace','operator-workspace');
   document.body.classList.add('auth-screen');
   keep(false,null);el('app').hidden=true;
+  const isOp=roles.includes('operator')&&!roles.includes('lineman');
   const allowed=accounts.filter(a=>roles.includes(a.role));
   const defaultAccount=allowed.find(a=>a.role==='operator')||allowed.find(a=>a.role==='lineman')||allowed[0];
+  const eyebrow=isOp?'OPERATOR ACCESS':'FIELD ACCESS';
+  const help=isOp?'Sign in to the LC Kavach Operations Console.':'Sign in to the Lineman / Crew Voice Assistant.';
+  const switchHref=isOp?'/':'/operator';
+  const switchText=isOp?'Lineman / Crew sign in':'Operator sign in';
+  const switchAria=isOp?'Switch to Lineman and Crew sign in page':'Switch to Operator sign in page';
   el('who').innerHTML=`
-    <section class="login-panel" aria-label="Secure sign in">
+    <section class="login-panel" aria-label="${safeText(eyebrow)} sign in">
       <div class="login-heading">
-        <span class="login-eyebrow">SECURE ACCESS</span>
+        <span class="login-eyebrow">${safeText(eyebrow)}</span>
         <strong>Welcome back</strong>
-        <span class="login-help">Sign in to your LC Kavach workspace.</span>
+        <span class="login-help">${safeText(help)}</span>
       </div>
       <form id="login-form" class="login-form">
         <label for="n">Demo account</label>
@@ -286,6 +299,8 @@ function showLogin(roles,ready,msg=''){
         <button id="go" class="login-submit" type="submit">Sign in <span aria-hidden="true">→</span></button>
         <p id="m" class="login-message" role="alert" aria-live="polite">${safeText(msg)}</p>
       </form>
+      <div class="login-demo-note">Judges: demo PINs are in the final submission. Try Field (Lineman/Crew) and Operator roles.</div>
+      <a class="role-switch-btn" href="${switchHref}" aria-label="${safeText(switchAria)}">${safeText(switchText)} <span aria-hidden="true">→</span></a>
       <div class="login-foot"><span class="login-lock" aria-hidden="true">●</span><span>Protected demo session · 15-minute expiry · Synthetic data only</span></div>
     </section>`;
   const form=el('login-form'),submit=el('go');
@@ -324,7 +339,13 @@ function enter(roles,ready){
   label.title='Signed in as '+who.name;
   const roleChip=document.createElement('span');roleChip.className='session-role-chip';roleChip.textContent=roleLabels[who.role]||who.role;
   ident.append(dot,label,roleChip);
+  const isOp=roles.includes('operator')&&!roles.includes('lineman');
   const controls=document.createElement('div');controls.className='session-controls';
+  const roleSwitch=document.createElement('a');roleSwitch.className='role-switch-link';
+  roleSwitch.href=isOp?'/':'/operator';
+  roleSwitch.textContent=isOp?'Field view':'Operator view';
+  roleSwitch.setAttribute('aria-label',isOp?'Open Lineman and Crew field dashboard':'Open Operator dashboard');
+  roleSwitch.title=isOp?'Navigate to Lineman / Crew sign-in or dashboard':'Navigate to Operator sign-in or dashboard';
   const clock=document.createElement('span');clock.id='session-countdown';clock.className='session-countdown';clock.setAttribute('aria-live','polite');
   const out=document.createElement('button');out.type='button';out.className='logout-link';out.textContent='Log out';
   out.onclick=async()=>{
@@ -335,7 +356,7 @@ function enter(roles,ready){
       await fetch('/logout',{method:'POST',credentials:'same-origin',headers});
     }finally{again()}
   };
-  controls.append(clock,out);
+  controls.append(clock,roleSwitch,out);
   badge.append(ident,controls);el('who').append(badge);
   el('app').hidden=false;
   updateSessionClock();sessionTicker=setInterval(updateSessionClock,1000);

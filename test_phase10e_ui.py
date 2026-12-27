@@ -59,3 +59,50 @@ def test_lineman_voice_languages_match_backend_contract():
     assert "friendlyMicError" in INDEX_HTML
     assert "permit-card" in INDEX_HTML
     assert "stopPolling()" in INDEX_HTML
+
+
+def test_role_switching_and_consistent_login_branding():
+    for needle in (
+        "OPERATOR ACCESS",
+        "FIELD ACCESS",
+        "Operator sign in",
+        "Lineman / Crew sign in",
+        "Operator view",
+        "Field view",
+        "role-switch-btn",
+        "role-switch-link",
+        "Judges: demo PINs are in the final submission.",
+        "body.auth-screen .topbar-inner",
+        "body.auth-screen .content>.feeder-section",
+        "body.auth-screen .content>.field-head",
+        "body.auth-screen .content>.stage-banner",
+        "body.auth-screen .content>.field-safety",
+    ):
+        assert needle in AUTH_JS
+    assert "'/operator'" in AUTH_JS
+    assert "'/'" in AUTH_JS
+    # Safe navigation only — never weaken auth or store tokens in sessionStorage.
+    assert "sessionStorage.setItem(" not in AUTH_JS
+    assert "pin=" not in AUTH_JS.lower()
+
+
+def test_field_desktop_grid_and_mobile_order_preserved():
+    for needle in (
+        "topbar-inner",
+        "field-head",
+        "Field Dashboard — Lineman / Crew",
+        "grid-template-columns:minmax(0,1.12fr) minmax(380px,.88fr)",
+        "grid-template-columns:repeat(3,minmax(0,1fr))",
+        "@media(min-width:1024px)",
+        "#app{position:sticky;top:14px}",
+        "feeder-section",
+        "field-safety",
+        "aria-label=\"Tap to talk — start voice recording\"",
+        "@media(max-width:900px)",
+        "#app{order:2;position:static}",
+        ".left-col{order:3",
+        ".feeder-section{order:4}",
+    ):
+        assert needle in INDEX_HTML
+    # Feeder board is a separate full-width card, not nested inside #permit-card.
+    assert INDEX_HTML.index('id="feeder-board-wrap"') > INDEX_HTML.index("</section>", INDEX_HTML.index('id="permit-card"'))
