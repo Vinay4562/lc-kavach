@@ -73,7 +73,7 @@ Permit timelines return the permit projection, its recorded event sequence and a
 
 PDF and CSV exports are read-only projections. PDF reports contain synthetic demonstration records only. These endpoints do not change permit state and do not provide an electrical safety assessment, clearance, switching instruction or authorization to operate equipment.
 
-## Sarvam Token Factory & optional Prism notes
+## Sarvam Token Factory & Prism notes
 
 - `POST /voice` and `POST /api/operator/ai-summary` call **Sarvam-105B via Token Factory Chat Completions V2** (`POST /v2/chat/completions`, sharing `SARVAM_API_KEY`).
-- Optional `prism_check.py` calls **Sarvam Prism** (`POST /v2/systemone`) only when `LC_PRISM_ENABLED=on` (default `off`). It can only block ambiguous/negated requests; errors/timeouts fall back to the existing deterministic + 105B path. Live verification is pending.
+- `prism_check.py` calls **Sarvam Prism** (`POST /v2/systemone`) when `LC_PRISM_ENABLED=on` (default `off` in code; enabled by owner on Render for demo). It can only block ambiguous/negated requests (never approve/confirm/return); deterministic rules remain authoritative; audit logs verdict and coarse probability bands (`content=not_stored`); errors/timeouts fall back to the existing deterministic + 105B path. Live-verified by owner on 27 December 2026 across 4 synthetic voice cases.

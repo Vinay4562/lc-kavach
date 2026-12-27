@@ -11,20 +11,19 @@
 
 **Demo access:** Demo PINs are shared privately with judges and are intentionally not published in this repository.
 
-**Sarvam products integrated (6 active products; 1 optional flag-gated addition pending live verification):**
+**Sarvam products integrated (7 active products):**
 
 | # | Sarvam product | Role in LC Kavach | Model / endpoint | Where used |
 | --- | --- | --- | --- | --- |
 | 1 | **Saaras v4** | Speech-to-text for Telugu, Hindi & code-mixed speech | `saaras:v4` (`mode=codemix`) | `app.py` (`/voice`) |
 | 2 | **Bulbul v4 Flash** | Text-to-speech replies for Telugu & Hindi | `bulbul:v4-flash` | `app.py` (`/voice`) |
 | 3 | **Sarvam-105B** | Structured LC request extraction (advisory) + optional operator AI summary (disabled by default) | `sarvam-105b` | `extraction.py`, `operator_summary.py`, `check_sarvam.py` |
-| 4 | **Token Factory** | India-hosted inference platform serving Sarvam-105B (same `SARVAM_API_KEY` and credits) | `POST /v2/chat/completions` (`chat.completions_v2`) | `extraction.py`, `operator_summary.py`, `check_sarvam.py` |
+| 4 | **Token Factory** | India-hosted inference platform serving Sarvam-105B and Sarvam Prism (same `SARVAM_API_KEY` and credits) | `POST /v2/chat/completions`, `POST /v2/systemone` | `extraction.py`, `operator_summary.py`, `prism_check.py`, `check_sarvam.py` |
 | 5 | **Mayura v1** | Operator-only advisory manual text translation (disabled by default) | `mayura:v1` (`POST /translate`) | `translation.py`, `app.py` (`/api/operator/translate`) |
 | 6 | **Document AI** | Operator-only advisory synthetic permit-form cross-check (disabled by default) | `sarvam-vision-v1` (`/doc-ai/v1/job/*`) | `document_ai.py`, `app.py` (`/api/operator/document-check`) |
+| 7 | **Sarvam Prism** | Advisory ambiguity/negation second-check (`LC_PRISM_ENABLED=off` by default in code; enabled by owner on Render for demo; can only block, never approve) | `sarvam-prism` via Token Factory Decisions API (`POST /v2/systemone`) | `prism_check.py`, `app.py` (`/voice`) |
 
-*Optional, flag-gated (live SDK probed 27 Dec 2026; full voice UI re-test pending — not counted above):* **Sarvam Prism** (`sarvam-prism` via Token Factory Decisions API `POST /v2/systemone`, `prism_check.py`) — advisory ambiguity/negation second-check (`LC_PRISM_ENABLED=off` by default; can only block, never approve; logs verdict + coarse probability bands with `content=not_stored`).
-
-Hindi voice and Mayura translation have both been manually tested live by the project owner and confirmed working. Document AI live verification with generated English synthetic 1-page PDFs completed on 26 December 2026: the matching sample returned `MATCH` at 92%–98% confidence, and the mismatched sample via the operator browser UI returned `BLOCKED` in about 7 seconds with permit state unchanged and audit `content=not_stored`. Scanned photos, handwriting, multi-page PDFs, and Telugu/Hindi/code-mixed documents have not yet been live-tested.
+Hindi voice and Mayura translation have both been manually tested live by the project owner and confirmed working. Document AI live verification with generated English synthetic 1-page PDFs completed on 26 December 2026: the matching sample returned `MATCH` at 92%–98% confidence, and the mismatched sample via the operator browser UI returned `BLOCKED` in about 7 seconds with permit state unchanged and audit `content=not_stored`. Scanned photos, handwriting, multi-page PDFs, and Telugu/Hindi/code-mixed documents have not yet been live-tested. Sarvam Prism live verification by the project owner (27 December 2026, `LC_PRISM_ENABLED=on` locally and on Render) passed 4 synthetic voice cases: clear Telugu (`"Feeder 2 pole 5 ki LC kavali"`) completed read-back, approval, and return; Telugu negation (`"Feeder 2 pole 5 ki LC vaddu"`) was blocked (`IDLE`, `"Negation / Cancelled — No permit created"`); ambiguous `"LC kavali"` was blocked (`IDLE`, `"Missing or Ambiguous Feeder/Pole"`); and Hindi negation (`"Feeder 2 pole 5 ke liye LC nahi chahiye"`) was blocked (`IDLE`, negation/cancelled message in Hindi). Audit records store only verdict and coarse probability bands (`content=not_stored`).
 
 > **Safety notice:** LC Kavach is a hackathon/research prototype using synthetic feeder, pole and crew data. It is not an electrical safety system and must not replace approved utility procedures. It does not connect to SCADA or utility infrastructure and cannot switch, isolate, test, earth, energize or certify any equipment as safe.
 
@@ -85,7 +84,7 @@ The current defaults documented and exercised by the project are:
 - **Speech-to-text:** `saaras:v4`, `mode=codemix`, with `language_code=te-IN` or `hi-IN` selected for Telugu or Hindi input.
 - **Text-to-speech:** `bulbul:v4-flash`, with `language_code=te-IN` or `hi-IN`. The documented Telugu speaker default is `kavitha_te_conversation`; the Hindi speaker default is `aparna_hi_customer`.
 - **Structured extraction & operator AI summary:** `sarvam-105b` served through **Sarvam Token Factory** Chat Completions V2 (`POST /v2/chat/completions`, SDK `client.chat.completions_v2`). Uses the same `SARVAM_API_KEY` and credits; no separate Token Factory key is needed.
-- **Optional advisory ambiguity/negation check (flag-gated, live verification pending):** `sarvam-prism` via Token Factory Decisions API (`POST /v2/systemone`, SDK `client.decisions.create`), disabled by default (`LC_PRISM_ENABLED=off`).
+- **Sarvam Prism advisory ambiguity/negation check:** `sarvam-prism` via Token Factory Decisions API (`POST /v2/systemone`, SDK `client.decisions.create`). Flag-gated with `LC_PRISM_ENABLED=off` by default in code (enabled by the owner on Render for the demo); can only block, never approve/confirm/return.
 - **Translation:** `mayura:v1` through the Sarvam text-translation API, exposed in the authenticated operator dashboard as an advisory translation tool.
 - **Document AI cross-check:** `sarvam-vision-v1` through `client.doc_ai.extract` (`/doc-ai/v1/`), exposed in the operator dashboard **Document AI** tab as an advisory-only cross-check against the active/pending synthetic permit (`LC_DOCUMENT_AI_ENABLED=off` by default).
 
@@ -102,7 +101,7 @@ lc-kavach/
 ├── rules.py               # Deterministic parsing and permit state machine
 ├── extraction.py          # Sarvam-105B (via Token Factory) structured extraction and validation
 ├── operator_summary.py    # Sarvam-105B (via Token Factory) advisory operator summary and classification guards
-├── prism_check.py         # Optional flag-gated Sarvam Prism advisory ambiguity/negation check (live verification pending)
+├── prism_check.py         # Sarvam Prism advisory ambiguity/negation check (LC_PRISM_ENABLED=off default in code; enabled on Render demo)
 ├── translation.py         # Mayura advisory translation wrapper
 ├── document_ai.py         # Sarvam Document AI (sarvam-vision-v1) advisory cross-check
 ├── store.py               # SQLite persistence and audit events
@@ -236,7 +235,7 @@ Optional settings documented by the application include:
 | `MAX_DOCUMENT_PAGES` | Maximum PDF pages accepted for Document AI; defaults to `5` |
 | `DOCUMENT_AI_MIN_CONFIDENCE` | Minimum confidence threshold (`0`–`1`) for required fields; defaults to `0.6` |
 | `DOCUMENT_AI_POLL_TIMEOUT_SECONDS` | Bounded polling timeout in seconds for Document AI jobs; defaults to `45` |
-| `LC_PRISM_ENABLED` | Set to `on` to enable optional Sarvam Prism (`POST /v2/systemone`) advisory ambiguity/negation check; defaults to `off` (live verification pending) |
+| `LC_PRISM_ENABLED` | Set to `on` to enable Sarvam Prism (`POST /v2/systemone`) advisory ambiguity/negation check; defaults to `off` in code (enabled by owner on Render for demo) |
 | `PRISM_THRESHOLD` | Probability cutoff (`0.5`–`0.99`) for blocking ambiguous/negation utterances; defaults to `0.7` |
 | `PRISM_TIMEOUT_SECONDS` | Per-request timeout for Prism Decisions API calls (`2`–`30` s); defaults to `8` |
 | `RATE_PRISM_PER_MIN` | Prism check rate limit per session token; defaults to `20` |
@@ -352,6 +351,16 @@ Scanned photos, handwriting, multi-page PDFs, and Telugu/Hindi/code-mixed docume
 
 Operator AI summary (`sarvam-105b`, `LC_OPERATOR_AI_SUMMARY_ENABLED=off` by default) was exercised live on 26–27 December 2026 against isolated synthetic snapshots (Scenarios A–D: `MISMATCH`+`ACTIVE`, `ACTIVE` only, `RETURNING` with 2 missing crew confirmations, and `RETURNED` with no mismatch) and through the operator browser UI with combined `MISMATCH`, `ACTIVE`, and `RETURNING` permits. Output separated recorded observations, pending workflow items, and human-review items without changing permit or audit records.
 
+### Live Sarvam Prism check (Decisions API)
+
+Sarvam Prism (`sarvam-prism`, `POST /v2/systemone`, `prism_check.py`) is flag-gated with `LC_PRISM_ENABLED=off` by default in code and enabled by the owner on Render for the demo. It is strictly advisory and can only block — never approve, confirm read-back, return, or advance a permit; deterministic rules remain authoritative, and audit logs record only verdict and coarse probability bands (`content=not_stored`). Owner live verification on 27 December 2026 (`LC_PRISM_ENABLED=on` locally and on Render) covered 4 synthetic voice cases:
+- Clear Telugu (`"Feeder 2 pole 5 ki LC kavali"`): completed read-back, approval, and return.
+- Telugu negation (`"Feeder 2 pole 5 ki LC vaddu"`): blocked (`IDLE`, `"Negation / Cancelled — No permit created"`).
+- Ambiguous (`"LC kavali"`): blocked (`IDLE`, `"Missing or Ambiguous Feeder/Pole"`).
+- Hindi negation (`"Feeder 2 pole 5 ke liye LC nahi chahiye"`): blocked (`IDLE`, negation/cancelled message in Hindi).
+
+These checks establish behaviour only for those 4 synthetic voice cases, not universal accuracy across accents, speakers, noise, or arbitrary paraphrases.
+
 These live checks establish successful testing for the tested inputs and environment, not universal accuracy across accents, speakers, microphones, noise conditions, language pairs, scanned/handwritten forms, or all model outputs. Automated provider tests use mocks and should not be described as live provider verification. Repeat live checks after changing SDK versions, models, prompts, configuration or audio handling.
 
 ## 11. API overview
@@ -434,7 +443,8 @@ Known limitations include no HTTPS in the local development setup, in-memory rat
 - Individual crew self-confirmation and return workflow.
 - Phase 11 security and reliability hardening (`test_phase11_security.py`, `docs/PHASE_11_*.md`): `HttpOnly; SameSite=Strict` cookies, `X-CSRF-Token` double-submit CSRF, security headers, CSV formula neutralization, PDF escaping, timeouts, and Bandit/Gitleaks reviews.
 - Automated Windows test run (Python 3.13.5, 27 December 2026): **`291 passed, 0 failed, 0 skipped, 1 warning`** in `176.77s`.
-- Limited live Sarvam 105B, STT, TTS, Mayura, AI summary, and synthetic Document AI acceptance checks.
+- Sarvam Prism (`sarvam-prism` via Token Factory Decisions API `POST /v2/systemone`, `prism_check.py`, `test_prism_check.py`) advisory ambiguity/negation second-check; `LC_PRISM_ENABLED=off` by default in code and enabled by owner on Render for demo. Can only block (never approve/confirm/return); deterministic rules remain authoritative; audit logs verdict and coarse probability bands (`content=not_stored`). Live-verified by the project owner on 27 December 2026 on 4 synthetic voice cases (clear Telugu issued/returned; Telugu negation, ambiguous `"LC kavali"`, and Hindi negation blocked with accurate reasons, state `IDLE`).
+- Limited live Sarvam 105B, STT, TTS, Mayura, AI summary, synthetic Document AI, and Sarvam Prism acceptance checks.
 
 ### Remaining / future work
 
@@ -475,6 +485,7 @@ Use only synthetic data.
 6. Sign in separately as each demo crew member and submit their own confirmation.
 7. Return to the operator dashboard and inspect the final workflow state and audit sequence.
 8. *(Optional, when `LC_DOCUMENT_AI_ENABLED=on`)* Open **Document AI**, download the synthetic matching and mismatched sample PDFs, and run **Check document** to observe advisory `MATCH` and `BLOCKED` verdicts without changing permit state.
+9. *(Optional, when `LC_PRISM_ENABLED=on`)* Speak a Telugu negation (`"Feeder 2 pole 5 ki LC vaddu"`), Hindi negation (`"Feeder 2 pole 5 ke liye LC nahi chahiye"`), or ambiguous phrase (`"LC kavali"`) to observe fail-closed blocking (`IDLE`) with distinct reason messages and `prism_check` audit metadata (`content=not_stored`).
 
 Try a wrong feeder, missing pole, ambiguous feeder, question, negation and unclear/silent input. Each must fail closed rather than guess or treat uncertainty as confirmation.
 
