@@ -1,10 +1,12 @@
 """SQLite state and append-only audit log. rules.py still makes every decision."""
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from rules import CANCEL, CREW, FEEDERS, blocked_reason_code, classify_personality, decide, handle, veto_reply, words
+from rules import CANCEL, CREW, FEEDERS, blocked_reason_code, classify_personality, classify_status_query, decide, handle, veto_reply, words
 import personality
+
+IST = timezone(timedelta(hours=5, minutes=30))
 
 LIVE = ("READBACK", "APPROVAL", "ACTIVE", "RETURNING", "RETURNED")
 SCHEMA = """
@@ -130,8 +132,59 @@ class Store:
             cleared = list(session.get("cleared", []))
             roster = [n for (n,) in db.execute("SELECT u.name FROM permit_crew c JOIN users u ON u.id=c.user_id WHERE c.permit_id=? ORDER BY u.name", (pid,)).fetchall()] if pid is not None else list(CREW)
             user_key = f"u:{actor_id}" if actor_id is not None else actor
+            viewer_role = "lineman"
+            if actor_id is not None:
+                r_row = db.execute("SELECT role FROM users WHERE id=?", (actor_id,)).fetchone()
+                if r_row:
+                    viewer_role = r_row[0]
+            sq_kind = classify_status_query(heard, before, roster)
+            if sq_kind is not None:
+                permit_info = None
+                if pid is not None:
+                    p_row = db.execute(
+                        "SELECT p.id, p.feeder_id, f.name, p.section, p.state, "
+                        "(SELECT created_at FROM events WHERE permit_id=p.id AND action='approval' ORDER BY id DESC LIMIT 1), "
+                        "(SELECT created_at FROM events WHERE permit_id=p.id AND action='returned' ORDER BY id DESC LIMIT 1) "
+                        "FROM permits p JOIN feeders f ON f.id=p.feeder_id WHERE p.id=?",
+                        (pid,),
+                    ).fetchone()
+                    if p_row:
+                        def _fmt_ist(ts):
+                            if not ts:
+                                return None
+                            try:
+                                return datetime.fromisoformat(ts).astimezone(IST).strftime("%d %b %Y, %I:%M %p IST")
+                            except Exception:
+                                return ts
+                        pending_names = [n for n in roster if n not in cleared] if viewer_role in ("lineman", "operator") else []
+                        permit_info = {
+                            "id": p_row[0],
+                            "feeder_id": p_row[1],
+                            "feeder_name": p_row[2],
+                            "section": p_row[3],
+                            "state": p_row[4],
+                            "approved_at": _fmt_ist(p_row[5]),
+                            "returned_at": _fmt_ist(p_row[6]),
+                            "cleared_count": len(cleared),
+                            "total_count": len(roster),
+                            "pending_names": pending_names,
+                            "own_confirmed": (actor in cleared) if viewer_role == "crew" else None,
+                        }
+                reply = handle(
+                    session, heard, roster, language_code,
+                    tracker=self.personality, user_key=user_key,
+                    permit_info=permit_info, viewer_role=viewer_role,
+                )
+                self._event(
+                    db, pid, actor, "status_query", None, before, before, actor_id,
+                    detail=f"kind={sq_kind}; state={before}; content=not_stored",
+                )
+                return reply, before
             p_kind = classify_personality(heard, roster)
-            reply = handle(session, heard, roster, language_code, tracker=self.personality, user_key=user_key)
+            reply = handle(
+                session, heard, roster, language_code,
+                tracker=self.personality, user_key=user_key, viewer_role=viewer_role,
+            )
             if p_kind is not None and session.get("state", "IDLE") == before and not [n for n in session.get("cleared", []) if n not in cleared]:
                 self._event(
                     db, pid, actor, f"personality_{p_kind}", None, before, before, actor_id,

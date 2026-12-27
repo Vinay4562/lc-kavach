@@ -395,7 +395,7 @@ body{min-height:100dvh;background:var(--bg);color:var(--ink)}
       <section id="voice-card" class="voice-card" data-state="idle">
         <div id="crew-mark" class="crew-mark" hidden>INDIVIDUAL CREW VOICE CONFIRMATION</div>
         <h2 id="voice-title">Voice permit assistant</h2>
-        <div class="hint" id="voice-hint">Use a clear voice recording in Telugu or Hindi.</div>
+        <div class="hint" id="voice-hint">Use a clear voice recording in Telugu, Hindi, or English.</div>
 
         <div class="lang-group">
           <div class="lang-label-row">
@@ -406,9 +406,10 @@ body{min-height:100dvh;background:var(--bg);color:var(--ink)}
             <select id="voice-language" aria-label="Voice language">
               <option value="te-IN">Telugu (తెలుగు)</option>
               <option value="hi-IN">Hindi (हिन्दी)</option>
+              <option value="en-IN">English (India)</option>
             </select>
           </div>
-          <div class="lang-helper">Supports Telugu, Hindi &amp; English codemix words (e.g. feeder, pole, return, clear, cancel).</div>
+          <div class="lang-helper">Supports Telugu, Hindi, English &amp; codemix words (e.g. feeder, pole, return, clear, cancel). Switching changes reply language only, never permit state.</div>
         </div>
 
         <div id="crew-state" class="crew-state" hidden aria-live="polite"></div>
@@ -465,7 +466,19 @@ const $=id=>document.getElementById(id);
 let rec,timer,crewPoll,statusPoll,statusBusy=false,roleNow='lineman',crewStatus=null,latestOverview=null,activeStream=null,discardRecording=false;
 const FEEDER_NAMES={1:'Lotus',2:'Mango',3:'Temple'};
 const POLL_MS=3000;
+const LANG_OPTIONS=['te-IN','hi-IN','en-IN'];
 const voiceLanguage=()=>$('voice-language').value;
+function langStorageKey(){return 'lc_voice_lang:'+((typeof who!=='undefined'&&who?.name)||'anon')}
+function restoreVoiceLanguage(){
+  try{
+    const saved=localStorage.getItem(langStorageKey());
+    if(saved&&LANG_OPTIONS.includes(saved))$('voice-language').value=saved;
+  }catch(_){}
+}
+$('voice-language')?.addEventListener('change',()=>{
+  const v=$('voice-language').value;
+  if(LANG_OPTIONS.includes(v)){try{localStorage.setItem(langStorageKey(),v)}catch(_){}}
+});
 let audioContext=null,analyser=null,visualSource=null,visualFrame=0,elapsedTimer=null,voiceStartedAt=0,ttsPlaying=false;
 const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||false;
 
@@ -943,7 +956,12 @@ async function send(chunks){
       WRONG_CREW:'⛔ Wrong Account — Own confirmation only',
       RETURN_WRONG_STATE:'⛔ Cannot Return Yet — Permit not ACTIVE',
     };
-    if(personalityKinds.includes(respKind)){
+    if(respKind==='status_query'){
+      setBlockedBanner('');
+      setPersonalityBanner(j.reply||'','status_query');
+      $('s').textContent='Permit status answer';
+      setVoiceState('idle','Ready for LC voice input');
+    }else if(personalityKinds.includes(respKind)){
       setBlockedBanner('');
       setPersonalityBanner(j.reply||'',respKind);
       $('s').textContent=respKind==='identity'?'LC Kavach assistant role':respKind==='greeting'?'Welcome — LC workflow ready':respKind==='electrical_redirect'?'Redirected to official procedure':'LC-only safety reminder';
@@ -966,7 +984,7 @@ async function send(chunks){
       setVoiceState('success','Response ready');
     }
     await refreshAllStatus().catch(()=>{});
-    if(roleNow==='crew'&&crewStatus&&!crewStatus.confirmed&&j.transcript&&!personalityKinds.includes(respKind)){
+    if(roleNow==='crew'&&crewStatus&&!crewStatus.confirmed&&j.transcript&&respKind!=='status_query'&&!personalityKinds.includes(respKind)){
       setMessage('Not recorded. Confirm you are off the line by saying “'+who.name+' clear”.');
     }
     if(j.audio){await playReply(j.audio)}
@@ -1004,12 +1022,12 @@ function friendlyMicError(err){
   return 'Microphone unavailable: '+(err?.message||'Please check device permissions.');
 }
 start(['lineman','crew'],async role=>{
-  roleNow=role;stopPolling();
+  roleNow=role;stopPolling();restoreVoiceLanguage();
   $('h').textContent='';$('r').textContent='';$('s').textContent='';
   syncResultPlaceholder();
   if(role==='crew'){
     $('crew-mark').hidden=false;$('voice-title').textContent='Crew voice confirmation';
-    $('voice-hint').textContent='Speak your individual acknowledgment in Telugu or Hindi.';
+    $('voice-hint').textContent='Speak your individual acknowledgment in Telugu, Hindi, or English.';
     $('voice-instruction').hidden=false;$('c').hidden=true;
     setBlockedBanner('');
     setVoiceState('idle','Checking confirmation status…');
@@ -1017,7 +1035,7 @@ start(['lineman','crew'],async role=>{
     crewPoll=setInterval(()=>refreshAllStatus().catch(()=>{}),POLL_MS);
   }else{
     $('crew-mark').hidden=true;$('voice-title').textContent='Voice permit assistant';
-    $('voice-hint').textContent='Use a clear voice recording in Telugu or Hindi.';
+    $('voice-hint').textContent='Use a clear voice recording in Telugu, Hindi, or English.';
     $('voice-instruction').hidden=true;$('c').hidden=true;
     setMessage('');setBlockedBanner('');
     $('b').disabled=false;$('b').textContent='Tap to talk';

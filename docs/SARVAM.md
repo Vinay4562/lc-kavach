@@ -2,8 +2,8 @@
 
 | Use | Model | Settings |
 | --- | --- | --- |
-| Speech to text | saaras:v4 | mode codemix, language te-IN |
-| Text to speech | bulbul:v4-flash | voice kavitha_te_conversation, te-IN |
+| Speech to text | saaras:v4 | mode codemix, language `te-IN`, `hi-IN`, or `en-IN` |
+| Text to speech | bulbul:v4-flash | `kavitha_te_conversation` (`te-IN`), `aparna_hi_customer` (`hi-IN`), `simran_en_customer` (`en-IN`) |
 
 - The key is read from `SARVAM_API_KEY`, server side only.
 - `TTS_MODEL` and `TTS_SPEAKER` override the voice.
@@ -60,7 +60,8 @@ Official references: [Mayura model](https://docs.sarvam.ai/api/api-guides-tutori
 - Telugu remains the default and retains `kavitha_te_conversation` (configurable with `TTS_SPEAKER`).
 - Deterministic rules recognize Hindi feeder/pole number phrases, negation, return wording, cancellation and crew-clear wording. The 105B extraction instructions accept Hindi, Telugu, English and code-mixed input; extraction remains advisory and can only block a request.
 - Hindi and Telugu use the same exact read-back, authenticated operator approval and individually authenticated crew confirmation gates. Language selection never changes permissions or permit-state rules.
-- Hindi voice support must be validated with live audio on the user's device. Automated tests use mocked provider responses and do not establish transcription or synthesis accuracy.
+- English (`en-IN`): selectable in the field UI (`#voice-language`), persisted per user in `localStorage`, wired through `saaras:v4` (`language_code="en-IN"`, `mode="codemix"`), `bulbul:v4-flash` (`language_code="en-IN"`, default speaker `simran_en_customer`, configurable with `TTS_EN_SPEAKER`), `extraction.py`, `rules.py`, and `personality.py` (including read-only status-query and return-policy answers). **Status:** implemented and mocked-tested; live English audio check pending.
+- Telugu and Hindi voice have been owner live-tested; automated tests use mocked provider responses and do not establish transcription or synthesis accuracy across accents or noise.
 - Official documentation: [Saaras language codes](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/how-to/specify-language-codes), [Bulbul language selection](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/how-to/set-the-language), [Bulbul voice guidance](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/best-practices).
 
 ## Operator AI summary

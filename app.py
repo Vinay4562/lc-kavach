@@ -27,6 +27,9 @@ load_dotenv()
 TTS_MODEL = os.getenv("TTS_MODEL", "bulbul:v4-flash")
 TTS_SPEAKER = os.getenv("TTS_SPEAKER", "kavitha_te_conversation")
 TTS_HI_SPEAKER = os.getenv("TTS_HI_SPEAKER", "aparna_hi_customer")
+TTS_EN_SPEAKER = os.getenv("TTS_EN_SPEAKER", "simran_en_customer")
+TTS_SPEAKERS = {"te-IN": TTS_SPEAKER, "hi-IN": TTS_HI_SPEAKER, "en-IN": TTS_EN_SPEAKER}
+SUPPORTED_VOICE_LANGUAGES = ("te-IN", "hi-IN", "en-IN")
 app = FastAPI(title="LC Kavach", docs_url=None, redoc_url=None, openapi_url=None)
 limiter = RateLimiter()
 app.add_middleware(Guard, limiter=limiter)
@@ -183,8 +186,8 @@ def request_gate(sarvam, token, heard):
 @app.post("/voice")
 def voice(audio: UploadFile = File(...), language_code: str = Form("te-IN"),
           token: str = Depends(require("lineman", "crew"))):
-    if language_code not in {"te-IN", "hi-IN"}:
-        raise HTTPException(422, "Choose Telugu or Hindi voice input.")
+    if language_code not in SUPPORTED_VOICE_LANGUAGES:
+        raise HTTPException(422, "Choose Telugu, Hindi, or English voice input.")
     max_audio = setting("MAX_AUDIO_BYTES", 1_000_000)
     data = audio.file.read(max_audio + 1)
     if len(data) > max_audio:
@@ -220,7 +223,11 @@ def voice(audio: UploadFile = File(...), language_code: str = Form("te-IN"),
             pre_event_id = db_pre.execute("SELECT COALESCE(MAX(id),0) FROM events").fetchone()[0]
         finally:
             db_pre.close()
-        gate = None if rules.classify_personality(heard) is not None else request_gate(sarvam, token, heard)
+        skip_gate = (
+            rules.classify_status_query(heard) is not None
+            or rules.classify_personality(heard) is not None
+        )
+        gate = None if skip_gate else request_gate(sarvam, token, heard)
         reply, state = store.voice_as(token, heard, gate, language_code)
         db_post = store._connect()
         try:
@@ -236,6 +243,8 @@ def voice(audio: UploadFile = File(...), language_code: str = Form("te-IN"),
                     prism_status = json.loads(ev_detail).get("verdict", prism_status)
                 except ValueError:
                     pass
+            elif ev_action == "status_query":
+                response_kind = "status_query"
             elif ev_action and ev_action.startswith("personality_"):
                 response_kind = ev_action[len("personality_"):]
             else:
@@ -260,7 +269,7 @@ def voice(audio: UploadFile = File(...), language_code: str = Form("te-IN"),
     try:  # the change is already saved, so a speech failure must not hide it
         audio_out = sarvam.text_to_speech.convert(
             text=reply[:1000], language_code=language_code,
-            model=TTS_MODEL, speaker=TTS_HI_SPEAKER if language_code == "hi-IN" else TTS_SPEAKER,
+            model=TTS_MODEL, speaker=TTS_SPEAKERS.get(language_code, TTS_SPEAKER),
             request_options={"timeout_in_seconds": voice_timeout, "max_retries": 0}).audios[0]
     except Exception as e:
         log_provider_error("text_to_speech", e)

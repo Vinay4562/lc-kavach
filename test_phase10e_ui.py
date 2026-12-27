@@ -54,7 +54,12 @@ def test_operator_mobile_responsive_tables_and_filters():
 def test_lineman_voice_languages_match_backend_contract():
     assert 'value="te-IN"' in INDEX_HTML
     assert 'value="hi-IN"' in INDEX_HTML
-    assert 'value="en-IN"' not in INDEX_HTML
+    # Updated from `not in` because English (en-IN) is now wired end-to-end across
+    # Saaras v4 (mode="codemix"), Bulbul v4 Flash (simran_en_customer), extraction,
+    # rules.py EN catalog, personality.py en-IN templates, and status-query answers.
+    assert 'value="en-IN"' in INDEX_HTML
+    assert "lc_voice_lang:" in INDEX_HTML
+    assert "respKind==='status_query'" in INDEX_HTML
     assert "$('c').hidden=true" in INDEX_HTML
     assert "friendlyMicError" in INDEX_HTML
     assert "permit-card" in INDEX_HTML

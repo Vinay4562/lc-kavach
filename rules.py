@@ -165,6 +165,98 @@ def has_lc_signal(token_set, heard="", crew_names=None):
     return feeder is not None or section is not None
 
 
+def _contains_seq(token_list, phrase):
+    n = len(phrase)
+    if n == 1:
+        return phrase[0] in token_list
+    for i in range(len(token_list) - n + 1):
+        if tuple(token_list[i:i + n]) == phrase:
+            return True
+    return False
+
+
+_STATUS_RETURN_POLICY_WORK = {"work", "పని", "kaam", "काम"}
+_STATUS_RETURN_POLICY_RUNNING = {"running", "while", "during", "నడుస్తున్నప్పుడు", "జరుగుతున్నప్పుడు", "chalte", "चलते"}
+_STATUS_RETURN_POLICY_ASK = {"చేయొచ్చా", "చేయవచ్చా", "cheyacha", "cheyavacha", "can", "सकते", "सकता"}
+_STATUS_RETURN_WORDS = {"return", "రిటర్న్", "రెటర్న్", "వాపస్", "వాపసు", "वापस", "vapas", "wapas"}
+_STATUS_APPROVE_WORDS = {"approve", "approved", "ఆమోదం", "ఆమోదించబడిందా", "स्वीकृत", "मंज़ूर", "मंजूर", "अप्रूव"}
+_STATUS_PAST_Q_WORDS = {"అయిందా", "అయ్యిందా", "ayinda", "ayyinda", "hua", "hui", "हुआ", "हुई", "అయ్యారా", "ayyara", "ఉందా", "unda"}
+
+_CAN_I_WORK_PHRASES = (
+    ("can", "i", "work"), ("can", "we", "work"), ("can", "i", "start"), ("can", "we", "start"),
+    ("safe", "to", "work"), ("start", "work"), ("proceed", "work"),
+    ("work", "cheyacha"), ("work", "chesukovacha"), ("work", "chesukovaccha"),
+    ("start", "cheyacha"), ("start", "chesukovacha"),
+    ("pani", "cheyacha"), ("pani", "chesukovacha"), ("pani", "start"),
+    ("work", "చేసుకోవచ్చా"), ("work", "చేయొచ్చా"), ("work", "చేయవచ్చా"),
+    ("పని", "చేసుకోవచ్చా"), ("పని", "చేయొచ్చా"), ("పని", "చేయవచ్చా"), ("పని", "మొదలుపెట్టొచ్చా"),
+    ("kaam", "shuru"), ("kaam", "kar", "sakta"), ("kaam", "kar", "sakte"),
+    ("काम", "शुरू"), ("काम", "कर", "सकता"), ("काम", "कर", "सकते"), ("काम", "कर", "सकती"),
+)
+_WHO_PENDING_PHRASES = (
+    ("who", "is", "pending"), ("who", "are", "pending"), ("who", "pending"),
+    ("pending", "crew"), ("not", "confirmed"), ("left", "to", "confirm"),
+    ("inka", "evaru"), ("evaru", "pending"), ("evaru", "confirm"),
+    ("crew", "confirm", "ayyara"), ("andaru", "clear", "ayyara"),
+    ("ఎవరు", "పెండింగ్"), ("ఇంకా", "ఎవరు"), ("ఎవరు", "మిగిలారు"),
+    ("సిబ్బంది", "నిర్ధారణ"), ("అందరూ", "క్లియర్", "అయ్యారా"), ("అందరూ", "క్లియర్", "అయ్యిందా"),
+    ("kaun", "pending"), ("kaun", "baki"), ("kaun", "baaki"),
+    ("कौन", "बाकी"), ("कौन", "पेंडिंग"), ("किसने", "पुष्टि"), ("sab", "clear"), ("sabhi", "clear"),
+)
+_STATUS_PHRASES = (
+    ("is", "lc", "approved"), ("is", "permit", "approved"), ("is", "lc", "active"),
+    ("has", "lc", "returned"), ("is", "lc", "returned"),
+    ("lc", "status"), ("permit", "status"), ("lci", "status"),
+    ("status", "enti"), ("stiti", "enti"), ("status", "kya"),
+    ("స్థితి", "ఏంటి"), ("స్టేటస్", "ఏంటి"), ("स्टेटस", "क्या"), ("स्थिति", "क्या"),
+    ("permit", "unda"), ("lc", "unda"), ("active", "unda"),
+    ("పర్మిట్", "ఉందా"), ("lc", "ఉందా"), ("lci", "ఉందా"),
+    ("kab", "approve"), ("कब", "स्वीकृत"), ("कब", "अप्रूव"),
+    ("permit", "hai", "kya"),
+)
+
+
+def classify_status_query(heard, state="IDLE", crew_names=None):
+    """Classify a read-only permit status or return-policy question.
+
+    Returns 'return_policy', 'can_i_work', 'who_pending', 'status', or None.
+    Safety invariants:
+    - Never matches negated LC commands/confirmations (e.g., 'Ramesh clear kaaledu', 'LC vaddu').
+    - Never matches single-person crew-confirmation questions (e.g., 'Ramesh clear ayyada?').
+    """
+    token_list = words(heard or "")
+    if not token_list:
+        return None
+    w = set(token_list)
+    if w & (NEGATIONS | CANCEL):
+        return None
+    roster = {n: (CREW[n] if n in CREW else [n.lower()]) for n in (crew_names if crew_names is not None else CREW)}
+    named = [n for n, aliases in roster.items() if any(x in w for x in aliases)]
+    # A question naming a crew member + clear (e.g. "Ramesh clear ayyada?") is a
+    # confirmation attempt / question-not-confirmation, NOT a status query.
+    if named and (w & CLEAR):
+        return None
+    # 1. Return-while-working policy guidance.
+    if (w & _STATUS_RETURN_POLICY_WORK) and (w & _STATUS_RETURN_WORDS) and (
+        (w & _STATUS_RETURN_POLICY_RUNNING) or (w & _STATUS_RETURN_POLICY_ASK)
+    ):
+        return "return_policy"
+    # 2. Who is pending / crew confirmation status.
+    if any(_contains_seq(token_list, p) for p in _WHO_PENDING_PHRASES):
+        return "who_pending"
+    # 3. Can I start / do work? (Explicit YES only in ACTIVE; NO in all other states.)
+    if any(_contains_seq(token_list, p) for p in _CAN_I_WORK_PHRASES):
+        return "can_i_work"
+    # 4. General permit status / approved? / returned? (including Saaras 'LCI return అయిందా?').
+    if any(_contains_seq(token_list, p) for p in _STATUS_PHRASES):
+        return "status"
+    if (w & _STATUS_APPROVE_WORDS) and (w & _STATUS_PAST_Q_WORDS):
+        return "status"
+    if (w & _STATUS_RETURN_WORDS) and (w & _STATUS_PAST_Q_WORDS):
+        return "status"
+    return None
+
+
 def classify_personality(heard, crew_names=None):
     """Return a non-LC personality intent ONLY when no LC signal is present."""
     token_list = words(heard or "")
@@ -228,7 +320,8 @@ def parse(text):
 _DEFAULT_TRACKER = personality.PersonalityTracker()
 
 
-def handle(session, heard, crew_names=None, language_code="te-IN", tracker=None, user_key="default"):
+def handle(session, heard, crew_names=None, language_code="te-IN", tracker=None,
+           user_key="default", permit_info=None, viewer_role="lineman"):
     catalog = _catalog(language_code)
     token_list = words(heard)
     w = set(token_list)
@@ -242,6 +335,25 @@ def handle(session, heard, crew_names=None, language_code="te-IN", tracker=None,
 
     state = session.get("state")
     roster = {n: (CREW[n] if n in CREW else [n.lower()]) for n in (crew_names if crew_names is not None else CREW)}
+
+    # Read-only status-query & return-policy guidance intents run AFTER negation/crew-confirmation
+    # exclusion inside classify_status_query() and BEFORE generic '?' blocking. Never mutates state.
+    sq_kind = classify_status_query(heard, state or "IDLE", crew_names)
+    if sq_kind is not None:
+        info = dict(permit_info) if permit_info else {
+            "id": session.get("id"),
+            "feeder_id": session.get("feeder"),
+            "feeder_name": FEEDERS.get(session.get("feeder"), [None])[0] if session.get("feeder") in FEEDERS else None,
+            "section": session.get("section"),
+            "state": state or "IDLE",
+            "cleared_count": len(session.get("cleared", [])),
+            "total_count": len(roster),
+            "pending_names": [n for n in roster if n not in session.get("cleared", [])],
+        }
+        return personality.status_answer(
+            sq_kind, state or "IDLE", language_code=language_code,
+            permit_info=info, viewer_role=viewer_role,
+        )
 
     # Non-LC personality intents only run when NO strict LC/negation/return/clear/crew cue exists.
     # They never modify permit state or crew confirmations.
@@ -345,7 +457,7 @@ def blocked_reason_code(action, heard="", before="IDLE", after="IDLE", language_
         return "WRONG_CREW"
     if action == "duplicate_confirmation":
         return "DUPLICATE_CONFIRMATION"
-    if action and action.startswith("personality_"):
+    if action and (action.startswith("personality_") or action == "status_query"):
         return None
     if action == "cancelled" or action == "prism_blocked:negation_or_cancel":
         return "NEGATION_OR_CANCEL"

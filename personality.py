@@ -432,6 +432,206 @@ def sorry_reply(reason_key: str, language_code: str = "te-IN", opener_index: int
 
 
 # ---------------------------------------------------------------------------
+# Deterministic read-only status-query & return-policy guidance answers
+# ---------------------------------------------------------------------------
+
+def _feeder_display(feeder_id: int | None, feeder_name: str | None) -> str:
+    if feeder_id is None and not feeder_name:
+        return "—"
+    if feeder_name:
+        nice = str(feeder_name).capitalize()
+        return f"{nice} (Feeder #{feeder_id})" if feeder_id is not None else nice
+    return f"Feeder #{feeder_id}"
+
+
+def return_policy_answer(
+    state: str,
+    language_code: str = "te-IN",
+    permit_id: int | str | None = None,
+    returned_at: str | None = None,
+) -> str:
+    """Clear guidance on returning an LC while work is in progress (never mutates state)."""
+    lang = _lang_key(language_code)
+    if lang == "hi-IN":
+        base = (
+            "नहीं सर, काम चलते समय या कर्मचारी लाइन पर रहते समय LC कभी वापस नहीं की जा सकती। "
+            "काम पूरी तरह रोकने के बाद ही वापसी शुरू करें, और हर नियुक्त कर्मचारी द्वारा लाइन से दूर होने की पुष्टि करने के बाद ही वापसी पूरी होती है।"
+        )
+        if state == "RETURNED" and permit_id is not None:
+            when = f" ({returned_at})" if returned_at else ""
+            return f"{base} वर्तमान स्थिति: परमिट #{permit_id} पहले ही वापस हो चुका है{when} — उस परमिट पर काम जारी न रखें।"
+        return base
+    if lang == "en-IN":
+        base = (
+            "No sir, you must never return an LC while work is still in progress or crew are on the line. "
+            "Request LC return only after work stops, and return completes only after every assigned crew member individually confirms they are off the line."
+        )
+        if state == "RETURNED" and permit_id is not None:
+            when = f" ({returned_at})" if returned_at else ""
+            return f"{base} Current status: Permit #{permit_id} is already RETURNED{when} — do not continue work on that permit."
+        return base
+    base = (
+        "కాదు సార్, పని జరుగుతున్నప్పుడు లేదా సిబ్బంది లైన్‌పై ఉన్నప్పుడు LC ఎప్పుడూ రిటర్న్ చేయకూడదు. "
+        "పని పూర్తిగా ఆపిన తర్వాతే రిటర్న్ అభ్యర్థించాలి; assigned సిబ్బంది అందరూ లైన్ నుండి దిగామని విడివిడిగా నిర్ధారించిన తర్వాతే రిటర్న్ పూర్తవుతుంది."
+    )
+    if state == "RETURNED" and permit_id is not None:
+        when = f" ({returned_at})" if returned_at else ""
+        return f"{base} ప్రస్తుత స్థితి: పర్మిట్ #{permit_id} ఇప్పటికే రిటర్న్ అయింది{when} — ఆ పర్మిట్‌పై పని కొనసాగించవద్దు."
+    return base
+
+
+def status_answer(
+    query_kind: str,
+    state: str,
+    language_code: str = "te-IN",
+    permit_info: dict | None = None,
+    viewer_role: str = "lineman",
+) -> str:
+    """Build a deterministic status answer from actual permit facts.
+
+    Safety rule: 'can_i_work' answers YES ONLY when state == 'ACTIVE'; every other
+    state answers an explicit NO with the reason. Preserves crew privacy: only
+    lineman/operator callers receive pending crew names.
+    """
+    lang = _lang_key(language_code)
+    info = permit_info or {}
+    pid = info.get("id")
+    feeder = _feeder_display(info.get("feeder_id"), info.get("feeder_name"))
+    pole = info.get("section")
+    pole_txt = f"Pole {pole}" if pole is not None else "—"
+    approved_at = info.get("approved_at") or ""
+    returned_at = info.get("returned_at") or ""
+    cleared_count = int(info.get("cleared_count", 0))
+    total_count = int(info.get("total_count", 0))
+    pending_names = list(info.get("pending_names") or []) if viewer_role in ("lineman", "operator") else []
+    own_confirmed = info.get("own_confirmed")
+
+    if query_kind == "return_policy":
+        return return_policy_answer(state, lang, pid, returned_at or None)
+
+    is_work_q = query_kind == "can_i_work"
+
+    if state == "IDLE":
+        if lang == "hi-IN":
+            prefix = "नहीं सर — अभी कोई सक्रिय LC परमिट नहीं है, इसलिए काम शुरू न करें।" if is_work_q else "अभी कोई सक्रिय LC परमिट नहीं है।"
+            return f"{prefix} नया अनुरोध शुरू करने के लिए फीडर और पोल नंबर बोलें।"
+        if lang == "en-IN":
+            prefix = "No — there is no active LC permit, so do not start work." if is_work_q else "There is no active LC permit right now."
+            return f"{prefix} Say the feeder and pole number to raise a new LC request."
+        prefix = "కాదు సార్ — ప్రస్తుతం యాక్టివ్ LC పర్మిట్ లేదు, కాబట్టి పని ప్రారంభించవద్దు." if is_work_q else "ప్రస్తుతం యాక్టివ్ LC పర్మిట్ లేదు."
+        return f"{prefix} కొత్త LC అభ్యర్థన కోసం ఫీడర్ మరియు పోల్ నంబర్ చెప్పండి."
+
+    if state == "READBACK":
+        if lang == "hi-IN":
+            prefix = f"नहीं सर — अभी काम शुरू न करें। " if is_work_q else ""
+            return f"{prefix}परमिट #{pid} ({feeder}, पोल {pole}) आपके रीड-बैक की प्रतीक्षा में है। कृपया फीडर और पोल नंबर दोबारा बोलें।"
+        if lang == "en-IN":
+            prefix = "No — do not start work yet. " if is_work_q else ""
+            return f"{prefix}Permit #{pid} ({feeder}, {pole_txt}) is waiting for your exact read-back confirmation. Please repeat the feeder and pole number."
+        prefix = "కాదు సార్ — ఇంకా పని ప్రారంభించవద్దు. " if is_work_q else ""
+        return f"{prefix}పర్మిట్ #{pid} ({feeder}, పోల్ {pole}) మీ రీడ్-బ్యాక్ నిర్ధారణ కోసం వేచి ఉంది. ఫీడర్ మరియు పోల్ నంబర్ మళ్ళీ చెప్పండి."
+
+    if state == "APPROVAL":
+        if lang == "hi-IN":
+            return (
+                f"नहीं सर — अभी काम शुरू न करें। परमिट #{pid} ({feeder}, पोल {pole}) "
+                f"ऑपरेटर की अनुमति की प्रतीक्षा में है। LC अभी स्वीकृत नहीं हुई है।"
+            )
+        if lang == "en-IN":
+            return (
+                f"No — do not start work yet. Permit #{pid} ({feeder}, {pole_txt}) "
+                f"is waiting for explicit operator approval. It is not approved yet."
+            )
+        return (
+            f"కాదు సార్ — ఇంకా పని ప్రారంభించవద్దు. పర్మిట్ #{pid} ({feeder}, పోల్ {pole}) "
+            f"ఆపరేటర్ అనుమతి కోసం వేచి ఉంది. LC ఇంకా ఆమోదించబడలేదు."
+        )
+
+    if state == "ACTIVE":
+        time_note_en = f" at {approved_at}" if approved_at else ""
+        time_note_hi = f" ({approved_at})" if approved_at else ""
+        time_note_te = f" ({approved_at})" if approved_at else ""
+        if lang == "hi-IN":
+            lead = "हाँ सर, " if is_work_q else ""
+            return (
+                f"{lead}परमिट #{pid} स्वीकृत (ACTIVE) है — {feeder}, पोल {pole}{time_note_hi}। "
+                f"आधिकारिक प्रक्रिया के अनुसार टेस्टिंग और अर्थिंग पूरी करके, उचित सुरक्षा सावधानियों के साथ काम आगे बढ़ा सकते हैं।"
+            )
+        if lang == "en-IN":
+            lead = "Yes, " if is_work_q else ""
+            return (
+                f"{lead}Permit #{pid} is approved (ACTIVE) for {feeder}, {pole_txt}{time_note_en}. "
+                f"Proceed only with proper safety precautions — testing and earthing as per official utility procedure."
+            )
+        lead = "అవును సార్, " if is_work_q else ""
+        return (
+            f"{lead}పర్మిట్ #{pid} ఆమోదించబడింది (ACTIVE) — {feeder}, పోల్ {pole}{time_note_te}. "
+            f"అధికారిక విధానం ప్రకారం టెస్టింగ్ మరియు ఎర్తింగ్ పూర్తి చేసి, సరైన భద్రతా జాగ్రత్తలతో పని ప్రారంభించవచ్చు."
+        )
+
+    if state == "RETURNING":
+        if viewer_role in ("lineman", "operator") and pending_names:
+            pending_en = f" Pending crew: {', '.join(pending_names)}."
+            pending_hi = f" बाकी कर्मचारी: {', '.join(pending_names)}।"
+            pending_te = f" ఇంకా పెండింగ్: {', '.join(pending_names)}."
+        elif viewer_role == "crew" and own_confirmed is not None:
+            pending_en = " Your confirmation is already recorded." if own_confirmed else " Your own confirmation is still pending."
+            pending_hi = " आपकी पुष्टि दर्ज है।" if own_confirmed else " आपकी पुष्टि अभी बाकी है।"
+            pending_te = " మీ నిర్ధారణ నమోదైంది." if own_confirmed else " మీ నిర్ధారణ ఇంకా పెండింగ్‌లో ఉంది."
+        else:
+            pending_en = pending_hi = pending_te = ""
+        if lang == "hi-IN":
+            lead = "नहीं सर — काम शुरू या जारी न रखें। " if is_work_q else ""
+            return (
+                f"{lead}परमिट #{pid} ({feeder}, पोल {pole}) अभी वापस नहीं हुई है (RETURNING) — "
+                f"पुष्टि: {cleared_count}/{total_count}।{pending_hi} लाइन चार्ज न करें।"
+            )
+        if lang == "en-IN":
+            lead = "No — do not start or continue work. " if is_work_q else ""
+            return (
+                f"{lead}Permit #{pid} ({feeder}, {pole_txt}) is NOT returned yet (RETURNING) — "
+                f"crew confirmed: {cleared_count}/{total_count}.{pending_en} Do not charge the line."
+            )
+        lead = "కాదు సార్ — పని ప్రారంభించవద్దు లేదా కొనసాగించవద్దు. " if is_work_q else ""
+        return (
+            f"{lead}పర్మిట్ #{pid} ({feeder}, పోల్ {pole}) ఇంకా రిటర్న్ కాలేదు (RETURNING) — "
+            f"నిర్ధారణలు: {cleared_count}/{total_count}.{pending_te} లైన్ ఛార్జ్ చేయవద్దు."
+        )
+
+    if state == "RETURNED":
+        when_en = f" at {returned_at}" if returned_at else ""
+        when_hi = f" ({returned_at})" if returned_at else ""
+        when_te = f" ({returned_at})" if returned_at else ""
+        if lang == "hi-IN":
+            lead = "नहीं सर — " if is_work_q else ""
+            return (
+                f"{lead}परमिट #{pid} ({feeder}, पोल {pole}) सुरक्षित रूप से वापस हो चुका है (RETURNED){when_hi}। "
+                f"उस परमिट पर काम जारी नहीं रखना चाहिए; दोबारा काम के लिए नया LC अनुरोध करें।"
+            )
+        if lang == "en-IN":
+            lead = "No — " if is_work_q else ""
+            return (
+                f"{lead}Permit #{pid} ({feeder}, {pole_txt}) has already been RETURNED safely{when_en}. "
+                f"Work must not continue on that permit. Raise a new LC request if more work is needed."
+            )
+        lead = "కాదు సార్ — " if is_work_q else ""
+        return (
+            f"{lead}పర్మిట్ #{pid} ({feeder}, పోల్ {pole}) ఇప్పటికే సురక్షితంగా రిటర్న్ అయింది (RETURNED){when_te}. "
+            f"ఆ పర్మిట్‌పై పని కొనసాగించకూడదు; మళ్ళీ పని కావాలంటే కొత్త LC అభ్యర్థన పెట్టండి."
+        )
+
+    # Fallback for terminal blocked states (REJECTED/MISMATCH/CANCELLED) or unknown
+    if lang == "hi-IN":
+        lead = "नहीं सर — अभी काम शुरू न करें। " if is_work_q else ""
+        return f"{lead}वर्तमान स्थिति: {state}। नया LC अनुरोध करने के लिए फीडर और पोल नंबर स्पष्ट बोलें।"
+    if lang == "en-IN":
+        lead = "No — do not start work. " if is_work_q else ""
+        return f"{lead}Current permit state: {state}. Share feeder and pole number to raise a new LC request."
+    lead = "కాదు సార్ — పని ప్రారంభించవద్దు. " if is_work_q else ""
+    return f"{lead}ప్రస్తుత స్థితి: {state}. కొత్త LC అభ్యర్థన కోసం ఫీడర్ మరియు పోల్ నంబర్ స్పష్టంగా చెప్పండి."
+
+
+# ---------------------------------------------------------------------------
 # Intent classification (deterministic, called ONLY safely after LC checks)
 # ---------------------------------------------------------------------------
 

@@ -15,8 +15,8 @@
 
 | # | Sarvam product | Role in LC Kavach | Model / endpoint | Where used |
 | --- | --- | --- | --- | --- |
-| 1 | **Saaras v4** | Speech-to-text for Telugu, Hindi & code-mixed speech | `saaras:v4` (`mode=codemix`) | `app.py` (`/voice`) |
-| 2 | **Bulbul v4 Flash** | Text-to-speech replies for Telugu & Hindi | `bulbul:v4-flash` | `app.py` (`/voice`) |
+| 1 | **Saaras v4** | Speech-to-text for Telugu, Hindi, English & code-mixed speech | `saaras:v4` (`mode=codemix`) | `app.py` (`/voice`) |
+| 2 | **Bulbul v4 Flash** | Text-to-speech replies for Telugu, Hindi & English (`en-IN`, live audio check pending) | `bulbul:v4-flash` | `app.py` (`/voice`) |
 | 3 | **Sarvam-105B** | Structured LC request extraction (advisory) + optional operator AI summary (disabled by default) | `sarvam-105b` | `extraction.py`, `operator_summary.py`, `check_sarvam.py` |
 | 4 | **Token Factory** | India-hosted inference platform serving Sarvam-105B and Sarvam Prism (same `SARVAM_API_KEY` and credits) | `POST /v2/chat/completions`, `POST /v2/systemone` | `extraction.py`, `operator_summary.py`, `prism_check.py`, `check_sarvam.py` |
 | 5 | **Mayura v1** | Operator-only advisory manual text translation (disabled by default) | `mayura:v1` (`POST /translate`) | `translation.py`, `app.py` (`/api/operator/translate`) |
@@ -110,13 +110,13 @@ Questions, negations, silence and unclear speech must not be treated as positive
 | Workflow and safety rules | Deterministic Python state machine (`rules.py`) |
 | Persistence | SQLite, transactional updates and append-only audit events |
 | Authentication | PIN login, salted scrypt hashes, hashed session tokens and role checks |
-| Speech-to-text | Sarvam Saaras v4, code-mixed mode, Telugu or Hindi locale |
+| Speech-to-text | Sarvam Saaras v4, code-mixed mode, Telugu (`te-IN`), Hindi (`hi-IN`), or English (`en-IN`) locale |
 | Inference platform | Sarvam Token Factory (India-hosted GPU inference serving Sarvam-105B via `POST /v2/chat/completions`; same API key and credits) |
 | Structured request extraction | Sarvam-105B via Token Factory Chat Completions V2 (`POST /v2/chat/completions`) |
 | Operator workflow summary | Sarvam-105B via Token Factory Chat Completions V2 (`POST /v2/chat/completions`), advisory-only and disabled by default |
 | Operator text translation | Sarvam Mayura v1, advisory-only and disabled by default |
 | Operator document cross-check | Sarvam Document AI (`sarvam-vision-v1`), advisory-only and disabled by default |
-| Text-to-speech | Sarvam Bulbul v4 Flash (Telugu and Hindi voices) |
+| Text-to-speech | Sarvam Bulbul v4 Flash (Telugu, Hindi, and English `en-IN` voices) |
 | Browser UI | HTML, CSS and JavaScript under `static/` |
 | Tests | pytest, FastAPI TestClient and mocked provider tests |
 
@@ -124,8 +124,8 @@ Questions, negations, silence and unclear speech must not be treated as positive
 
 The current defaults documented and exercised by the project are:
 
-- **Speech-to-text:** `saaras:v4`, `mode=codemix`, with `language_code=te-IN` or `hi-IN` selected for Telugu or Hindi input.
-- **Text-to-speech:** `bulbul:v4-flash`, with `language_code=te-IN` or `hi-IN`. The documented Telugu speaker default is `kavitha_te_conversation`; the Hindi speaker default is `aparna_hi_customer`.
+- **Speech-to-text:** `saaras:v4`, `mode=codemix`, with `language_code=te-IN`, `hi-IN`, or `en-IN` selected for Telugu, Hindi, or English (India) input.
+- **Text-to-speech:** `bulbul:v4-flash`, with `language_code=te-IN`, `hi-IN`, or `en-IN`. The documented Telugu speaker default is `kavitha_te_conversation`; Hindi is `aparna_hi_customer`; English (`en-IN`) is `simran_en_customer` (mocked-tested; live audio check pending).
 - **Structured extraction & operator AI summary:** `sarvam-105b` served through **Sarvam Token Factory** Chat Completions V2 (`POST /v2/chat/completions`, SDK `client.chat.completions_v2`). Uses the same `SARVAM_API_KEY` and credits; no separate Token Factory key is needed.
 - **Sarvam Prism advisory ambiguity/negation check:** `sarvam-prism` via Token Factory Decisions API (`POST /v2/systemone`, SDK `client.decisions.create`). Flag-gated with `LC_PRISM_ENABLED=off` by default in code (enabled by the owner on Render for the demo); can only block, never approve/confirm/return.
 - **Translation:** `mayura:v1` through the Sarvam text-translation API, exposed in the authenticated operator dashboard as an advisory translation tool.
@@ -235,6 +235,9 @@ RATE_TRANSLATE_PER_MIN=10
 # Hindi Bulbul v4 Flash voice (used when Hindi is selected in the field UI).
 TTS_HI_SPEAKER=aparna_hi_customer
 
+# English Bulbul v4 Flash voice (used when English (India) is selected in the field UI).
+TTS_EN_SPEAKER=simran_en_customer
+
 # Operator AI summary (Sarvam-105B). Keep disabled until explicitly enabled.
 LC_OPERATOR_AI_SUMMARY_ENABLED=off
 RATE_OPERATOR_AI_SUMMARY_PER_MIN=3
@@ -268,6 +271,7 @@ Optional settings documented by the application include:
 | `TTS_MODEL` | Override the default TTS model (`bulbul:v4-flash`) |
 | `TTS_SPEAKER` | Override the default Telugu TTS speaker (`kavitha_te_conversation`) |
 | `TTS_HI_SPEAKER` | Override the default Hindi TTS speaker (`aparna_hi_customer`) |
+| `TTS_EN_SPEAKER` | Override the default English (`en-IN`) TTS speaker (`simran_en_customer`) |
 | `EXTRACTION` | Set to `off` to disable 105B extraction and use deterministic rules only |
 | `LC_OPERATOR_AI_SUMMARY_ENABLED` | Set to `on` to enable operator-only Sarvam-105B AI summary; defaults to `off` |
 | `RATE_OPERATOR_AI_SUMMARY_PER_MIN` | Operator AI summary requests per minute per session token; defaults to `3` |
@@ -329,7 +333,7 @@ Run the complete suite:
 python -m pytest -v
 ```
 
-A Windows run (Python 3.13.5, `.venv`) on **27 December 2026** completed with **`455 passed, 0 failed, 0 skipped, 1 warning`** in `189.80s` (the single warning is a pre-existing `StarletteDeprecationWarning` for `httpx`/`httpx2`). This is a recorded run, not a guarantee for every machine or later revision. Always rerun the suite after changing code.
+A Windows run (Python 3.13.5, `.venv`) on **27 December 2026** completed with **`540 passed, 0 failed, 0 skipped, 1 warning`** (`455` existing + `85` new status-query/`en-IN` tests; the single warning is a pre-existing `StarletteDeprecationWarning` for `httpx`/`httpx2`). This is a recorded run, not a guarantee for every machine or later revision. Always rerun the suite after changing code.
 
 Useful focused commands:
 
@@ -372,10 +376,10 @@ The owner reported **6/6 live cases passed** on 25 December 2026:
 ### Live STT and TTS checks
 
 The project owner has manually tested both Telugu and Hindi voice support and confirmed that they work:
-- Saaras v4 speech-to-text is configured for Telugu (`te-IN`) and Hindi (`hi-IN`) in code-mixed mode.
-- Bulbul v4 Flash text-to-speech supports Telugu and Hindi, using the configured locale and speaker for each language.
-- Hindi voice interaction has been tested live by the project owner, including the application's voice response.
-- The Hindi request flow retains the same read-back, mismatch handling, operator approval and individual crew-confirmation gates as the other supported voice paths.
+- Saaras v4 speech-to-text is configured for Telugu (`te-IN`), Hindi (`hi-IN`), and English (`en-IN`) in code-mixed mode.
+- Bulbul v4 Flash text-to-speech supports Telugu (`kavitha_te_conversation`), Hindi (`aparna_hi_customer`), and English (`en-IN`, default `simran_en_customer`).
+- **Live verification status by language:** Telugu (`te-IN`) and Hindi (`hi-IN`) voice interactions have been live-tested by the project owner. English (`en-IN`) is fully selectable end-to-end and verified with mocked provider tests, with live English audio verification still pending.
+- All three languages retain the exact same read-back, mismatch handling, operator approval, read-only status-query answers, and individual crew-confirmation gates. Switching language mid-workflow changes reply language only, never permit state.
 
 ### Live Mayura translation check
 
@@ -486,10 +490,11 @@ Known limitations include no HTTPS in the local development setup, in-memory rat
 - Sarvam Document AI (`sarvam-vision-v1`) operator-only advisory cross-check (`document_ai.py`, `test_document_ai.py`), with synthetic matching/mismatched sample PDFs, `MATCH`/`BLOCKED` verdicts, advisory-only state safety, and `content=not_stored` auditing; disabled by default (`LC_DOCUMENT_AI_ENABLED=off`). Live verification with generated English synthetic 1-page PDFs completed on 26 December 2026 (`MATCH` at 92%–98% confidence; mismatched sample via UI `BLOCKED` in about 7 s, state unchanged). Scanned photos, handwriting, multi-page PDFs, and Telugu/Hindi/code-mixed documents have not yet been live-tested.
 - Individual crew self-confirmation and return workflow.
 - Phase 11 security and reliability hardening (`test_phase11_security.py`, `docs/PHASE_11_*.md`): `HttpOnly; SameSite=Strict` cookies, `X-CSRF-Token` double-submit CSRF, security headers, CSV formula neutralization, PDF escaping, timeouts, and Bandit/Gitleaks reviews.
-- Automated Windows test run (Python 3.13.5, 27 December 2026): **`455 passed, 0 failed, 0 skipped, 1 warning`** in `189.80s`.
+- Automated Windows test run (Python 3.13.5, 27 December 2026): **`540 passed, 0 failed, 0 skipped, 1 warning`** (`test_status_queries.py` covers all 6 states × 3 languages, exact owner phrases, crew privacy, and mocked `en-IN` STT/TTS).
 - Stranger-test voice personality (`personality.py`, `test_personality.py`), informed by first-time usability feedback from **a substation colleague** (27 December 2026): uses **existing models only** (Saaras v4, Sarvam-105B, Bulbul v4 Flash + reviewed deterministic Telugu/Hindi/English templates — zero LLM-generated safety wording, never changes LC state). Includes full/repeat-short identity responses, warm greeting, 6 varied non-repeating LC-only polite refusals with escalation (1–2 full, 3–4 shorter, 5+ firm) and reset on LC action or identity ask, electrical how-to safety redirect, calm abuse/bypass refusal, encouraging read-back / congratulations on approval / well-done on `RETURNED` (with tasteful mute-controlled Web Audio applause & reduced-motion confetti), and varied sorry-with-reason replies for every blocked outcome. Non-LC chatter stores only safe `personality_*` categories (`transcript=None`, `content=not_stored`).
 - Positive-only crew-clear allowlist and Telugu/Hindi script return phrases (`test_crew_clear_negation.py`), ensuring negated or questioned confirmations never count as cleared and Devanagari punctuation (`।`/`॥`) negations fail closed across all states.
 - Sarvam Prism (`sarvam-prism` via Token Factory Decisions API `POST /v2/systemone`, `prism_check.py`, `test_prism_check.py`) advisory ambiguity/negation second-check; `LC_PRISM_ENABLED=off` by default in code and enabled by owner on Render for demo. Can only block (never approve/confirm/return); deterministic rules remain authoritative; audit logs verdict and coarse probability bands (`content=not_stored`). Live-verified by the project owner on 27 December 2026 on 4 synthetic voice cases (clear Telugu issued/returned; Telugu negation, ambiguous `"LC kavali"`, and Hindi negation blocked with accurate reasons, state `IDLE`).
+- Read-only status-query & return-policy answers (`classify_status_query` in `rules.py`, `personality.status_answer` / `return_policy_answer`, `test_status_queries.py`): Telugu, Hindi, English, and Saaras code-mix questions (including `"LCI return అయిందా?"`, `"నేను ఇప్పుడు work చేసుకోవచ్చా? LC request approve అయిందా?"`, and `"work నడుస్తున్నప్పుడు LC return చేయొచ్చా?"`) answer from authoritative permit facts without mutating state or counting as small-talk refusals; `"can I work"` answers YES **only** in `ACTIVE` and NO in every other state; pending crew names are shown to lineman/operator only (never leaked to crew accounts); crew confirmation questions and negations still fail closed. English (`en-IN`) is now selectable alongside Telugu and Hindi in `#voice-language` (persisted per user in `localStorage`, default speaker `simran_en_customer`; live English audio check pending).
 - Limited live Sarvam 105B, STT, TTS, Mayura, AI summary, synthetic Document AI, and Sarvam Prism acceptance checks.
 
 ### Remaining / future work
