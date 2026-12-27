@@ -27,6 +27,49 @@ Hindi voice and Mayura translation have both been manually tested live by the pr
 
 > **Safety notice:** LC Kavach is a hackathon/research prototype using synthetic feeder, pole and crew data. It is not an electrical safety system and must not replace approved utility procedures. It does not connect to SCADA or utility infrastructure and cannot switch, isolate, test, earth, energize or certify any equipment as safe.
 
+## Screenshots
+
+Captured on **27 December 2026** from the current local build against an isolated synthetic SQLite database (no real utility data, credentials, PINs, or browser chrome). Optional feature flags were enabled locally for the Document AI capture (`LC_DOCUMENT_AI_ENABLED=on`, `LC_PRISM_ENABLED=on`); optional flags default to `off` in code.
+
+### Field dashboard & login (desktop)
+
+![LC Kavach Field Dashboard on desktop showing operator approval banner, live ACTIVE permit status, crew confirmations, Telugu voice assistant, and 3-column synthetic feeder status board](docs/images/field-dashboard-desktop.png)
+
+*Field dashboard — Lineman (`1366×1046`, `ACTIVE` permit):* Persistent operator approval confirmation with safety boundary line, live permit details, individual crew confirmation chips, Telugu/Hindi voice assistant, **3-across synthetic Feeder Status board**, and **`Switch role: Operator`** header navigation.
+
+![LC Kavach Field sign-in screen showing FIELD ACCESS badge, empty PIN field, judges demo note, and Operator sign in button](docs/images/login-role-switch.png)
+
+*Role sign-in (`1280×720`, signed out):* Consistent **`FIELD ACCESS`** branding, empty PIN field, private-PIN judges note, and clickable **`Operator sign in →`** button (demo role switching still requires sign-in — no URL typing needed).
+
+### Operator Console & live Sarvam Document AI cross-check (desktop)
+
+![LC Kavach Operator Permit command center showing 9 horizontal tabs, Switch role: Field link, metric cards, ACTIVE latest permit with Prism check enabled, and pending crew confirmations](docs/images/operator-console-desktop.png)
+
+*Operator Console — Overview (`1366×768`, `ACTIVE` permit):* **`Switch role: Field`** button, all 9 horizontal operator tabs, summary metrics, `Latest permit` card (with advisory Prism status enabled), and per-crew confirmation tracker.
+
+![LC Kavach Document AI cross-check showing a live sarvam-vision-v1 BLOCKED verdict comparing a synthetic mismatched PDF against Permit #1 Mango Feeder #2 Pole 5](docs/images/document-ai-cross-check.png)
+
+*Document AI cross-check (`1366×960`, live `sarvam-vision-v1`):* Uploading the built-in synthetic mismatched 1-page English PDF against `Permit #1` (`Mango #2, Pole 5, ACTIVE`) produced **`Verdict: BLOCKED`** with field-level `MISMATCH` (`97%` Feeder, `98%` Pole/Section), `MATCH` (`98%` Date), and `ADVISORY` results — without changing permit state or storing uploaded document content.
+
+### Compact mobile experience (`375×812`)
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/images/field-dashboard-mobile.png" width="250" alt="Lineman mobile view at 375x812 showing compact header, ACTIVE approval banner, language selector, and full Tap to talk microphone button above the fold"><br>
+      <sub><b>Field mobile (`ACTIVE`)</b><br>Compact single-row controls, approval banner with safety line, language selector, and full <b>Tap to talk</b> mic above the fold.</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/images/operator-mobile-bottom-nav.png" width="250" alt="Operator mobile Overview at 375x812 with fixed bottom navigation bar showing Overview, Permits, Feeders, and More"><br>
+      <sub><b>Operator mobile — Overview</b><br><b>Switch role: Field</b> header button plus fixed bottom nav (<b>Overview · Permits · Feeders · More</b>).</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/images/operator-mobile-more-sheet.png" width="250" alt="Operator mobile More bottom drawer listing Audit log, Reports, Account management, Mayura translation, AI summary, and Document AI with descriptions"><br>
+      <sub><b>Operator mobile — More drawer</b><br>One-tap access to <b>Audit log</b>, <b>Reports</b>, <b>Account management</b>, <b>Mayura</b>, <b>AI summary</b>, and <b>Document AI</b>.</sub>
+    </td>
+  </tr>
+</table>
+
 ## 1. What LC Kavach is
 
 LC Kavach helps demonstrate a safer communication workflow around an LC permit by requiring clear, matching information and explicit human actions at each stage.
@@ -477,14 +520,14 @@ Historical Phase 4.4–9 notes are in [Phases 4.4–9 status](docs/PHASES_4_4_TO
 
 Use only synthetic data.
 
-1. Open the app (live demo or local server) — no URL typing is needed to switch between roles. Sign in as **Demo Lineman** on the Field sign-in page (`FIELD ACCESS`).
+1. Open the app (live demo or local server) — no URL typing is needed to switch between roles (see [Screenshots](#screenshots)). Sign in as **Demo Lineman** on the Field sign-in page (`FIELD ACCESS`; click **Operator sign in →** at any time to reach Operator sign-in).
 2. Say a request such as `Feeder number 2 pole 5 ki LC kavali`.
 3. Read back the exact feeder and pole/section requested by the application.
 4. Click **Switch role: Operator** in the header (or **Operator sign in →** on the Field sign-in page) to open the Operator Console (`OPERATOR ACCESS`; demo role switching still requires sign-in), sign in as **Demo Operator**, and explicitly approve the request.
 5. Click **Switch role: Field** in the header (or **Lineman / Crew sign in →** on the Operator sign-in page) to return to the Field dashboard, sign in as **Demo Lineman**, and initiate the LC return workflow.
 6. Sign in separately as each demo crew member on the Field sign-in page and submit their own confirmation.
 7. Click **Switch role: Operator**, sign in as **Demo Operator**, and inspect the final workflow state and audit sequence. On mobile (`<= 768px`), use the bottom navigation bar (**Overview**, **Permits**, **Feeders**, **More**) — **More** opens the drawer for **Audit log**, **Reports**, **Account management**, **Mayura translation**, **AI summary**, and **Document AI**.
-8. *(Optional, when `LC_DOCUMENT_AI_ENABLED=on`)* Open **Document AI**, download the synthetic matching and mismatched sample PDFs, and run **Check document** to observe advisory `MATCH` and `BLOCKED` verdicts without changing permit state.
+8. *(Optional, when `LC_DOCUMENT_AI_ENABLED=on`)* Open **Document AI**, download the synthetic matching and mismatched sample PDFs, and run **Check document** to observe advisory `MATCH` and `BLOCKED` verdicts without changing permit state (see [Document AI screenshot](#operator-console--live-sarvam-document-ai-cross-check-desktop)).
 9. *(Optional, when `LC_PRISM_ENABLED=on`)* Speak a Telugu negation (`"Feeder 2 pole 5 ki LC vaddu"`), Hindi negation (`"Feeder 2 pole 5 ke liye LC nahi chahiye"`), or ambiguous phrase (`"LC kavali"`) to observe fail-closed blocking (`IDLE`) with distinct reason messages and `prism_check` audit metadata (`content=not_stored`).
 
 Try a wrong feeder, missing pole, ambiguous feeder, question, negation and unclear/silent input. Each must fail closed rather than guess or treat uncertainty as confirmation.
