@@ -10,8 +10,10 @@ from fastapi import Body, Depends, FastAPI, File, Form, HTTPException, Query, Re
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from sarvamai import SarvamAI
+import json
 import extraction
 import prism_check
+import rules
 from auth import AuthError, AuthStore
 from security import Guard, RateLimiter, is_https_request, log_document_ai_error, log_operator_summary_error, log_provider_error, setting, wav_problem
 
@@ -165,18 +167,16 @@ def request_gate(sarvam, token, heard):
             if reason is None and prism_check.is_enabled():
                 if limiter.allow(("prism", token), setting("RATE_PRISM_PER_MIN", 20)):
                     prism_veto, prism_detail = prism_check.check_request(sarvam, heard)
-                    if prism_veto:
-                        result = (prism_veto, prism_detail)
-                    else:
-                        result = (None, found.model_dump_json())
+                    result = (prism_veto, found.model_dump_json(), prism_detail)
                 else:
-                    result = (None, found.model_dump_json())
+                    rl_detail = prism_check._safe_audit("rate_limited")
+                    result = (None, found.model_dump_json(), rl_detail)
             else:
                 result = (f"extraction_blocked:{reason}" if reason else None, found.model_dump_json())
         except extraction.ExtractionError as e:
             log_provider_error("extraction", e)
             result = (f"extraction_blocked:{e.reason}", None)
-    return lambda: (result[0], result[1])
+    return lambda: result
 
 
 @app.post("/voice")
@@ -209,11 +209,37 @@ def voice(audio: UploadFile = File(...), language_code: str = Form("te-IN"),
         log_provider_error("speech_to_text", e)
         store.note_as(token, "speech_to_text_failed")
         raise HTTPException(502, SPEECH_DOWN)
+    reason_code = None
+    prism_status = "flag_off" if not prism_check.is_enabled() else "not_run"
     if heard:
+        db_pre = store._connect()
+        try:
+            pre_event_id = db_pre.execute("SELECT COALESCE(MAX(id),0) FROM events").fetchone()[0]
+        finally:
+            db_pre.close()
         reply, state = store.voice_as(token, heard, request_gate(sarvam, token, heard), language_code)
+        db_post = store._connect()
+        try:
+            new_rows = db_post.execute(
+                "SELECT action, from_state, to_state, detail FROM events WHERE id>? ORDER BY id",
+                (pre_event_id,),
+            ).fetchall()
+        finally:
+            db_post.close()
+        for ev_action, ev_from, ev_to, ev_detail in new_rows:
+            if ev_action == "prism_check" and ev_detail:
+                try:
+                    prism_status = json.loads(ev_detail).get("verdict", prism_status)
+                except ValueError:
+                    pass
+            else:
+                code = rules.blocked_reason_code(ev_action, heard, ev_from, ev_to, language_code)
+                if code:
+                    reason_code = code
     else:
         store.note_as(token, "no_speech")
         reply, state = ("आवाज़ सुनाई नहीं दी। कृपया दोबारा बोलें।" if language_code == "hi-IN" else "వినపడలేదు. మళ్ళీ చెప్పండి."), store.status()["state"]
+        reason_code = "UNCLEAR_OR_SILENCE"
     try:  # the change is already saved, so a speech failure must not hide it
         audio_out = sarvam.text_to_speech.convert(
             text=reply[:1000], language_code=language_code,
@@ -222,7 +248,14 @@ def voice(audio: UploadFile = File(...), language_code: str = Form("te-IN"),
     except Exception as e:
         log_provider_error("text_to_speech", e)
         audio_out = None
-    return {"transcript": heard, "reply": reply, "state": state, "audio": audio_out}
+    return {
+        "transcript": heard,
+        "reply": reply,
+        "state": state,
+        "audio": audio_out,
+        "reason_code": reason_code,
+        "prism_status": prism_status,
+    }
 
 
 @app.get("/operator")

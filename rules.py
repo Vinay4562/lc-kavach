@@ -9,7 +9,11 @@ NUMBERS = {
     "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5,
     "छह": 6, "छः": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10,
 }
-NEGATIONS = {"not", "no", "కాదు", "వద్దు", "లేదు", "नहीं", "मत", "ना"}
+NEGATIONS = {
+    "not", "no",
+    "కాదు", "వద్దు", "లేదు", "vaddu", "vaddhu", "kadu", "kaadu", "ledu",
+    "नहीं", "मत", "ना", "nahi", "nahin", "nhi", "mat",
+}
 CREW = {
     "Ramesh": ["ramesh", "రమేష్", "रमेश"],
     "Suresh": ["suresh", "సురేష్", "सुरेश"],
@@ -32,6 +36,10 @@ HI = {
     "readback_ok": "विवरण मेल खाते हैं। अनुरोध ऑपरेटर की अनुमति के लिए भेजा गया है। LC अभी जारी नहीं हुई है।",
     "mismatch": "विवरण मेल नहीं खाते। अनुरोध रोक दिया गया है। कृपया शुरुआत से दोबारा बताएं।",
     "missing": "कृपया फीडर और पोल नंबर स्पष्ट रूप से बताएं।",
+    "negation": "आपने कहा कि LC नहीं चाहिए या रद्द करनी है। कोई परमिट नहीं बनाया गया।",
+    "not_request": "यह नया LC अनुरोध नहीं है। कोई परमिट नहीं बनाया गया।",
+    "ambiguous": "अनुरोध अस्पष्ट है। कोई बदलाव नहीं किया गया। कृपया फीडर और पोल नंबर स्पष्ट रूप से दोबारा बताएं।",
+    "silence": "आवाज़ सुनाई नहीं दी। कृपया दोबारा बोलें।",
     "readback": "फीडर {feeder}, पोल {section}। कृपया फीडर और पोल नंबर दोबारा बोलें।",
     "blocked": "अनुरोध की पुष्टि नहीं हो सकी। कोई बदलाव नहीं किया गया। फीडर और पोल नंबर स्पष्ट रूप से दोबारा बताएं।",
 }
@@ -47,6 +55,10 @@ TE = {
     "readback_ok": "సరిపోయింది. ఆపరేటర్ అనుమతి కోసం పంపాను. LC ఇంకా ఇవ్వలేదు.",
     "mismatch": "సరిపోలలేదు. అభ్యర్థన ఆపేశాను. మొదటి నుండి చెప్పండి.",
     "missing": "ఫీడర్ మరియు పోల్ నంబర్ స్పష్టంగా చెప్పండి.",
+    "negation": "మీరు LC అవసరం లేదు లేదా రద్దు అని చెప్పారు. కొత్త పర్మిట్ సృష్టించలేదు.",
+    "not_request": "ఇది కొత్త LC అభ్యర్థన కాదు. కొత్త పర్మిట్ సృష్టించలేదు.",
+    "ambiguous": "అభ్యర్థన స్పష్టంగా లేదు. ఏమీ మారలేదు. దయచేసి ఫీడర్ మరియు పోల్ నంబర్ స్పష్టంగా మళ్ళీ చెప్పండి.",
+    "silence": "వినపడలేదు. మళ్ళీ చెప్పండి.",
     "readback": "ఫీడర్ {feeder}, పోల్ {section}. ఫీడర్ మరియు పోల్ నంబర్ మళ్ళీ చెప్పండి.",
     "blocked": "అభ్యర్థనను నిర్ధారించలేకపోయాను. ఏమీ మారలేదు. ఫీడర్, పోల్ నంబర్ స్పష్టంగా మళ్ళీ చెప్పండి.",
 }
@@ -139,10 +151,64 @@ def handle(session, heard, crew_names=None, language_code="te-IN"):
             return say("readback_ok")
         session.clear()
         return say("mismatch")
-    if feeder is None or section is None or w & (NEGATIONS | GIVING_BACK):
+    if w & (NEGATIONS | CANCEL):
+        return say("negation")
+    if w & GIVING_BACK:
+        return say("not_request")
+    if feeder is None or section is None:
         return say("missing")
     session.update(state="READBACK", feeder=feeder, section=section)
     return say("readback", feeder=feeder, section=section)
+
+
+def veto_reply(veto, heard="", language_code="te-IN"):
+    """Select the localised reply matching the specific blocking layer/reason."""
+    catalog = HI if language_code == "hi-IN" else TE
+    w = set(words(heard or ""))
+    if veto == "prism_blocked:negation_or_cancel":
+        return catalog["negation"]
+    if veto == "prism_blocked:ambiguous":
+        return catalog["ambiguous"]
+    if veto == "extraction_blocked:intent_not_request":
+        if w & (NEGATIONS | CANCEL):
+            return catalog["negation"]
+        return catalog["not_request"]
+    if veto in {"extraction_blocked:disagrees_with_rules", "extraction_blocked:unknown_feeder"}:
+        return catalog["mismatch"]
+    if veto in {"extraction_blocked:ambiguous_fields", "extraction_blocked:missing_feeder", "extraction_blocked:missing_section"}:
+        return catalog["missing"]
+    return catalog["blocked"]
+
+
+def blocked_reason_code(action, heard="", before="IDLE", after="IDLE", language_code="te-IN"):
+    """Map an authoritative event action + utterance to a stable UI/API reason code."""
+    w = set(words(heard or ""))
+    if action == "no_speech":
+        return "UNCLEAR_OR_SILENCE"
+    if action == "cancelled" or action == "prism_blocked:negation_or_cancel":
+        return "NEGATION_OR_CANCEL"
+    if action == "mismatch" or action in {"extraction_blocked:disagrees_with_rules", "extraction_blocked:unknown_feeder"}:
+        return "WRONG_OR_CONFLICTING"
+    if action == "prism_blocked:ambiguous" or action in {"extraction_blocked:ambiguous_fields", "extraction_blocked:missing_feeder", "extraction_blocked:missing_section"}:
+        return "AMBIGUOUS_OR_MISSING"
+    if action == "extraction_blocked:intent_not_request":
+        return "NEGATION_OR_CANCEL" if (w & (NEGATIONS | CANCEL)) else "NOT_A_NEW_REQUEST"
+    if action and action.startswith("extraction_blocked:"):
+        return "UNCLEAR_OR_SILENCE"
+    if action == "blocked":
+        if before == "RETURNING":
+            return "UNCLEAR_OR_SILENCE"
+        if w & (NEGATIONS | CANCEL):
+            return "NEGATION_OR_CANCEL"
+        if w & GIVING_BACK:
+            return "NOT_A_NEW_REQUEST"
+        if "?" in (heard or "") or "？" in (heard or ""):
+            return "UNCLEAR_OR_SILENCE"
+        feeder, section = parse(heard or "")
+        if feeder is None or section is None:
+            return "AMBIGUOUS_OR_MISSING"
+        return "UNCLEAR_OR_SILENCE"
+    return None
 
 
 def decide(session, approve):

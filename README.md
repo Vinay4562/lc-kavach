@@ -22,7 +22,7 @@
 | 5 | **Mayura v1** | Operator-only advisory manual text translation (disabled by default) | `mayura:v1` (`POST /translate`) | `translation.py`, `app.py` (`/api/operator/translate`) |
 | 6 | **Document AI** | Operator-only advisory synthetic permit-form cross-check (disabled by default) | `sarvam-vision-v1` (`/doc-ai/v1/job/*`) | `document_ai.py`, `app.py` (`/api/operator/document-check`) |
 
-*Optional, implemented but not yet live-verified (not counted above):* **Sarvam Prism** (`sarvam-prism` via Token Factory Decisions API `POST /v2/systemone`, `prism_check.py`) — flag-gated advisory ambiguity/negation second-check (`LC_PRISM_ENABLED=off` by default; can only block, never approve; live verification pending).
+*Optional, flag-gated (live SDK probed 27 Dec 2026; full voice UI re-test pending — not counted above):* **Sarvam Prism** (`sarvam-prism` via Token Factory Decisions API `POST /v2/systemone`, `prism_check.py`) — advisory ambiguity/negation second-check (`LC_PRISM_ENABLED=off` by default; can only block, never approve; logs verdict + coarse probability bands with `content=not_stored`).
 
 Hindi voice and Mayura translation have both been manually tested live by the project owner and confirmed working. Document AI live verification with generated English synthetic 1-page PDFs completed on 26 December 2026: the matching sample returned `MATCH` at 92%–98% confidence, and the mismatched sample via the operator browser UI returned `BLOCKED` in about 7 seconds with permit state unchanged and audit `content=not_stored`. Scanned photos, handwriting, multi-page PDFs, and Telugu/Hindi/code-mixed documents have not yet been live-tested.
 

@@ -87,15 +87,20 @@ Official references: [Mayura model](https://docs.sarvam.ai/api/api-guides-tutori
 
 Official references: [Document AI overview](https://docs.sarvam.ai/api-reference-docs/doc-ai/overview), [Document AI Extract](https://docs.sarvam.ai/api-reference-docs/doc-ai/extract), [Document AI pricing](https://docs.sarvam.ai/api/api-guides-tutorials/getting-started/pricing), [SDK overview](https://docs.sarvam.ai/api/getting-started/sdks).
 
-## Sarvam Prism (Decisions API — implemented, flag-gated, live verification pending)
+## Sarvam Prism (Decisions API — flag-gated, live API probed)
 
-- **Status:** Implemented in `prism_check.py`, **disabled by default (`LC_PRISM_ENABLED=off`)**. Not yet live-verified with real audio/transcripts; do **not** claim as a live-verified leaderboard product until the owner enables `LC_PRISM_ENABLED=on` and completes live checks.
+- **Status:** Implemented in `prism_check.py`, **disabled by default (`LC_PRISM_ENABLED=off`)**. Direct SDK probing against `sarvam-prism` on 27 December 2026 confirmed live connectivity (`output_tokens=0`), and full audit/operator visibility is now recorded via `prism_check` events (`verdict`, `amb_band`, `neg_band`, `content=not_stored`). Live browser voice end-to-end verification with the new negation messages and Prism badge is pending owner re-test.
 - **Model / API:** `sarvam-prism` via Token Factory Decisions API (`POST /v2/systemone`, SDK `client.decisions.create`). Shares `SARVAM_API_KEY` and credits.
-- **Purpose:** Advisory ambiguity/negation second opinion on new lineman voice-request transcripts after deterministic rules and Sarvam-105B extraction pass.
+- **Observed live probe (27 December 2026, direct SDK synthetic phrases, `PRISM_THRESHOLD=0.7`):**
+  - `"Feeder number 2 pole 5 ki LC kavali"` → `ambiguous: 0.1196`, `negation_or_cancel: 0.1189` (`clear`).
+  - `"Feeder 2 pole 5 ki LC vaddu"` → `ambiguous: 0.1107`, `negation_or_cancel: 0.6064` (5× higher than clear request; Romanized `vaddu` is now also caught deterministically by `rules.py`).
+  - `"LC kavali"` → `ambiguous: 0.4537`, `negation_or_cancel: 0.0719` (caught deterministically as missing feeder/pole).
+  - `"Feeder 2 pole 5 ke liye LC nahi chahiye"` → `ambiguous: 0.0862`, `negation_or_cancel: 0.9043` (Romanized `nahi` is now also caught deterministically by `rules.py`).
 - **Typed `noul` (yes/no probability `0..1`) questions:**
   - `ambiguous`: detects ambiguity, conflicting feeder/pole values, hesitation, or unclear wording.
   - `negation_or_cancel`: detects negation, refusal, question, cancellation, or returning a permit instead of requesting a new LC.
 - **Safety contract:** Can **only block** (`prism_blocked:ambiguous` / `prism_blocked:negation_or_cancel`); can never approve, confirm read-back, return, or advance state. Any error, timeout, invalid response, rate-limit skip, or disabled flag falls back to the exact existing deterministic + 105B path.
+- **Blocked-reason messages:** Negations/cancellations return a localised negation message (`NEGATION_OR_CANCEL`, matching selected Telugu/Hindi language) instead of asking for feeder/pole again; missing/ambiguous feeder or pole keeps the ask-clearly message (`AMBIGUOUS_OR_MISSING`); mismatches keep mismatch (`WRONG_OR_CONFLICTING`); silence/unclear keeps unclear (`UNCLEAR_OR_SILENCE`).
 - **Config & limits:** `LC_PRISM_ENABLED=off`, `PRISM_THRESHOLD=0.7` (`0.5`–`0.99`), `PRISM_TIMEOUT_SECONDS=8` (`2`–`30` s, `max_retries=0`), `RATE_PRISM_PER_MIN=20`. Official docs state 32,768 tokens/question, 60 s server timeout, ₹4.00 / 1M input tokens, ₹0.00 / 1M output tokens (`output_tokens=0`).
-- **Audit & privacy:** Writes only fixed verdict JSON (`{"provider":"sarvam-prism","verdict":"...","content":"not_stored"}`) on block — no raw transcript, no raw Prism payload, and no probability shown as safety proof.
-- **Limitations:** Automated tests mock `client.decisions.create`. Per SDK documentation, `sarvam-prism` probabilities can vary slightly between identical requests (top answer is stable). Telugu/Hindi/code-mixed accuracy has not yet been live-verified.
+- **Audit & privacy:** Writes append-only `action='prism_check'` with fixed JSON (`{"provider":"sarvam-prism","verdict":"...","amb_band":"low|medium|high","neg_band":"low|medium|high","content":"not_stored"}`) — no raw transcript, no raw Prism payload, and no raw float displayed as safety proof.
+- **Limitations:** Automated tests mock `client.decisions.create`. Per SDK documentation, `sarvam-prism` probabilities can vary slightly between identical requests (top answer is stable). Owner live voice re-test with real microphone audio on Render is still required before counting Prism as fully live-verified end-to-end.

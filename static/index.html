@@ -785,14 +785,22 @@ async function send(chunks){
     $('h').textContent='Heard: '+(j.transcript||'(no speech recognized)');
     $('r').textContent='Reply: '+(j.reply||'');
     const nextState=j.state||prevState;
-    const isBlocked=(!j.transcript)||(nextState==='MISMATCH')||/సరిపోలలేదు|నిర్ధారించలేకపోయాను|స్పష్టంగా లేదు|ప్రశ్నలా|మార్పు చేయలేదు|वजह|स्पष्ट नहीं|पुष्टि नहीं हो सकी|मेल नहीं खाते|कोई बदलाव नहीं/.test(j.reply||'');
-    if(!j.transcript){
-      $('s').textContent='No speech detected — no permit state change.';
-      setBlockedBanner('⛔ Blocked — No speech detected. Permit state unchanged ('+prevState+').');
-      setVoiceState('error','No speech detected — retry clearly');
-    }else if(isBlocked){
-      $('s').textContent='Blocked — no permit advancement.';
-      setBlockedBanner('⛔ Blocked — '+(j.reply||'Request could not be confirmed.')+' · Permit state: '+nextState+'.');
+    const reasonCode=j.reason_code||null;
+    const reasonLabels={
+      NEGATION_OR_CANCEL:'⛔ Negation / Cancelled — No permit created',
+      AMBIGUOUS_OR_MISSING:'⚠️ Missing or Ambiguous Feeder / Pole',
+      WRONG_OR_CONFLICTING:'⛔ Wrong or Conflicting Feeder / Pole',
+      UNCLEAR_OR_SILENCE:'⚠️ Unclear / No Speech Detected',
+      NOT_A_NEW_REQUEST:'⛔ Not a New LC Request — No permit created',
+    };
+    if(!j.transcript||reasonCode==='UNCLEAR_OR_SILENCE'){
+      $('s').textContent=j.transcript?'Blocked — unclear speech.':'No speech detected — no permit state change.';
+      setBlockedBanner((reasonLabels.UNCLEAR_OR_SILENCE)+'. '+(j.reply||'Please repeat clearly.')+' · Permit state: '+nextState+'.');
+      setVoiceState('error','Unclear — retry clearly');
+    }else if(reasonCode){
+      const label=reasonLabels[reasonCode]||'⛔ Blocked — no permit advancement';
+      $('s').textContent='Blocked — '+(reasonCode==='NEGATION_OR_CANCEL'?'negation or cancellation':reasonCode==='WRONG_OR_CONFLICTING'?'mismatch':reasonCode==='NOT_A_NEW_REQUEST'?'not a new request':'check details')+'.';
+      setBlockedBanner(label+'. '+(j.reply||'')+' · Permit state: '+nextState+'.');
       setVoiceState('error','Blocked — check reason above');
     }else{
       setBlockedBanner('');

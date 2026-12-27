@@ -672,18 +672,38 @@ class AuthStore(Store):
 
     def dashboard_as(self, token):
         """Read-only operator dashboard data; never mutates permit or audit state."""
+        import json as _json
+        import os as _os
+        prism_enabled = _os.getenv("LC_PRISM_ENABLED", "off").strip().lower() in {"1", "true", "on", "yes"}
         def work(db, uid, name, role):
+            prism_row = db.execute(
+                "SELECT detail, created_at FROM events WHERE action='prism_check' ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+            latest_prism = None
+            if prism_row and prism_row[0]:
+                try:
+                    parsed = _json.loads(prism_row[0])
+                    latest_prism = {
+                        "verdict": parsed.get("verdict"),
+                        "amb_band": parsed.get("amb_band"),
+                        "neg_band": parsed.get("neg_band"),
+                        "created_at": prism_row[1],
+                    }
+                except ValueError:
+                    latest_prism = None
             permit = db.execute(
                 "SELECT p.id, p.feeder_id, f.name, p.section, p.state, u.name, p.created_at, p.updated_at "
                 "FROM permits p JOIN feeders f ON f.id=p.feeder_id "
                 "JOIN users u ON u.id=p.holder_id ORDER BY p.id DESC LIMIT 1"
             ).fetchone()
             if not permit:
-                return {"permit": None, "crew": [], "audit": []}
+                return {"permit": None, "crew": [], "audit": [],
+                        "prism_enabled": prism_enabled, "latest_prism": latest_prism}
             pid, feeder_id, feeder_name, section, state, holder, created, updated = permit
             crew_rows = db.execute("SELECT u.name, c.cleared_at FROM permit_crew c JOIN users u ON u.id=c.user_id WHERE c.permit_id=? ORDER BY u.name", (pid,)).fetchall()
             audit_rows = db.execute("SELECT actor, action, from_state, to_state, created_at FROM events WHERE permit_id=? ORDER BY id DESC LIMIT 20", (pid,)).fetchall()
             return {"permit": {"id": pid, "feeder_id": feeder_id, "feeder_name": feeder_name, "section": section, "state": state, "holder": holder, "created_at": created, "updated_at": updated},
                     "crew": [{"name": n, "cleared": stamp is not None, "cleared_at": stamp} for n, stamp in crew_rows],
-                    "audit": [{"actor": actor, "action": action, "from_state": before, "to_state": after, "created_at": stamp} for actor, action, before, after, stamp in audit_rows]}
+                    "audit": [{"actor": actor, "action": action, "from_state": before, "to_state": after, "created_at": stamp} for actor, action, before, after, stamp in audit_rows],
+                    "prism_enabled": prism_enabled, "latest_prism": latest_prism}
         return self._run(token, ("operator",), work)

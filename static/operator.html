@@ -434,7 +434,10 @@ footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;lin
       <div class="layout">
         <section class="card" aria-labelledby="permit-heading">
           <div class="card-head">
-            <h2 class="card-title" id="permit-heading">Latest permit</h2>
+            <div>
+              <h2 class="card-title" id="permit-heading">Latest permit</h2>
+              <div class="card-kicker" id="prism-status-note" style="margin-top:3px">Prism check: checking…</div>
+            </div>
             <span class="card-kicker" id="permit-ref">WORKFLOW STATUS</span>
           </div>
           <div id="permit-content"></div>
@@ -736,6 +739,18 @@ async function load(){
   try{
     const r=await api('/dashboard');if(!r.ok)throw new Error((await r.json()).detail||'Unable to load dashboard');
     const d=await r.json(),p=d.permit,crew=d.crew||[],events=d.audit||[];
+    const prismNote=$('prism-status-note');
+    if(prismNote){
+      if(!d.prism_enabled){
+        prismNote.textContent='Prism check: flag off (LC_PRISM_ENABLED=off)';
+      }else if(d.latest_prism&&d.latest_prism.verdict){
+        const lp=d.latest_prism;
+        const bands=(lp.amb_band||lp.neg_band)?(' · amb:'+String(lp.amb_band||'—')+', neg:'+String(lp.neg_band||'—')):'';
+        prismNote.textContent='Prism check (advisory): '+String(lp.verdict).replaceAll('_',' ')+bands;
+      }else{
+        prismNote.textContent='Prism check (advisory): enabled · no calls recorded yet';
+      }
+    }
     if(!p){renderEmpty();return}
     const st=p.state,count=crew.filter(x=>x.cleared).length;
     $('metric-state').textContent=st;$('metric-crew').textContent=`${count}/${crew.length}`;$('metric-crew-note').textContent='Individual confirmations recorded';$('metric-audit').textContent=String(events.length);

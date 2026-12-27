@@ -3,7 +3,7 @@ import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
-from rules import CANCEL, CREW, FEEDERS, decide, handle, words
+from rules import CANCEL, CREW, FEEDERS, decide, handle, veto_reply, words
 
 LIVE = ("READBACK", "APPROVAL", "ACTIVE", "RETURNING", "RETURNED")
 SCHEMA = """
@@ -93,6 +93,13 @@ class Store:
         db.execute("INSERT INTO events(permit_id, actor, action, from_state, to_state, created_at, detail) "
                    "VALUES(?,'sarvam-105b','extraction',?,?,?,?)", (pid, state, state, now(), detail))
 
+    def _prism_detail(self, db, detail):
+        """Record advisory Prism check metadata as an append-only audit row (no transcript)."""
+        pid, session = self._load(db)
+        state = session.get("state", "IDLE")
+        db.execute("INSERT INTO events(permit_id, actor, action, from_state, to_state, created_at, detail) "
+                   "VALUES(?,'sarvam-prism','prism_check',?,?,?,?)", (pid, state, state, now(), detail))
+
     def _set_state(self, db, pid, state):
         db.execute("UPDATE permits SET state=?, updated_at=? WHERE id=?", (state, now(), pid))
 
@@ -125,13 +132,20 @@ class Store:
                 self._event(db, pid, actor, "denied", heard, before, before, actor_id)
                 return None, before
             detail = None
+            prism_detail = None
             if gate and session.get("state") == "READBACK" and before in ("IDLE", "RETURNED"):
-                veto, detail = gate()
+                gate_out = gate()
+                if len(gate_out) == 3:
+                    veto, detail, prism_detail = gate_out
+                else:
+                    veto, detail = gate_out
                 if veto:
                     self._event(db, pid, actor, veto, heard, before, before, actor_id)
-                    self._detail(db, detail)
-                    return (("अनुरोध की पुष्टि नहीं हो सकी। कोई बदलाव नहीं किया गया। फीडर और पोल नंबर दोबारा बताएं।" if language_code == "hi-IN" else "అభ్యర్థనను నిర్ధారించలేకపోయాను. ఏమీ మారలేదు. ఫీడర్, పోల్ నంబర్ స్పష్టంగా మళ్ళీ చెప్పండి."),
-                            before)
+                    if detail:
+                        self._detail(db, detail)
+                    if prism_detail:
+                        self._prism_detail(db, prism_detail)
+                    return veto_reply(veto, heard, language_code), before
             after = session.get("state", "IDLE")
             new_cleared = [n for n in session.get("cleared", []) if n not in cleared]
 
@@ -176,6 +190,8 @@ class Store:
             self._event(db, pid, actor, action, heard, before, after, actor_id)
             if detail:
                 self._detail(db, detail)
+            if prism_detail:
+                self._prism_detail(db, prism_detail)
             return reply, after
 
     def decide(self, action):

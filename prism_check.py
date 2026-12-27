@@ -67,7 +67,17 @@ def _read_noul(answers: Any, key: str) -> float:
     return val
 
 
-def _safe_audit(verdict: str, reason: str | None = None) -> str:
+def probability_band(value: float) -> str:
+    """Coarse advisory band so audit/UI never expose raw probabilities as safety scores."""
+    if value >= 0.7:
+        return "high"
+    if value >= 0.35:
+        return "medium"
+    return "low"
+
+
+def _safe_audit(verdict: str, reason: str | None = None,
+                amb_band: str | None = None, neg_band: str | None = None) -> str:
     payload = {
         "provider": MODEL,
         "verdict": verdict,
@@ -75,6 +85,10 @@ def _safe_audit(verdict: str, reason: str | None = None) -> str:
     }
     if reason:
         payload["reason"] = reason
+    if amb_band:
+        payload["amb_band"] = amb_band
+    if neg_band:
+        payload["neg_band"] = neg_band
     return json.dumps(payload, separators=(",", ":"))
 
 
@@ -112,8 +126,10 @@ def check_request(
     except Exception:
         return None, _safe_audit("unavailable_fallback")
 
+    amb_band = probability_band(amb_prob)
+    neg_band = probability_band(neg_prob)
     if amb_prob >= cutoff:
-        return "prism_blocked:ambiguous", _safe_audit("ambiguous_blocked", "ambiguous")
+        return "prism_blocked:ambiguous", _safe_audit("ambiguous_blocked", "ambiguous", amb_band, neg_band)
     if neg_prob >= cutoff:
-        return "prism_blocked:negation_or_cancel", _safe_audit("negation_blocked", "negation_or_cancel")
-    return None, _safe_audit("clear")
+        return "prism_blocked:negation_or_cancel", _safe_audit("negation_blocked", "negation_or_cancel", amb_band, neg_band)
+    return None, _safe_audit("clear", None, amb_band, neg_band)
