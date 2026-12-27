@@ -118,6 +118,43 @@ GREETING_PHRASES = (
     ("शुभ", "प्रभात"),
 )
 
+GRATITUDE_TOKENS = {
+    "thanks", "thankyou", "dhanyavadalu", "dhanyavaadalu", "dhanyawad", "dhanyavad",
+    "shukriya", "shukria", "bye", "goodbye", "alvida", "vellostanu", "vellosthanu",
+    "ధన్యవాదాలు", "ధన్యవాదములు", "వెళ్లొస్తాను", "వెళ్ళొస్తాను",
+    "शुक्रिया", "धन्यवाद", "अलविदा",
+}
+
+GRATITUDE_PHRASES = (
+    ("thank", "you"),
+    ("see", "you"),
+    ("good", "night"),
+    ("good", "bye"),
+    ("shubha", "ratri"),
+    ("shubh", "ratri"),
+    ("శుభ", "రాత్రి"),
+    ("शुभ", "रात्रि"),
+    ("take", "care"),
+)
+
+GRATITUDE_REPLY = {
+    "te-IN": (
+        "ధన్యవాదాలు సార్, దయచేసి జాగ్రత్తగా ఉండండి. ఎప్పుడు LC కావాలన్నా నేను అందుబాటులో ఉంటాను. వెళ్లొస్తాను సార్.",
+        "ధన్యవాదాలు సార్, మీ భద్రతే మాకు ముఖ్యం. మళ్ళీ LC అవసరమైనప్పుడు పిలవండి. జాగ్రత్తగా వెళ్ళండి సార్.",
+        "LC Kavach సురక్షితంగా వాడినందుకు ధన్యవాదాలు సార్. ఎప్పుడైనా LC సహాయం కోసం సిద్ధంగా ఉన్నాను.",
+    ),
+    "hi-IN": (
+        "धन्यवाद सर, कृपया सुरक्षित रहें। जब भी LC की ज़रूरत हो, मैं यहाँ हूँ। अलविदा सर।",
+        "आपका धन्यवाद सर। काम में पूरा ध्यान और सुरक्षा रखें — अगली बार LC के लिए मैं तैयार हूँ।",
+        "LC Kavach का सुरक्षित उपयोग करने के लिए धन्यवाद सर। सुरक्षित रहें, फिर मिलते हैं।",
+    ),
+    "en-IN": (
+        "Thank you sir, please stay safe. Whenever you need LC, I am here. Goodbye sir.",
+        "You are welcome sir. Take care out in the field, and call whenever you need an LC. Goodbye sir.",
+        "Thank you for using LC Kavach safely, sir. Have a safe day — ready whenever you need LC again.",
+    ),
+}
+
 ELECTRICAL_TERMS = {
     "switch", "switching", "breaker", "isolator", "isolate", "isolating", "isolation",
     "earth", "earthing", "grounding", "energize", "energise", "charging", "charge",
@@ -812,6 +849,8 @@ def classify_non_lc(token_list: list[str], heard: str = "") -> str | None:
         return "electrical_redirect"
     if (token_set & IDENTITY_SINGLE) or any(_contains_phrase(token_list, p) for p in IDENTITY_PHRASES):
         return "identity"
+    if (token_set & GRATITUDE_TOKENS) or any(_contains_phrase(token_list, p) for p in GRATITUDE_PHRASES):
+        return "gratitude_farewell"
     if (token_set & GREETING_TOKENS) or any(_contains_phrase(token_list, p) for p in GREETING_PHRASES):
         # Greeting-only or greeting + polite filler stays warm greeting; long unrelated talk refuses politely.
         if len(token_list) <= 4:
@@ -829,6 +868,7 @@ class _UserCounters:
     refusal_streak: int = 0
     refusal_cursor: int = 0
     sorry_cursor: int = 0
+    gratitude_cursor: int = 0
 
 
 class PersonalityTracker:
@@ -885,6 +925,25 @@ class PersonalityTracker:
                 base = GREETING_REPLY[lang]
                 if state in ("ACTIVE", "RETURNING"):
                     return f"{base} {state_reminder(state, cleared_count, total_count, lang)}"
+                return base
+            if kind == "gratitude_farewell":
+                pool = GRATITUDE_REPLY[lang]
+                base = pool[entry.gratitude_cursor % len(pool)]
+                entry.gratitude_cursor += 1
+                if state == "ACTIVE":
+                    extra = {
+                        "te-IN": "గమనిక: మీ పర్మిట్ ఇంకా యాక్టివ్ (ACTIVE) లో ఉంది — సరైన భద్రతా జాగ్రత్తలతోనే పని చేయండి.",
+                        "hi-IN": "ध्यान दें: परमिट अभी भी सक्रिय (ACTIVE) है — उचित सुरक्षा सावधानियों के साथ ही काम करें।",
+                        "en-IN": "Permit is still ACTIVE — please work with proper safety precautions.",
+                    }[lang]
+                    return f"{base} {extra}"
+                if state == "RETURNING":
+                    extra = {
+                        "te-IN": f"సిబ్బంది నిర్ధారణలు ఇంకా పెండింగ్‌లో ఉన్నాయి ({cleared_count}/{total_count}), LC ఇంకా రిటర్న్ కాలేదు — దయచేసి రిటర్న్ పూర్తి చేయండి.",
+                        "hi-IN": f"कर्मचारी पुष्टि अभी बाकी है ({cleared_count}/{total_count}), LC अभी वापस नहीं हुई है — कृपया वापसी पूरी करें।",
+                        "en-IN": f"Crew confirmations pending {cleared_count}/{total_count}, LC not returned yet — please complete return.",
+                    }[lang]
+                    return f"{base} {extra}"
                 return base
             if kind == "electrical_redirect":
                 base = ELECTRICAL_REDIRECT[lang]

@@ -1017,6 +1017,7 @@ function setPersonalityBanner(msg,kind=''){
   const map={
     identity:{tone:'tone-good',chip:'INFO',summary:'ℹ️ LC Kavach role info'},
     greeting:{tone:'tone-good',chip:'INFO',summary:'ℹ️ Welcome — LC workflow ready'},
+    gratitude_farewell:{tone:'tone-good',chip:'INFO',summary:'🙏 Thank you — stay safe'},
     electrical_redirect:{tone:'tone-warn',chip:'NOTICE',summary:'⚠️ Official procedure required'},
     abuse_refusal:{tone:'tone-warn',chip:'NOTICE',summary:'ℹ️ LC-only safety reminder'},
     off_topic_refusal:{tone:'tone-info',chip:'INFO',summary:'ℹ️ LC-only safety reminder'},
@@ -1388,7 +1389,7 @@ async function send(chunks){
     const nextState=j.state||prevState;
     const reasonCode=j.reason_code||null;
     const respKind=j.response_kind||'workflow';
-    const personalityKinds=['identity','greeting','off_topic_refusal','electrical_redirect','abuse_refusal'];
+    const personalityKinds=['identity','greeting','gratitude_farewell','off_topic_refusal','electrical_redirect','abuse_refusal'];
     const reasonBars={
       NEGATION_OR_CANCEL:{tone:'tone-danger',chip:'BLOCKED',summary:prevState==='RETURNING'?'⛔ Not confirmed / cancelled':'⛔ Negation / cancelled'},
       QUESTION_NOT_CONFIRMATION:{tone:'tone-warn',chip:'BLOCKED',summary:'⛔ Blocked — question, not confirmation'},
@@ -1412,7 +1413,7 @@ async function send(chunks){
       setVoiceState('idle','Ready for LC voice input');
     }else if(personalityKinds.includes(respKind)){
       setPersonalityBanner(j.reply||'',respKind);
-      $('s').textContent=respKind==='identity'?'LC Kavach assistant role':respKind==='greeting'?'Welcome — LC workflow ready':respKind==='electrical_redirect'?'Redirected to official procedure':'LC-only safety reminder';
+      $('s').textContent=respKind==='identity'?'LC Kavach assistant role':respKind==='greeting'?'Welcome — LC workflow ready':respKind==='gratitude_farewell'?'Thank you — stay safe':respKind==='electrical_redirect'?'Redirected to official procedure':'LC-only safety reminder';
       setVoiceState('idle','Ready for LC voice input');
     }else if(!j.transcript||reasonCode==='UNCLEAR_OR_SILENCE'){
       $('s').textContent=j.transcript?'Blocked — unclear speech.':'No speech detected — no permit state change.';
