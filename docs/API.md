@@ -72,3 +72,8 @@ Audit search is performed on the server and supports free-text, action, actor, p
 Permit timelines return the permit projection, its recorded event sequence and assigned crew confirmation timestamps. Raw voice transcripts are never returned. Operator activity is derived only from audit events with an authenticated operator actor ID. Analytics provide permit state counts, daily creation totals, feeder distribution and date-bounded audit counts.
 
 PDF and CSV exports are read-only projections. PDF reports contain synthetic demonstration records only. These endpoints do not change permit state and do not provide an electrical safety assessment, clearance, switching instruction or authorization to operate equipment.
+
+## Sarvam Token Factory & optional Prism notes
+
+- `POST /voice` and `POST /api/operator/ai-summary` call **Sarvam-105B via Token Factory Chat Completions V2** (`POST /v2/chat/completions`, sharing `SARVAM_API_KEY`).
+- Optional `prism_check.py` calls **Sarvam Prism** (`POST /v2/systemone`) only when `LC_PRISM_ENABLED=on` (default `off`). It can only block ambiguous/negated requests; errors/timeouts fall back to the existing deterministic + 105B path. Live verification is pending.

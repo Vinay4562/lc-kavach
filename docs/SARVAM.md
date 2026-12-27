@@ -10,8 +10,13 @@
 - The browser stops recording at 28 s (REST limit 30 s).
 - Planned: keyterms for feeder and crew names.
 
-## Sarvam 105B
-**Call:** `POST /v2/chat/completions` (SDK `chat.completions_v2`), model `sarvam-105b`, temperature 0, `reasoning_effort` null, 500 max tokens, 8 s timeout, no retries. V2 is documented as needing beta access.
+## Sarvam-105B via Token Factory
+
+**Inference platform:** [Sarvam Token Factory](https://docs.sarvam.ai/api/token-factory) provides India-hosted GPU inference for `sarvam-105b` using the same `SARVAM_API_KEY` and credit balance as Sarvam's other APIs. LC Kavach uses **only** Chat Completions V2 (`POST /v2/chat/completions`, SDK `client.chat.completions_v2`). It does **not** use the Responses API, Embeddings API, or other open-weight models on Token Factory.
+
+**Extraction call (`extraction.py`):** `POST /v2/chat/completions` (SDK `chat.completions_v2`), model `sarvam-105b`, temperature 0, `reasoning_effort` null, 500 max tokens, 8 s timeout, `max_retries=0`.
+
+**Operator summary call (`operator_summary.py`):** `POST /v2/chat/completions` (SDK `chat.completions_v2`), model `sarvam-105b`, temperature 0, `reasoning_effort` null, 900 max tokens, 12 s timeout, `max_retries=0`, strict JSON schema. Disabled by default (`LC_OPERATOR_AI_SUMMARY_ENABLED=off`).
 
 **Structured extraction:** strict JSON schema with intent, feeder, section, work description, crew names, missing fields and ambiguous fields. Anything not matching is rejected.
 
@@ -81,3 +86,16 @@ Official references: [Mayura model](https://docs.sarvam.ai/api/api-guides-tutori
 - **Limitations:** Automated tests mock the SDK; mocked tests do not establish live extraction accuracy on scanned/handwritten/code-mixed forms. Live verification with generated English synthetic 1-page PDFs (`mode="basic"`, `sarvam-vision-v1`) completed cleanly on December 26, 2026 (matching sample -> `MATCH`, 92%–98% confidence; mismatched sample via operator browser UI -> `BLOCKED` in ~7 s, permit state unchanged, audit recorded `content=not_stored`). Scanned photos, handwriting, multi-page PDFs, and Telugu/Hindi/code-mixed documents have not yet been live-tested.
 
 Official references: [Document AI overview](https://docs.sarvam.ai/api-reference-docs/doc-ai/overview), [Document AI Extract](https://docs.sarvam.ai/api-reference-docs/doc-ai/extract), [Document AI pricing](https://docs.sarvam.ai/api/api-guides-tutorials/getting-started/pricing), [SDK overview](https://docs.sarvam.ai/api/getting-started/sdks).
+
+## Sarvam Prism (Decisions API — implemented, flag-gated, live verification pending)
+
+- **Status:** Implemented in `prism_check.py`, **disabled by default (`LC_PRISM_ENABLED=off`)**. Not yet live-verified with real audio/transcripts; do **not** claim as a live-verified leaderboard product until the owner enables `LC_PRISM_ENABLED=on` and completes live checks.
+- **Model / API:** `sarvam-prism` via Token Factory Decisions API (`POST /v2/systemone`, SDK `client.decisions.create`). Shares `SARVAM_API_KEY` and credits.
+- **Purpose:** Advisory ambiguity/negation second opinion on new lineman voice-request transcripts after deterministic rules and Sarvam-105B extraction pass.
+- **Typed `noul` (yes/no probability `0..1`) questions:**
+  - `ambiguous`: detects ambiguity, conflicting feeder/pole values, hesitation, or unclear wording.
+  - `negation_or_cancel`: detects negation, refusal, question, cancellation, or returning a permit instead of requesting a new LC.
+- **Safety contract:** Can **only block** (`prism_blocked:ambiguous` / `prism_blocked:negation_or_cancel`); can never approve, confirm read-back, return, or advance state. Any error, timeout, invalid response, rate-limit skip, or disabled flag falls back to the exact existing deterministic + 105B path.
+- **Config & limits:** `LC_PRISM_ENABLED=off`, `PRISM_THRESHOLD=0.7` (`0.5`–`0.99`), `PRISM_TIMEOUT_SECONDS=8` (`2`–`30` s, `max_retries=0`), `RATE_PRISM_PER_MIN=20`. Official docs state 32,768 tokens/question, 60 s server timeout, ₹4.00 / 1M input tokens, ₹0.00 / 1M output tokens (`output_tokens=0`).
+- **Audit & privacy:** Writes only fixed verdict JSON (`{"provider":"sarvam-prism","verdict":"...","content":"not_stored"}`) on block — no raw transcript, no raw Prism payload, and no probability shown as safety proof.
+- **Limitations:** Automated tests mock `client.decisions.create`. Per SDK documentation, `sarvam-prism` probabilities can vary slightly between identical requests (top answer is stable). Telugu/Hindi/code-mixed accuracy has not yet been live-verified.

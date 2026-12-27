@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from sarvamai import SarvamAI
 import extraction
+import prism_check
 from auth import AuthError, AuthStore
 from security import Guard, RateLimiter, is_https_request, log_document_ai_error, log_operator_summary_error, log_provider_error, setting, wav_problem
 
@@ -161,7 +162,17 @@ def request_gate(sarvam, token, heard):
         try:
             found = extraction.extract(sarvam, heard)
             reason = extraction.check(found, heard)
-            result = (f"extraction_blocked:{reason}" if reason else None, found.model_dump_json())
+            if reason is None and prism_check.is_enabled():
+                if limiter.allow(("prism", token), setting("RATE_PRISM_PER_MIN", 20)):
+                    prism_veto, prism_detail = prism_check.check_request(sarvam, heard)
+                    if prism_veto:
+                        result = (prism_veto, prism_detail)
+                    else:
+                        result = (None, found.model_dump_json())
+                else:
+                    result = (None, found.model_dump_json())
+            else:
+                result = (f"extraction_blocked:{reason}" if reason else None, found.model_dump_json())
         except extraction.ExtractionError as e:
             log_provider_error("extraction", e)
             result = (f"extraction_blocked:{e.reason}", None)

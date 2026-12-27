@@ -11,7 +11,20 @@
 
 **Demo access:** Demo PINs are shared privately with judges and are intentionally not published in this repository.
 
-**Sarvam models integrated (5 products):** Saaras v4 (speech-to-text for Telugu and Hindi), Bulbul v4 Flash (Telugu and Hindi text-to-speech), Sarvam 105B (structured request extraction, plus optional advisory operator AI summary disabled by default), Mayura v1 (operator-only advisory translation; feature flag disabled by default), and Document AI (`sarvam-vision-v1`, operator-only advisory synthetic permit-form cross-check; feature flag disabled by default). Hindi voice and Mayura translation have both been manually tested live by the project owner and confirmed working. Document AI live verification with generated English synthetic 1-page PDFs completed on 26 December 2026: the matching sample returned `MATCH` at 92%–98% confidence, and the mismatched sample via the operator browser UI returned `BLOCKED` in about 7 seconds with permit state unchanged and audit `content=not_stored`. Scanned photos, handwriting, multi-page PDFs, and Telugu/Hindi/code-mixed documents have not yet been live-tested.
+**Sarvam products integrated (6 active products; 1 optional flag-gated addition pending live verification):**
+
+| # | Sarvam product | Role in LC Kavach | Model / endpoint | Where used |
+| --- | --- | --- | --- | --- |
+| 1 | **Saaras v4** | Speech-to-text for Telugu, Hindi & code-mixed speech | `saaras:v4` (`mode=codemix`) | `app.py` (`/voice`) |
+| 2 | **Bulbul v4 Flash** | Text-to-speech replies for Telugu & Hindi | `bulbul:v4-flash` | `app.py` (`/voice`) |
+| 3 | **Sarvam-105B** | Structured LC request extraction (advisory) + optional operator AI summary (disabled by default) | `sarvam-105b` | `extraction.py`, `operator_summary.py`, `check_sarvam.py` |
+| 4 | **Token Factory** | India-hosted inference platform serving Sarvam-105B (same `SARVAM_API_KEY` and credits) | `POST /v2/chat/completions` (`chat.completions_v2`) | `extraction.py`, `operator_summary.py`, `check_sarvam.py` |
+| 5 | **Mayura v1** | Operator-only advisory manual text translation (disabled by default) | `mayura:v1` (`POST /translate`) | `translation.py`, `app.py` (`/api/operator/translate`) |
+| 6 | **Document AI** | Operator-only advisory synthetic permit-form cross-check (disabled by default) | `sarvam-vision-v1` (`/doc-ai/v1/job/*`) | `document_ai.py`, `app.py` (`/api/operator/document-check`) |
+
+*Optional, implemented but not yet live-verified (not counted above):* **Sarvam Prism** (`sarvam-prism` via Token Factory Decisions API `POST /v2/systemone`, `prism_check.py`) — flag-gated advisory ambiguity/negation second-check (`LC_PRISM_ENABLED=off` by default; can only block, never approve; live verification pending).
+
+Hindi voice and Mayura translation have both been manually tested live by the project owner and confirmed working. Document AI live verification with generated English synthetic 1-page PDFs completed on 26 December 2026: the matching sample returned `MATCH` at 92%–98% confidence, and the mismatched sample via the operator browser UI returned `BLOCKED` in about 7 seconds with permit state unchanged and audit `content=not_stored`. Scanned photos, handwriting, multi-page PDFs, and Telugu/Hindi/code-mixed documents have not yet been live-tested.
 
 > **Safety notice:** LC Kavach is a hackathon/research prototype using synthetic feeder, pole and crew data. It is not an electrical safety system and must not replace approved utility procedures. It does not connect to SCADA or utility infrastructure and cannot switch, isolate, test, earth, energize or certify any equipment as safe.
 
@@ -38,7 +51,7 @@ The current single-permit prototype uses these states:
 `IDLE → READBACK → APPROVAL → ACTIVE → RETURNING → RETURNED`
 
 1. The lineman submits a Telugu, Hindi, English or code-mixed voice request.
-2. The application transcribes the audio and checks the request with deterministic parsing and, when enabled, Sarvam 105B structured extraction.
+2. The application transcribes the audio and checks the request with deterministic parsing and, when enabled, Sarvam-105B structured extraction served via Token Factory Chat Completions V2 (`POST /v2/chat/completions`).
 3. The application asks for a feeder/section read-back. A mismatch, missing value, ambiguous feeder or conflicting interpretation is blocked.
 4. An authenticated operator must explicitly approve or reject the request.
 5. The lineman initiates the return workflow.
@@ -56,8 +69,9 @@ Questions, negations, silence and unclear speech must not be treated as positive
 | Persistence | SQLite, transactional updates and append-only audit events |
 | Authentication | PIN login, salted scrypt hashes, hashed session tokens and role checks |
 | Speech-to-text | Sarvam Saaras v4, code-mixed mode, Telugu or Hindi locale |
-| Structured request extraction | Sarvam 105B through Chat Completions V2 |
-| Operator workflow summary | Sarvam 105B through Chat Completions V2, advisory-only and disabled by default |
+| Inference platform | Sarvam Token Factory (India-hosted GPU inference serving Sarvam-105B via `POST /v2/chat/completions`; same API key and credits) |
+| Structured request extraction | Sarvam-105B via Token Factory Chat Completions V2 (`POST /v2/chat/completions`) |
+| Operator workflow summary | Sarvam-105B via Token Factory Chat Completions V2 (`POST /v2/chat/completions`), advisory-only and disabled by default |
 | Operator text translation | Sarvam Mayura v1, advisory-only and disabled by default |
 | Operator document cross-check | Sarvam Document AI (`sarvam-vision-v1`), advisory-only and disabled by default |
 | Text-to-speech | Sarvam Bulbul v4 Flash (Telugu and Hindi voices) |
@@ -70,7 +84,8 @@ The current defaults documented and exercised by the project are:
 
 - **Speech-to-text:** `saaras:v4`, `mode=codemix`, with `language_code=te-IN` or `hi-IN` selected for Telugu or Hindi input.
 - **Text-to-speech:** `bulbul:v4-flash`, with `language_code=te-IN` or `hi-IN`. The documented Telugu speaker default is `kavitha_te_conversation`; the Hindi speaker default is `aparna_hi_customer`.
-- **Structured extraction:** `sarvam-105b` through `POST /v2/chat/completions`.
+- **Structured extraction & operator AI summary:** `sarvam-105b` served through **Sarvam Token Factory** Chat Completions V2 (`POST /v2/chat/completions`, SDK `client.chat.completions_v2`). Uses the same `SARVAM_API_KEY` and credits; no separate Token Factory key is needed.
+- **Optional advisory ambiguity/negation check (flag-gated, live verification pending):** `sarvam-prism` via Token Factory Decisions API (`POST /v2/systemone`, SDK `client.decisions.create`), disabled by default (`LC_PRISM_ENABLED=off`).
 - **Translation:** `mayura:v1` through the Sarvam text-translation API, exposed in the authenticated operator dashboard as an advisory translation tool.
 - **Document AI cross-check:** `sarvam-vision-v1` through `client.doc_ai.extract` (`/doc-ai/v1/`), exposed in the operator dashboard **Document AI** tab as an advisory-only cross-check against the active/pending synthetic permit (`LC_DOCUMENT_AI_ENABLED=off` by default).
 
@@ -85,8 +100,9 @@ lc-kavach/
 ├── app.py                 # FastAPI routes, voice pipeline and API responses
 ├── auth.py                # PIN authentication, sessions and role checks
 ├── rules.py               # Deterministic parsing and permit state machine
-├── extraction.py          # Sarvam 105B structured extraction and validation
-├── operator_summary.py    # Sarvam 105B advisory operator summary and classification guards
+├── extraction.py          # Sarvam-105B (via Token Factory) structured extraction and validation
+├── operator_summary.py    # Sarvam-105B (via Token Factory) advisory operator summary and classification guards
+├── prism_check.py         # Optional flag-gated Sarvam Prism advisory ambiguity/negation check (live verification pending)
 ├── translation.py         # Mayura advisory translation wrapper
 ├── document_ai.py         # Sarvam Document AI (sarvam-vision-v1) advisory cross-check
 ├── store.py               # SQLite persistence and audit events
@@ -189,7 +205,7 @@ DOCUMENT_AI_MIN_CONFIDENCE=0.6
 DOCUMENT_AI_POLL_TIMEOUT_SECONDS=45
 ```
 
-Set the real value only in your ignored local `.env` file.
+Set the real value only in your ignored local `.env` file. **No new environment variable is needed for Token Factory** — the existing `SARVAM_API_KEY` covers `POST /v2/chat/completions` as well as STT, TTS, Mayura, Document AI, and Prism.
 
 Optional settings documented by the application include:
 
@@ -220,6 +236,10 @@ Optional settings documented by the application include:
 | `MAX_DOCUMENT_PAGES` | Maximum PDF pages accepted for Document AI; defaults to `5` |
 | `DOCUMENT_AI_MIN_CONFIDENCE` | Minimum confidence threshold (`0`–`1`) for required fields; defaults to `0.6` |
 | `DOCUMENT_AI_POLL_TIMEOUT_SECONDS` | Bounded polling timeout in seconds for Document AI jobs; defaults to `45` |
+| `LC_PRISM_ENABLED` | Set to `on` to enable optional Sarvam Prism (`POST /v2/systemone`) advisory ambiguity/negation check; defaults to `off` (live verification pending) |
+| `PRISM_THRESHOLD` | Probability cutoff (`0.5`–`0.99`) for blocking ambiguous/negation utterances; defaults to `0.7` |
+| `PRISM_TIMEOUT_SECONDS` | Per-request timeout for Prism Decisions API calls (`2`–`30` s); defaults to `8` |
+| `RATE_PRISM_PER_MIN` | Prism check rate limit per session token; defaults to `20` |
 
 Do not assume an unset optional variable has a particular value; inspect the application defaults before changing deployment configuration.
 
@@ -288,9 +308,9 @@ Most automated provider tests use deterministic mocks. A passing mocked test sui
 
 ## 10. Live Sarvam checks
 
-### Live 105B extraction check
+### Live 105B extraction check (via Token Factory)
 
-`check_sarvam.py` runs six synthetic request cases against the real Sarvam 105B endpoint:
+`check_sarvam.py` runs six synthetic request cases against the real Sarvam-105B model served through Token Factory Chat Completions V2 (`POST /v2/chat/completions`):
 
 ```powershell
 python check_sarvam.py
@@ -409,7 +429,7 @@ Known limitations include no HTTPS in the local development setup, in-memory rat
 - Complete Operator Console: Overview, Permit history (with per-permit timelines), Feeder board, Audit log (search, action and date filters), Reports (summary, analytics, operator activity, CSV and PDF exports), Account management (masked PIN reset modal, deactivation safeguards and pre-approval crew assignment), Mayura translation, AI summary, and Document AI.
 - Per-user notification persistence, unread badge, mobile bottom-sheet / desktop dropdown UI, and mark-as-read API (`/api/notifications`).
 - Mayura v1 operator-only advisory translation, manually live-tested and owner-confirmed; disabled by default (`LC_MAYURA_ENABLED=off`).
-- Sarvam-105B Operator AI summary with strict JSON schema and deterministic workflow-state classification (`MISMATCH` in human review, `RETURNING` missing confirmations in pending items, false zero-confirmation claims removed); disabled by default (`LC_OPERATOR_AI_SUMMARY_ENABLED=off`). Live synthetic checks passed on 26–27 December 2026.
+- Sarvam-105B (via Token Factory Chat Completions V2, `POST /v2/chat/completions`) Operator AI summary with strict JSON schema and deterministic workflow-state classification (`MISMATCH` in human review, `RETURNING` missing confirmations in pending items, false zero-confirmation claims removed); disabled by default (`LC_OPERATOR_AI_SUMMARY_ENABLED=off`). Live synthetic checks passed on 26–27 December 2026.
 - Sarvam Document AI (`sarvam-vision-v1`) operator-only advisory cross-check (`document_ai.py`, `test_document_ai.py`), with synthetic matching/mismatched sample PDFs, `MATCH`/`BLOCKED` verdicts, advisory-only state safety, and `content=not_stored` auditing; disabled by default (`LC_DOCUMENT_AI_ENABLED=off`). Live verification with generated English synthetic 1-page PDFs completed on 26 December 2026 (`MATCH` at 92%–98% confidence; mismatched sample via UI `BLOCKED` in about 7 s, state unchanged). Scanned photos, handwriting, multi-page PDFs, and Telugu/Hindi/code-mixed documents have not yet been live-tested.
 - Individual crew self-confirmation and return workflow.
 - Phase 11 security and reliability hardening (`test_phase11_security.py`, `docs/PHASE_11_*.md`): `HttpOnly; SameSite=Strict` cookies, `X-CSRF-Token` double-submit CSRF, security headers, CSV formula neutralization, PDF escaping, timeouts, and Bandit/Gitleaks reviews.
