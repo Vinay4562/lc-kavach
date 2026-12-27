@@ -10,25 +10,46 @@ NUMBERS = {
     "छह": 6, "छः": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10,
 }
 NEGATIONS = {
-    "not", "no",
-    "కాదు", "వద్దు", "లేదు", "vaddu", "vaddhu", "kadu", "kaadu", "ledu",
+    "not", "no", "never", "cannot", "can't", "dont", "don't", "isnt", "isn't", "ain't",
+    "కాదు", "వద్దు", "లేదు", "కాలేదు", "అవ్వలేదు", "లేను", "చేయొద్దు", "ఇవ్వద్దు",
+    "vaddu", "vaddhu", "kadu", "kaadu", "ledu", "kaaledu", "kaledu", "avvaledu", "avvadu",
+    "cheyoddu", "ivvadu", "cheyakandi", "ivvakandi",
     "नहीं", "मत", "ना", "nahi", "nahin", "nhi", "mat",
+}
+QUESTION_WORDS = {
+    "kya", "क्या", "kab", "कब", "kaun", "कौन", "kahan", "कहाँ", "कहां",
+    "kaise", "कैसे", "kyun", "क्यों",
+    "ayyada", "ayyinda", "kavala", "కావాలా", "అయిందా", "అయ్యాడా",
+    "ఏమిటి", "ఎప్పుడు", "ఎక్కడ", "ఎవరు", "ఎందుకు", "ఎలా",
 }
 CREW = {
     "Ramesh": ["ramesh", "రమేష్", "रमेश"],
     "Suresh": ["suresh", "సురేష్", "सुरेश"],
     "Mahesh": ["mahesh", "మహేష్", "महेश"],
 }
-RETURN = {"return", "రిటర్న్", "वापस", "लौटाना", "लौटाएं"}
+RETURN = {"return", "రిటర్న్", "वापस", "लौटाना", "लौटाएं", "vapas", "wapas"}
+RETURN_PHRASES = (
+    {"తిరిగి", "ఇస్తున్నాను"},
+    {"close", "cheyandi"},
+)
 CLEAR = {"clear", "క్లియర్", "क्लियर", "साफ"}
 GIVING_BACK = RETURN | {"returned", "returning", "surrender", "వాపస్", "వాపసు", "वापसी"}
 CANCEL = {"cancel", "రద్దు", "క్యాన్సిల్", "रद्द"}
+
+# Positive-only allowlist for crew confirmations: only the crew member's name,
+# a clear word, and these plain first-person/status words are accepted.
+# "is" is intentionally excluded so "is Ramesh clear" (missing '?') fails closed.
+CONFIRM_WORDS = {
+    "i", "am", "now", "nenu", "నేను", "అయ్యాను", "అయింది", "ayyanu", "ayyindi",
+    "मैं", "हूं", "हूँ", "है", "हो", "गया",
+}
 
 HI = {
     "question": "यह सवाल जैसा सुनाई दिया। कोई बदलाव नहीं किया गया। कृपया स्पष्ट रूप से दोबारा बोलें।",
     "active": "यह LC पहले से सक्रिय है। कोई बदलाव नहीं किया गया।",
     "return_started": "LC वापसी रोककर रखी गई है। हर कर्मचारी अपना नाम बोलकर क्लियर की पुष्टि करे।",
     "crew_unclear": "बात स्पष्ट नहीं है। हर कर्मचारी अपना नाम बोलकर क्लियर की पुष्टि करे।",
+    "crew_negation": "आपने कहा कि आप अभी क्लियर नहीं हैं या रद्द कर रहे हैं। पुष्टि दर्ज नहीं हुई और LC वापस नहीं हुई है।",
     "crew_left": "{name} की पुष्टि दर्ज हुई। अभी बाकी: {left}। LC वापस नहीं हुई है।",
     "all_clear": "सभी कर्मचारियों की पुष्टि दर्ज हुई। LC वापसी प्रक्रिया पूरी हुई।",
     "cancel": "अनुरोध रद्द किया गया। नया अनुरोध स्पष्ट रूप से बताएं।",
@@ -48,6 +69,7 @@ TE = {
     "active": "ఈ LC ఇప్పటికే యాక్టివ్‌లో ఉంది. మార్పు చేయలేదు.",
     "return_started": "రిటర్న్ ఆపి ఉంచాను. ప్రతి సిబ్బంది పేరు చెప్పి clear అనండి.",
     "crew_unclear": "స్పష్టంగా లేదు. ఒక్కొక్కరి పేరు చెప్పి clear అనండి.",
+    "crew_negation": "మీరు ఇంకా క్లియర్ కాలేదని లేదా రద్దు అని చెప్పారు. నిర్ధారణ నమోదు కాలేదు, LC రిటర్న్ కాలేదు.",
     "crew_left": "{name} క్లియర్. ఇంకా మిగిలారు: {left}. LC రిటర్న్ కాలేదు.",
     "all_clear": "అందరూ క్లియర్. LC రిటర్న్ అయింది.",
     "cancel": "రద్దు చేశాను. కొత్తగా చెప్పండి.",
@@ -67,7 +89,15 @@ TE = {
 def words(text):
     digit_map = str.maketrans("०१२३४५६७८९", "0123456789")
     normalized = text.lower().translate(digit_map)
-    return [str(NUMBERS.get(w, w)) for w in re.split(r"[\s,.?!:;\-]+", normalized) if w]
+    return [str(NUMBERS.get(w, w)) for w in re.split(r"[\s,.?!:;\-–—…।॥]+", normalized) if w]
+
+
+def is_return_phrase(token_set):
+    return bool(token_set & RETURN) or any(phrase <= token_set for phrase in RETURN_PHRASES)
+
+
+def is_giving_back(token_set):
+    return bool(token_set & GIVING_BACK) or any(phrase <= token_set for phrase in RETURN_PHRASES)
 
 
 def parse(text):
@@ -111,7 +141,7 @@ def handle(session, heard, crew_names=None, language_code="te-IN"):
     w = set(words(heard))
     def say(key, **values):
         return catalog[key].format(**values)
-    if "?" in heard or "？" in heard:
+    if "?" in heard or "？" in heard or (w & QUESTION_WORDS):
         # Cancel an incomplete request/read-back, but preserve RETURNING so a
         # question cannot erase the permit workflow or crew confirmation state.
         if session.get("state") == "READBACK":
@@ -119,14 +149,17 @@ def handle(session, heard, crew_names=None, language_code="te-IN"):
         return say("question")
     state = session.get("state")
     if state == "ACTIVE":
-        if w & RETURN and not w & (NEGATIONS | CANCEL):
+        if is_return_phrase(w) and not w & (NEGATIONS | CANCEL):
             session.update(state="RETURNING", cleared=[])
             return say("return_started")
         return say("active")
     if state == "RETURNING":
         roster = {n: (CREW[n] if n in CREW else [n.lower()]) for n in (crew_names if crew_names is not None else CREW)}
         named = [n for n, aliases in roster.items() if any(x in w for x in aliases)]
-        if len(named) != 1 or not w & CLEAR or w & (NEGATIONS | CANCEL):
+        if w & (NEGATIONS | CANCEL):
+            return say("crew_negation")
+        allowed = CLEAR | CONFIRM_WORDS | {a for aliases in roster.values() for a in aliases}
+        if len(named) != 1 or not w & CLEAR or w - allowed:
             return say("crew_unclear")
         if named[0] not in session["cleared"]:
             session["cleared"].append(named[0])
@@ -146,14 +179,14 @@ def handle(session, heard, crew_names=None, language_code="te-IN"):
         return say("approval")
     feeder, section = parse(heard)
     if session.get("state") == "READBACK":
-        if not (w & (NEGATIONS | GIVING_BACK)) and (feeder, section) == (session["feeder"], session["section"]):
+        if not (w & NEGATIONS or is_giving_back(w)) and (feeder, section) == (session["feeder"], session["section"]):
             session["state"] = "APPROVAL"
             return say("readback_ok")
         session.clear()
         return say("mismatch")
     if w & (NEGATIONS | CANCEL):
         return say("negation")
-    if w & GIVING_BACK:
+    if is_giving_back(w):
         return say("not_request")
     if feeder is None or section is None:
         return say("missing")
@@ -196,14 +229,14 @@ def blocked_reason_code(action, heard="", before="IDLE", after="IDLE", language_
     if action and action.startswith("extraction_blocked:"):
         return "UNCLEAR_OR_SILENCE"
     if action == "blocked":
-        if before == "RETURNING":
-            return "UNCLEAR_OR_SILENCE"
         if w & (NEGATIONS | CANCEL):
             return "NEGATION_OR_CANCEL"
-        if w & GIVING_BACK:
-            return "NOT_A_NEW_REQUEST"
-        if "?" in (heard or "") or "？" in (heard or ""):
+        if "?" in (heard or "") or "？" in (heard or "") or (w & QUESTION_WORDS):
+            return "QUESTION_NOT_CONFIRMATION"
+        if before == "RETURNING":
             return "UNCLEAR_OR_SILENCE"
+        if is_giving_back(w):
+            return "NOT_A_NEW_REQUEST"
         feeder, section = parse(heard or "")
         if feeder is None or section is None:
             return "AMBIGUOUS_OR_MISSING"

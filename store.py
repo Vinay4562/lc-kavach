@@ -3,7 +3,7 @@ import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
-from rules import CANCEL, CREW, FEEDERS, decide, handle, veto_reply, words
+from rules import CANCEL, CREW, FEEDERS, blocked_reason_code, decide, handle, veto_reply, words
 
 LIVE = ("READBACK", "APPROVAL", "ACTIVE", "RETURNING", "RETURNED")
 SCHEMA = """
@@ -82,9 +82,9 @@ class Store:
                 "WHERE c.permit_id=? AND c.cleared_at IS NOT NULL ORDER BY c.cleared_at", (pid,))]
         return pid, session
 
-    def _event(self, db, pid, actor, action, transcript, before, after, actor_id=None):
-        db.execute("INSERT INTO events(permit_id, actor, action, transcript, from_state, to_state, created_at, actor_id) "
-                   "VALUES(?,?,?,?,?,?,?,?)", (pid, actor, action, transcript, before, after, now(), actor_id))
+    def _event(self, db, pid, actor, action, transcript, before, after, actor_id=None, detail=None):
+        db.execute("INSERT INTO events(permit_id, actor, action, transcript, from_state, to_state, created_at, actor_id, detail) "
+                   "VALUES(?,?,?,?,?,?,?,?,?)", (pid, actor, action, transcript, before, after, now(), actor_id, detail))
 
     def _detail(self, db, detail):
         """Extra audit data as its own event, because events can never be updated."""
@@ -187,7 +187,12 @@ class Store:
             for name in new_cleared:
                 db.execute("UPDATE permit_crew SET cleared_at=? WHERE permit_id=? AND "
                            "user_id=(SELECT id FROM users WHERE name=?)", (now(), pid, name))
-            self._event(db, pid, actor, action, heard, before, after, actor_id)
+            reason_detail = None
+            if action == "blocked":
+                cat = blocked_reason_code(action, heard, before, after, language_code)
+                if cat:
+                    reason_detail = f"reason={cat}"
+            self._event(db, pid, actor, action, heard, before, after, actor_id, detail=reason_detail)
             if detail:
                 self._detail(db, detail)
             if prism_detail:

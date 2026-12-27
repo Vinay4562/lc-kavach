@@ -837,7 +837,8 @@ async function send(chunks){
     const nextState=j.state||prevState;
     const reasonCode=j.reason_code||null;
     const reasonLabels={
-      NEGATION_OR_CANCEL:'⛔ Negation / Cancelled — No permit created',
+      NEGATION_OR_CANCEL:prevState==='RETURNING'?'⛔ Not Confirmed / Cancelled — LC Not Returned':'⛔ Negation / Cancelled — No permit created',
+      QUESTION_NOT_CONFIRMATION:'⚠️ Question — Not a Confirmation (No state change)',
       AMBIGUOUS_OR_MISSING:'⚠️ Missing or Ambiguous Feeder / Pole',
       WRONG_OR_CONFLICTING:'⛔ Wrong or Conflicting Feeder / Pole',
       UNCLEAR_OR_SILENCE:'⚠️ Unclear / No Speech Detected',
@@ -849,7 +850,7 @@ async function send(chunks){
       setVoiceState('error','Unclear — retry clearly');
     }else if(reasonCode){
       const label=reasonLabels[reasonCode]||'⛔ Blocked — no permit advancement';
-      $('s').textContent='Blocked — '+(reasonCode==='NEGATION_OR_CANCEL'?'negation or cancellation':reasonCode==='WRONG_OR_CONFLICTING'?'mismatch':reasonCode==='NOT_A_NEW_REQUEST'?'not a new request':'check details')+'.';
+      $('s').textContent='Blocked — '+(reasonCode==='NEGATION_OR_CANCEL'?'negation or cancellation':reasonCode==='QUESTION_NOT_CONFIRMATION'?'question, not confirmation':reasonCode==='WRONG_OR_CONFLICTING'?'mismatch':reasonCode==='NOT_A_NEW_REQUEST'?'not a new request':'check details')+'.';
       setBlockedBanner(label+'. '+(j.reply||'')+' · Permit state: '+nextState+'.');
       setVoiceState('error','Blocked — check reason above');
     }else{
