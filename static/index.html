@@ -241,33 +241,41 @@ body{min-height:100dvh;background:var(--bg);color:var(--ink)}
   .lang-group,.voice-instruction,.audio-visual{max-width:none}
   #voice-language{height:48px;min-height:48px;font-size:16px}
 }
+/* Mobile-only field bottom navigation, More sheet & persistent blocked mirror (<= 768px only; desktop unchanged) */
+.mobile-bottom-nav,.more-backdrop,.more-sheet,.blocked-banner-global,.crew-empty-state,.crew-voice-jump{display:none}
+.crew-empty-state[hidden],.crew-voice-jump[hidden]{display:none!important}
+body.auth-screen .blocked-banner-global{display:none!important}
+
 @media(max-width:768px){
-  .topbar-inner{padding:8px 12px;gap:6px}
-  .shield{width:32px;height:32px;border-radius:9px}
-  .shield:before{width:15px;height:18px}
-  .brand{font-size:16px}
+  body.lineman-workspace .session-controls{display:none!important}
+  .topbar-inner{padding:7px 12px;gap:5px}
+  .shield{width:30px;height:30px;border-radius:9px}
+  .shield:before{width:14px;height:17px}
+  .brand{font-size:15.5px}
   .brand-sub{display:none}
-  .content{padding:8px 12px calc(22px + env(safe-area-inset-bottom,0px));gap:8px}
-  .field-head{gap:4px}
+  .content{padding:7px 12px calc(86px + env(safe-area-inset-bottom,0px));gap:7px}
+  .field-head{gap:3px}
   .field-eyebrow{display:none}
-  .field-head h1{font-size:20px;line-height:1.15;letter-spacing:-.35px}
-  .field-subtitle{font-size:12.5px;line-height:1.28;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .field-head h1{font-size:18.5px;line-height:1.15;letter-spacing:-.3px}
+  .field-subtitle{font-size:11.5px;line-height:1.24;margin-top:1px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .field-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%;padding-bottom:1px;gap:5px}
   .field-chips::-webkit-scrollbar{display:none}
-  .hero-tag{font-size:9.5px;padding:3px 8px;flex:0 0 auto}
-  .stage-banner{padding:9px 11px;gap:3px;border-radius:12px;border-left-width:4px}
-  .stage-banner-main{font-size:15px;line-height:1.26}
-  .stage-banner-meta{font-size:12px;line-height:1.28}
-  .stage-banner-boundary{font-size:12px;line-height:1.28;padding-top:3px;margin-top:1px}
-  .voice-card{padding:12px 13px 12px;border-radius:15px;gap:7px}
-  .voice-card h2{font-size:16.5px;line-height:1.18}
-  .voice-card .hint{font-size:12px;line-height:1.25}
-  .crew-mark{font-size:9.5px;padding:3px 8px}
-  .lang-group{gap:3px}
+  .hero-tag{font-size:9.5px;padding:2px 7px;flex:0 0 auto}
+  .stage-banner{padding:7px 10px;gap:2px;border-radius:12px;border-left-width:4px}
+  .stage-banner-main{font-size:13.5px;line-height:1.22}
+  .stage-banner-meta{font-size:11.5px;line-height:1.22}
+  .stage-banner-boundary{font-size:11.5px;line-height:1.22;padding-top:2px;margin-top:1px}
+  .blocked-banner-global{display:block;grid-column:1/-1;order:2;width:100%;padding:9px 11px;border-radius:11px;background:var(--red-bg);border:1px solid var(--red-line);border-left:4px solid var(--red);color:#7b1d26;font-size:12px;font-weight:700;line-height:1.38;text-align:left;overflow-wrap:anywhere}
+  .blocked-banner-global[hidden]{display:none!important}
+  .voice-card{padding:10px 12px 10px;border-radius:15px;gap:6px}
+  .voice-card h2{font-size:16px;line-height:1.18}
+  .voice-card .hint{font-size:11.5px;line-height:1.22}
+  .crew-mark{font-size:9.5px;padding:2px 8px}
+  .lang-group{gap:2px}
   .lang-group label{font-size:11.5px}
   #voice-language{height:44px;min-height:44px;font-size:15px;padding:0 34px 0 11px;border-radius:10px}
-  .lang-helper{font-size:10.5px;line-height:1.25}
-  .mic-wrap{padding:2px 0 0;gap:5px}
+  .lang-helper{font-size:10.5px;line-height:1.22}
+  .mic-wrap{padding:2px 0 0;gap:4px}
   #b{width:120px;height:120px;border-width:6px;font-size:12.5px;gap:4px;padding:8px;box-shadow:0 8px 20px rgba(23,75,168,.24),0 0 0 5px #f2f7ff}
   #b:before{width:24px;height:24px}
   .mic-state-caption{font-size:11.5px;min-height:15px}
@@ -282,17 +290,89 @@ body{min-height:100dvh;background:var(--bg);color:var(--ink)}
   .status-refresh{min-height:44px;width:100%;justify-content:center}
   .permit-grid{grid-template-columns:1fr;gap:7px}
   .feeder-list{grid-template-columns:minmax(0,1fr);gap:8px}
+
+  /* One active mobile section panel at a time (desktop >= 769px completely untouched) */
+  body.lineman-workspace .field-safety{display:none!important}
+  body.lineman-workspace[data-field-tab="voice"] .left-col,
+  body.lineman-workspace[data-field-tab="voice"] .feeder-section{display:none!important}
+  body.lineman-workspace[data-field-tab="permit"] #app,
+  body.lineman-workspace[data-field-tab="permit"] .feeder-section,
+  body.lineman-workspace[data-field-tab="permit"] #permit-cleared-wrap,
+  body.lineman-workspace[data-field-tab="permit"] #permit-crew-own-wrap,
+  body.lineman-workspace[data-field-tab="permit"] #crew-empty-state{display:none!important}
+  body.lineman-workspace[data-field-tab="crew"] #app,
+  body.lineman-workspace[data-field-tab="crew"] .feeder-section{display:none!important}
+  body.lineman-workspace[data-field-tab="crew"] #permit-card{display:contents}
+  body.lineman-workspace[data-field-tab="crew"] #permit-card>*:not(#permit-cleared-wrap):not(#permit-crew-own-wrap):not(#crew-empty-state){display:none!important}
+  body.lineman-workspace[data-field-tab="crew"] #permit-cleared-wrap,
+  body.lineman-workspace[data-field-tab="crew"] #permit-crew-own-wrap,
+  body.lineman-workspace[data-field-tab="crew"] #crew-empty-state{display:grid;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:15px 14px;box-shadow:0 10px 28px rgba(11,32,56,.06)}
+  body.lineman-workspace[data-field-tab="crew"] .crew-empty-state h3{margin:0;font-size:16px;font-weight:800;color:#0e2744}
+  body.lineman-workspace[data-field-tab="crew"] .crew-voice-jump{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 14px;border-radius:10px;border:1px solid #bcd4f8;background:#eaf2ff;color:#174ba8;font:inherit;font-size:13px;font-weight:800;cursor:pointer;width:100%}
+  body.lineman-workspace[data-field-tab="crew"] .crew-voice-jump:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+  body.lineman-workspace[data-field-tab="feeders"] #app,
+  body.lineman-workspace[data-field-tab="feeders"] .left-col{display:none!important}
+  body.lineman-workspace[data-field-tab="feeders"] .feeder-section{display:block}
+  body.lineman-workspace[data-field-tab="voice"] .blocked-banner-global{display:none!important}
+
+  /* Match operator mobile bottom navigation & More sheet design system */
+  .mobile-bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:850;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));background:rgba(255,255,255,.97);backdrop-filter:blur(10px);border-top:1px solid #cfdbe9;box-shadow:0 -8px 26px rgba(11,32,56,.1)}
+  .mobile-bottom-nav[hidden]{display:none!important}
+  .mobile-nav-btn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;padding:6px 2px;border:0;border-radius:11px;background:transparent;color:#425870;font:inherit;font-size:11px;font-weight:750;line-height:1.1;cursor:pointer;touch-action:manipulation;box-shadow:none}
+  .mobile-nav-btn:hover:not(:disabled){transform:none;background:#f0f5fc}
+  .mobile-nav-btn svg{width:20px;height:20px;flex:0 0 auto}
+  .mobile-nav-btn.active{color:var(--blue-dark);background:#eaf2ff}
+  .mobile-nav-btn.active:before{content:"";position:absolute;top:0;left:20%;right:20%;height:3px;border-radius:0 0 3px 3px;background:var(--blue)}
+  .mobile-nav-btn:focus-visible{outline:3px solid var(--blue);outline-offset:-2px}
+  .mobile-nav-badge{position:absolute;top:4px;right:calc(50% - 22px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#b42e3a;color:#fff;font-size:10px;font-weight:850;line-height:18px;text-align:center;font-variant-numeric:tabular-nums;border:1.5px solid #fff}
+  .mobile-nav-badge.gold{background:#f0b94c;color:#0B2038}
+  .mobile-nav-badge[hidden]{display:none!important}
+  .mobile-nav-dot{position:absolute;top:6px;right:calc(50% - 14px);width:8px;height:8px;border-radius:50%;background:var(--blue);border:1.5px solid #fff}
+  .mobile-nav-dot[hidden]{display:none!important}
+  .mobile-nav-dot.rec{background:#c83846}
+  .mobile-nav-badge.is-urgent{animation:crewBadgePulse 1.4s ease-in-out infinite}
+  @keyframes crewBadgePulse{
+    0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(180,46,58,.45)}
+    50%{transform:scale(1.08);box-shadow:0 0 0 5px rgba(180,46,58,0)}
+  }
+
+  .more-backdrop{display:block;position:fixed;inset:0;z-index:960;background:rgba(11,32,56,.44);backdrop-filter:blur(2px)}
+  .more-backdrop[hidden]{display:none!important}
+  .more-sheet{display:flex;flex-direction:column;position:fixed;left:0;right:0;bottom:0;z-index:970;max-height:84dvh;background:#fff;color:var(--ink);border-radius:20px 20px 0 0;border-top:1px solid #d7e2ee;box-shadow:0 -18px 48px rgba(7,26,43,.24);padding-bottom:env(safe-area-inset-bottom,0px);overflow:hidden}
+  .more-sheet[hidden]{display:none!important}
+  .more-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid #e6edf5;flex:0 0 auto}
+  .more-sheet-title{margin:0;font-size:16px;font-weight:850;color:#0f2742}
+  .more-sheet-sub{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .more-sheet-close{min-height:44px;min-width:68px;padding:8px 13px;border:1px solid #d7e2ee;border-radius:10px;background:#f4f7fb;color:#1c3552;font:inherit;font-size:12.5px;font-weight:750;cursor:pointer}
+  .more-sheet-list{overflow-y:auto;overscroll-behavior:contain;padding:10px 12px 16px;display:grid;gap:8px}
+  .more-item{width:100%;min-height:54px;padding:10px 12px;border:1px solid #e0e8f2;border-radius:13px;background:#f8fbff;color:#16314f;display:flex;align-items:center;gap:11px;text-align:left;text-decoration:none;font:inherit;cursor:pointer;box-shadow:none}
+  .more-item:hover:not(:disabled){transform:none;background:#eef4fe;border-color:#c6d9f3}
+  .more-item-icon{width:34px;height:34px;flex:0 0 auto;border-radius:10px;background:#eaf2ff;color:var(--blue-dark);display:grid;place-items:center}
+  .more-item-icon.warn{background:var(--amber-bg);color:var(--amber)}
+  .more-item-icon.danger{background:var(--red-bg);color:var(--red)}
+  .more-item-text{min-width:0;flex:1 1 auto;display:grid;gap:2px}
+  .more-item-label{font-size:13.5px;font-weight:800;color:#122d4a;line-height:1.25}
+  .more-item-desc{font-size:11.5px;color:#4f647a;line-height:1.35}
+  .more-item-pill{flex:0 0 auto;min-width:24px;height:22px;padding:0 8px;border-radius:999px;background:#e8f1ff;color:#174ba8;font-size:11px;font-weight:850;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+  .more-item-pill.gold{background:#f0b94c;color:#0B2038}
+  .more-item-pill[hidden]{display:none!important}
+  .more-info-card{padding:11px 12px;border-radius:13px;border:1px solid var(--amber-line);border-left:4px solid #c98f22;background:var(--amber-bg);color:#5a3e0d;font-size:12px;line-height:1.45}
+  .more-info-card strong{display:block;font-size:12.5px;color:#4e360d;margin-bottom:2px}
+  .more-item.is-static{cursor:default}
+  .more-item.is-static:hover{background:#f8fbff;border-color:#e0e8f2}
+  .more-item:focus-visible,.more-sheet-close:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 }
 @media(max-width:340px){
-  .topbar-inner{padding:7px 9px}
-  .content{padding:7px 9px calc(20px + env(safe-area-inset-bottom,0px));gap:7px}
-  .field-head h1{font-size:18.5px}
-  .stage-banner-main{font-size:14px}
-  .voice-card{padding:11px 10px 10px}
+  .topbar-inner{padding:6px 9px}
+  .content{padding:6px 9px calc(84px + env(safe-area-inset-bottom,0px));gap:6px}
+  .field-head h1{font-size:17.5px}
+  .stage-banner-main{font-size:13px}
+  .voice-card{padding:9px 10px 9px}
   #b{width:112px;height:112px;border-width:5px;font-size:12px}
+  .mobile-nav-btn{font-size:10px}
 }
 @media(prefers-reduced-motion:reduce){
-  #b,#b.on{transition:none!important;animation:none!important}
+  #b,#b.on,.mobile-nav-badge.is-urgent{transition:none!important;animation:none!important}
 }
 </style>
 </head>
@@ -329,6 +409,7 @@ body{min-height:100dvh;background:var(--bg);color:var(--ink)}
       <div id="stage-banner-meta" class="stage-banner-meta"></div>
       <div id="stage-banner-boundary" class="stage-banner-boundary"></div>
     </section>
+    <div id="blocked-banner-global" class="blocked-banner-global" hidden role="alert" aria-live="assertive"></div>
 
     <div class="left-col">
       <section id="permit-card" class="status-card" aria-labelledby="permit-card-title" hidden>
@@ -385,6 +466,12 @@ body{min-height:100dvh;background:var(--bg);color:var(--ink)}
             <span id="permit-crew-own-badge" class="state-pill warn">Pending</span>
           </div>
           <p class="status-note">For privacy, crew accounts display aggregate progress count and only your own confirmation record. Confirmations are workflow acknowledgements — not proof of physical line clearance.</p>
+          <button id="crew-go-voice-btn" class="crew-voice-jump" type="button" hidden>Open Voice tab to confirm</button>
+        </div>
+
+        <div id="crew-empty-state" class="crew-empty-state" hidden>
+          <h3>Crew confirmations</h3>
+          <p id="crew-empty-text" class="status-note">No crew confirmations are pending yet. Confirmations open after the lineman initiates LC return on an ACTIVE permit.</p>
         </div>
 
         <p id="permit-meta-note" class="status-note">Synthetic demonstration workflow · Not proof of electrical isolation or field safety.</p>
@@ -460,6 +547,72 @@ body{min-height:100dvh;background:var(--bg);color:var(--ink)}
   </main>
 </div>
 
+<div id="field-more-backdrop" class="more-backdrop" hidden></div>
+<section id="field-more-sheet" class="more-sheet" role="dialog" aria-modal="true" aria-labelledby="field-more-title" hidden>
+  <div class="more-sheet-head">
+    <div>
+      <h2 id="field-more-title" class="more-sheet-title">More field options</h2>
+      <div class="more-sheet-sub">Alerts, role switching, session &amp; safety boundary</div>
+    </div>
+    <button id="field-more-close" class="more-sheet-close" type="button" aria-label="Close more options menu">Close</button>
+  </div>
+  <div class="more-sheet-list">
+    <button id="field-more-alerts" type="button" class="more-item">
+      <span class="more-item-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>
+      <span class="more-item-text"><span class="more-item-label">Alerts</span><span class="more-item-desc">Workflow updates and operator decisions for this account.</span></span>
+      <span id="field-more-unread" class="more-item-pill gold" hidden>0</span>
+    </button>
+    <button id="field-more-fx" type="button" class="more-item" aria-pressed="false">
+      <span class="more-item-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></span>
+      <span class="more-item-text"><span class="more-item-label">Applause sound</span><span class="more-item-desc">Toggle approval and return celebration sound effects.</span></span>
+      <span id="field-more-fx-state" class="more-item-pill">ON</span>
+    </button>
+    <a id="field-more-role-switch" class="more-item" href="/operator" aria-label="Switch role to Operator sign-in">
+      <span class="more-item-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></span>
+      <span class="more-item-text"><span class="more-item-label">Switch role: Operator</span><span class="more-item-desc">Demo role switching — sign-in still required.</span></span>
+    </a>
+    <div class="more-item is-static" role="status" aria-live="polite">
+      <span class="more-item-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+      <span class="more-item-text"><span class="more-item-label">Session info</span><span id="field-more-session" class="more-item-desc">15-minute expiry · Protected synthetic session.</span></span>
+    </div>
+    <div class="more-info-card">
+      <strong>Safety boundary</strong>
+      Synthetic demonstration data only — no switching, isolation, testing, earthing, or energization controls. Voice recognition and recorded crew acknowledgements are not proof of field clearance or electrical safety.
+    </div>
+    <button id="field-more-logout" type="button" class="more-item">
+      <span class="more-item-icon danger" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span>
+      <span class="more-item-text"><span class="more-item-label">Log out</span><span class="more-item-desc">End this session and return to sign-in.</span></span>
+    </button>
+  </div>
+</section>
+
+<nav id="field-bottom-nav" class="mobile-bottom-nav" role="tablist" aria-label="Field mobile navigation" hidden>
+  <button id="field-tab-voice" type="button" class="mobile-nav-btn active" role="tab" data-field-tab="voice" aria-selected="true" aria-controls="app" aria-label="Voice">
+    <span id="field-nav-voice-dot" class="mobile-nav-dot rec" hidden aria-hidden="true"></span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8"/></svg>
+    <span>Voice</span>
+  </button>
+  <button id="field-tab-permit" type="button" class="mobile-nav-btn" role="tab" data-field-tab="permit" aria-selected="false" aria-controls="permit-card" aria-label="Permit">
+    <span id="field-nav-permit-dot" class="mobile-nav-dot" hidden aria-hidden="true"></span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+    <span>Permit</span>
+  </button>
+  <button id="field-tab-crew" type="button" class="mobile-nav-btn" role="tab" data-field-tab="crew" aria-selected="false" aria-controls="permit-card" aria-label="Crew">
+    <span id="field-nav-crew-badge" class="mobile-nav-badge" hidden aria-hidden="true">0/0</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    <span>Crew</span>
+  </button>
+  <button id="field-tab-feeders" type="button" class="mobile-nav-btn" role="tab" data-field-tab="feeders" aria-selected="false" aria-controls="feeder-board-wrap" aria-label="Feeders">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+    <span>Feeders</span>
+  </button>
+  <button id="field-more-btn" type="button" class="mobile-nav-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="field-more-sheet" aria-label="More options">
+    <span id="field-nav-more-badge" class="mobile-nav-badge gold" hidden aria-hidden="true">0</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+    <span>More</span>
+  </button>
+</nav>
+
 <script src="/auth.js"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -488,6 +641,7 @@ function setVoiceState(state,caption=''){
   const cap=$('mic-state-caption');
   if(cap&&caption)cap.textContent=caption;
   syncResultPlaceholder();
+  syncVoiceTabDot(state);
 }
 function syncResultPlaceholder(){
   const ph=$('result-placeholder');
@@ -541,7 +695,7 @@ function stopPolling(){
   if(statusPoll){clearInterval(statusPoll);statusPoll=null}
 }
 registerSessionCleanup(()=>{
-  discardRecording=true;clearTimeout(timer);stopPolling();
+  discardRecording=true;clearTimeout(timer);stopPolling();stopFieldMetaSync();closeFieldMoreSheet(false);
   if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null}
   if(rec&&rec.state==='recording'){try{rec.stop()}catch(_){}}
   stopVisual();$('b').disabled=true;$('b').textContent='Recording discarded — sign in again';
@@ -550,22 +704,160 @@ registerSessionCleanup(()=>{
   $('feeder-board-wrap').hidden=true;
   $('stage-banner').hidden=true;
   $('blocked-banner').hidden=true;
+  setFieldBlockedMirror('');
   $('personality-banner').hidden=true;
+  if($('field-bottom-nav'))$('field-bottom-nav').hidden=true;
+  delete document.body.dataset.fieldTab;
 });
+
+let activeFieldTab='voice',permitChangedUnread=false,lastFieldMoreFocus=null,unreadObserver=null,sessionMirrorTimer=null;
+const FIELD_TABS=['voice','permit','crew','feeders'];
+function syncVoiceTabDot(state){
+  const dot=$('field-nav-voice-dot'),btn=$('field-tab-voice');
+  const active=(state==='recording'||state==='playing'||state==='processing')&&activeFieldTab!=='voice';
+  if(dot)dot.hidden=!active;
+  if(btn)btn.setAttribute('aria-label',active?'Voice, active session in progress':'Voice');
+}
+function syncPermitTabDot(){
+  const dot=$('field-nav-permit-dot'),btn=$('field-tab-permit');
+  if(dot)dot.hidden=!permitChangedUnread;
+  if(btn)btn.setAttribute('aria-label',permitChangedUnread?'Permit, status updated':'Permit');
+}
+function syncCrewTabBadge(overview){
+  const badge=$('field-nav-crew-badge'),btn=$('field-tab-crew');
+  if(!badge||!btn)return;
+  const p=overview?.latest_permit;
+  const st=p?p.state:'IDLE';
+  const confirmed=Number(p?.crew_confirmed??0),total=Number(p?.crew_total??0);
+  const hasPending=st==='RETURNING'&&total>0&&confirmed<total;
+  const ownUrgent=roleNow==='crew'&&Boolean(p?.own_confirmation?.confirmation_required)&&!p?.own_confirmation?.confirmed;
+  badge.hidden=!hasPending;
+  badge.textContent=confirmed+'/'+total;
+  badge.classList.toggle('is-urgent',ownUrgent);
+  if(ownUrgent){
+    btn.setAttribute('aria-label','Crew, your confirmation is pending, '+confirmed+' of '+total+' confirmed');
+  }else if(hasPending){
+    btn.setAttribute('aria-label','Crew, '+confirmed+' of '+total+' confirmed, confirmations pending');
+  }else{
+    btn.setAttribute('aria-label','Crew');
+  }
+}
+function syncFieldMoreUnread(){
+  const src=$('notification-count');
+  const navBadge=$('field-nav-more-badge'),sheetBadge=$('field-more-unread'),moreBtn=$('field-more-btn');
+  const countText=src&&!src.hidden?String(src.textContent||'').trim():'';
+  const has=Boolean(countText&&countText!=='0');
+  if(navBadge){navBadge.textContent=countText||'0';navBadge.hidden=!has}
+  if(sheetBadge){sheetBadge.textContent=countText||'0';sheetBadge.hidden=!has}
+  if(moreBtn)moreBtn.setAttribute('aria-label',has?'More options, '+countText+' unread alerts':'More options');
+}
+function syncFieldMoreSession(){
+  const src=$('session-countdown'),dest=$('field-more-session');
+  if(!dest)return;
+  const label=src?.textContent?.trim();
+  dest.textContent=label?(label+' · 15-minute expiry · Protected synthetic session.'):'15-minute expiry · Protected synthetic session.';
+}
+function startFieldMetaSync(){
+  stopFieldMetaSync();
+  syncFieldMoreUnread();syncFieldMoreSession();
+  const src=$('notification-count');
+  if(src&&window.MutationObserver){
+    unreadObserver=new MutationObserver(syncFieldMoreUnread);
+    unreadObserver.observe(src,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+  }
+  sessionMirrorTimer=setInterval(()=>{syncFieldMoreUnread();syncFieldMoreSession()},1000);
+}
+function stopFieldMetaSync(){
+  if(unreadObserver){unreadObserver.disconnect();unreadObserver=null}
+  if(sessionMirrorTimer){clearInterval(sessionMirrorTimer);sessionMirrorTimer=null}
+}
+function setFieldTab(tab,{skipScroll=false}={}){
+  if(!FIELD_TABS.includes(tab))tab='voice';
+  activeFieldTab=tab;
+  document.body.dataset.fieldTab=tab;
+  document.querySelectorAll('.mobile-nav-btn[data-field-tab]').forEach(btn=>{
+    const isActive=btn.dataset.fieldTab===tab;
+    btn.classList.toggle('active',isActive);
+    btn.setAttribute('aria-selected',String(isActive));
+    btn.tabIndex=isActive?0:-1;
+  });
+  if(tab==='permit'){permitChangedUnread=false;syncPermitTabDot()}
+  syncVoiceTabDot($('voice-card')?.dataset.state||'idle');
+  if(window.innerWidth<=768){
+    closeFieldMoreSheet(false);
+    if(!skipScroll)window.scrollTo({top:0,behavior:reducedMotion?'auto':'smooth'});
+  }
+}
+function closeFieldMoreSheet(restoreFocus=false){
+  const sheet=$('field-more-sheet'),backdrop=$('field-more-backdrop'),btn=$('field-more-btn');
+  if(!sheet||sheet.hidden)return;
+  sheet.hidden=true;
+  if(backdrop)backdrop.hidden=true;
+  btn?.setAttribute('aria-expanded','false');
+  if(restoreFocus)(lastFieldMoreFocus||btn)?.focus?.();
+}
+function openFieldMoreSheet(){
+  const sheet=$('field-more-sheet'),backdrop=$('field-more-backdrop'),btn=$('field-more-btn');
+  if(!sheet)return;
+  lastFieldMoreFocus=document.activeElement;
+  syncFieldMoreUnread();syncFieldMoreSession();syncMuteButton();
+  sheet.hidden=false;
+  if(backdrop)backdrop.hidden=false;
+  btn?.setAttribute('aria-expanded','true');
+  $('field-more-close')?.focus();
+}
+function trapFieldMoreFocus(e){
+  const sheet=$('field-more-sheet');
+  if(!sheet||sheet.hidden||e.key!=='Tab')return;
+  const focusable=[...sheet.querySelectorAll('button:not([disabled]),a[href]')];
+  if(!focusable.length)return;
+  const first=focusable[0],last=focusable[focusable.length-1];
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+}
+document.querySelectorAll('.mobile-nav-btn[data-field-tab]').forEach(btn=>{
+  btn.addEventListener('click',()=>setFieldTab(btn.dataset.fieldTab));
+  btn.addEventListener('keydown',e=>{
+    if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
+    e.preventDefault();
+    const idx=FIELD_TABS.indexOf(btn.dataset.fieldTab);
+    const next=FIELD_TABS[(idx+(e.key==='ArrowRight'?1:-1)+FIELD_TABS.length)%FIELD_TABS.length];
+    setFieldTab(next);
+    $('field-tab-'+next)?.focus();
+  });
+});
+$('crew-go-voice-btn')?.addEventListener('click',()=>setFieldTab('voice'));
+$('field-more-btn')?.addEventListener('click',()=>{if($('field-more-sheet').hidden)openFieldMoreSheet();else closeFieldMoreSheet(true)});
+$('field-more-close')?.addEventListener('click',()=>closeFieldMoreSheet(true));
+$('field-more-backdrop')?.addEventListener('click',()=>closeFieldMoreSheet(true));
+$('field-more-alerts')?.addEventListener('click',()=>{closeFieldMoreSheet(false);$('notification-trigger')?.click()});
+$('field-more-logout')?.addEventListener('click',()=>{closeFieldMoreSheet(false);document.querySelector('.logout-link')?.click()});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&$('field-more-sheet')&&!$('field-more-sheet').hidden){closeFieldMoreSheet(true);return}
+  trapFieldMoreFocus(e);
+});
+window.addEventListener('resize',()=>{if(window.innerWidth>768)closeFieldMoreSheet(false)});
 
 let fxMuted=false,prevPermitKey=null,lastCelebratedKey=null;
 try{fxMuted=localStorage.getItem('lc_mute_fx')==='1'}catch{}
 function syncMuteButton(){
-  const btn=$('mute-fx-btn');if(!btn)return;
-  btn.setAttribute('aria-pressed',String(fxMuted));
-  btn.textContent=fxMuted?'🔇 Applause OFF':'🔊 Applause ON';
+  const btn=$('mute-fx-btn');
+  if(btn){
+    btn.setAttribute('aria-pressed',String(fxMuted));
+    btn.textContent=fxMuted?'🔇 Applause OFF':'🔊 Applause ON';
+  }
+  const mBtn=$('field-more-fx'),mState=$('field-more-fx-state');
+  if(mBtn)mBtn.setAttribute('aria-pressed',String(fxMuted));
+  if(mState)mState.textContent=fxMuted?'OFF':'ON';
 }
 syncMuteButton();
-$('mute-fx-btn')?.addEventListener('click',()=>{
+function toggleFxMute(){
   fxMuted=!fxMuted;
   try{localStorage.setItem('lc_mute_fx',fxMuted?'1':'0')}catch{}
   syncMuteButton();
-});
+}
+$('mute-fx-btn')?.addEventListener('click',toggleFxMute);
+$('field-more-fx')?.addEventListener('click',toggleFxMute);
 function playApplause(){
   if(fxMuted||ttsPlaying||(rec&&rec.state==='recording')||!window.AudioContext)return;
   try{
@@ -626,11 +918,18 @@ function formatIST(iso){
     return d.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true})+' IST';
   }catch(_){return d.toLocaleString()+' IST'}
 }
+function setFieldBlockedMirror(msg){
+  const m=$('blocked-banner-global');
+  if(!m)return;
+  m.hidden=!msg;
+  m.textContent=msg||'';
+}
 function setBlockedBanner(msg){
   const el=$('blocked-banner');
   if(!el)return;
   el.hidden=!msg;
   el.textContent=msg||'';
+  setFieldBlockedMirror(msg);
 }
 function feederNameText(fid,fname){
   if(fid==null)return '—';
@@ -774,11 +1073,13 @@ function renderFieldOverview(overview){
   const p=overview.latest_permit;
   const st=p?p.state:'IDLE';
   const curKey=p?(p.id+':'+st):'IDLE';
-  if(prevPermitKey&&prevPermitKey!==curKey&&p){
-    if(prevPermitKey.endsWith(':APPROVAL')&&st==='ACTIVE')triggerCelebration('active',p.id);
-    if(prevPermitKey.endsWith(':RETURNING')&&st==='RETURNED')triggerCelebration('returned',p.id);
+  if(prevPermitKey&&prevPermitKey!==curKey){
+    if(p&&prevPermitKey.endsWith(':APPROVAL')&&st==='ACTIVE')triggerCelebration('active',p.id);
+    if(p&&prevPermitKey.endsWith(':RETURNING')&&st==='RETURNED')triggerCelebration('returned',p.id);
+    if(activeFieldTab!=='permit'){permitChangedUnread=true;syncPermitTabDot()}
   }
   prevPermitKey=curKey;
+  syncCrewTabBadge(overview);
   const badge=$('permit-badge');
   badge.textContent=feederIcon(st)+' '+st;
   badge.className='state-pill '+pillTone(st);
@@ -812,10 +1113,11 @@ function renderFieldOverview(overview){
     $('permit-card-title').textContent='Current Line Clear permit';
     $('permit-id-label').textContent=p?('Permit #'+p.id):'Ready for request';
     $('permit-crew-own-wrap').hidden=true;
-    const clearedWrap=$('permit-cleared-wrap');
+    const clearedWrap=$('permit-cleared-wrap'),crewEmpty=$('crew-empty-state');
     if(p&&(st==='ACTIVE'||st==='RETURNING'||st==='RETURNED')){
       const crew=Array.isArray(p.crew)?p.crew:[];
       clearedWrap.hidden=false;
+      if(crewEmpty)crewEmpty.hidden=true;
       $('permit-cleared-count').textContent='Crew confirmations: '+p.crew_confirmed+'/'+p.crew_total;
       $('permit-cleared-count').className='state-pill '+(st==='RETURNED'?'good':st==='RETURNING'?'info':'');
       const list=$('permit-cleared-list');
@@ -835,6 +1137,10 @@ function renderFieldOverview(overview){
       }
     }else{
       clearedWrap.hidden=true;
+      if(crewEmpty){
+        crewEmpty.hidden=false;
+        $('crew-empty-text').textContent=p?('Permit #'+p.id+' is currently '+st+'. Crew confirmations open after the lineman initiates LC return on an ACTIVE permit.'):'No crew confirmations are pending yet. Confirmations open after the lineman initiates LC return on an ACTIVE permit.';
+      }
     }
   }else if(roleNow==='crew'){
     const own=p?.own_confirmation||{name:overview.viewer||'Crew member',assigned:false,confirmation_required:false,confirmed:false,confirmed_at:null};
@@ -849,7 +1155,9 @@ function renderFieldOverview(overview){
     $('permit-card-eyebrow').textContent='Crew assignment';
     $('permit-card-title').textContent='Your permit & confirmation';
     $('permit-cleared-wrap').hidden=true;
+    if($('crew-empty-state'))$('crew-empty-state').hidden=true;
     $('permit-crew-own-wrap').hidden=false;
+    if($('crew-go-voice-btn'))$('crew-go-voice-btn').hidden=!(own.confirmation_required&&!own.confirmed);
     $('permit-crew-own-name').textContent=own.name||'Crew member';
     $('permit-id-label').textContent=p?('Permit #'+p.id):'No assignment';
     $('permit-crew-progress').textContent=p?('Crew: '+p.crew_confirmed+'/'+p.crew_total+' confirmed'):'0/0';
@@ -1023,6 +1331,10 @@ function friendlyMicError(err){
 }
 start(['lineman','crew'],async role=>{
   roleNow=role;stopPolling();restoreVoiceLanguage();
+  permitChangedUnread=false;syncPermitTabDot();
+  if($('field-bottom-nav'))$('field-bottom-nav').hidden=false;
+  setFieldTab('voice',{skipScroll:true});
+  startFieldMetaSync();
   $('h').textContent='';$('r').textContent='';$('s').textContent='';
   syncResultPlaceholder();
   if(role==='crew'){
