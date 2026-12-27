@@ -480,6 +480,65 @@ def return_policy_answer(
     return base
 
 
+def new_request_policy_answer(
+    state: str,
+    language_code: str = "te-IN",
+    permit_info: dict | None = None,
+) -> str:
+    """Read-only guidance on whether a new LC request may be raised (never creates a permit)."""
+    lang = _lang_key(language_code)
+    info = permit_info or {}
+    pid = info.get("id")
+    feeder = _feeder_display(info.get("feeder_id"), info.get("feeder_name"))
+    pole = info.get("section")
+    pole_txt = f"Pole {pole}" if pole is not None else "—"
+    cleared_count = int(info.get("cleared_count", 0))
+    total_count = int(info.get("total_count", 0))
+    ref_en = f"Permit #{pid} ({feeder}, {pole_txt})" if pid is not None else f"{feeder}, {pole_txt}"
+    ref_te = f"పర్మిట్ #{pid} ({feeder}, పోల్ {pole})" if pid is not None else f"{feeder}, పోల్ {pole}"
+    ref_hi = f"परमिट #{pid} ({feeder}, पोल {pole})" if pid is not None else f"{feeder}, पोल {pole}"
+
+    if state in ("IDLE", "RETURNED", "REJECTED", "CANCELLED", "MISMATCH"):
+        if lang == "hi-IN":
+            prev = f" पिछला परमिट #{pid} बंद हो चुका है ({state}) — उस पर काम न करें।" if pid is not None else " पिछला परमिट बंद है — उस पर काम न करें।" if state == "RETURNED" else ""
+            return f"हाँ सर, आप नया LC अनुरोध कर सकते हैं — कृपया फीडर और पोल नंबर स्पष्ट रूप से बोलें।{prev} नया अनुरोध शुरू करने के लिए रीड-बैक भी पूरा करना होगा।"
+        if lang == "en-IN":
+            prev = f" Previous Permit #{pid} is closed ({state}) — do not work on it." if pid is not None else " The previous permit is closed — do not work on it." if state == "RETURNED" else ""
+            return f"Yes sir, you may raise a new LC request — say the feeder and pole number clearly.{prev} You will still need to complete read-back before operator review."
+        prev = f" మునుపటి పర్మిట్ #{pid} మూసివేయబడింది ({state}) — దానిపై పని చేయవద్దు." if pid is not None else " మునుపటి పర్మిట్ మూసివేయబడింది — దానిపై పని చేయవద్దు." if state == "RETURNED" else ""
+        return f"అవును సార్, మీరు కొత్త LC request పెట్టవచ్చు — దయచేసి ఫీడర్ మరియు పోల్ నంబర్ స్పష్టంగా చెప్పండి.{prev} ఆపరేటర్ పరిశీలనకు ముందు రీడ్-బ్యాక్ కూడా పూర్తి చేయాలి."
+
+    if state == "ACTIVE":
+        if lang == "hi-IN":
+            return f"नहीं सर, अभी नए अनुरोध की आवश्यकता नहीं है — {ref_hi} पहले से सक्रिय (ACTIVE) है। दूसरा अनुरोध करने से पहले इसे वापस (return) करें।"
+        if lang == "en-IN":
+            return f"No sir, no new request is needed — {ref_en} is already ACTIVE. Return this permit first before raising another request."
+        return f"కాదు సార్, కొత్త request అవసరం లేదు — {ref_te} ఇప్పటికే యాక్టివ్ (ACTIVE) లో ఉంది. మరో request పెట్టే ముందు ముందుగా దీన్ని రిటర్న్ చేయండి."
+
+    if state == "RETURNING":
+        if lang == "hi-IN":
+            return f"अभी नहीं सर — {ref_hi} वापसी की प्रक्रिया में है (पुष्टि बाकी: {cleared_count}/{total_count})। नया LC अनुरोध करने से पहले वापसी पूरी करें।"
+        if lang == "en-IN":
+            return f"Not yet sir — {ref_en} is in RETURNING state with crew confirmations at {cleared_count}/{total_count}. Complete the return first before raising a new LC request."
+        return f"ఇంకా కాదు సార్ — {ref_te} రిటర్న్ ప్రక్రియలో ఉంది (సిబ్బంది నిర్ధారణలు: {cleared_count}/{total_count}). కొత్త LC request పెట్టే ముందు ముందుగా రిటర్న్ పూర్తి చేయండి."
+
+    if state in ("READBACK", "APPROVAL"):
+        if lang == "hi-IN":
+            step = "रीड-बैक पूरा करें" if state == "READBACK" else "ऑपरेटर की अनुमति की प्रतीक्षा करें"
+            return f"नहीं सर, {ref_hi} पहले से प्रक्रिया में है ({state}) — {step}। डुप्लीकेट अनुरोध न करें।"
+        if lang == "en-IN":
+            step = "complete the exact read-back" if state == "READBACK" else "wait for operator approval"
+            return f"No sir, a request is already in progress for {ref_en} ({state}) — please {step}. Do not raise a duplicate request."
+        step = "రీడ్-బ్యాక్ పూర్తి చేయండి" if state == "READBACK" else "ఆపరేటర్ అనుమతి కోసం వేచి ఉండండి"
+        return f"కాదు సార్, {ref_te} ఇప్పటికే ప్రక్రియలో ఉంది ({state}) — దయచేసి {step}. డూప్లికేట్ request పెట్టవద్దు."
+
+    if lang == "hi-IN":
+        return f"हाँ सर, वर्तमान स्थिति {state} है। नया LC अनुरोध करने के लिए फीडर और पोल नंबर स्पष्ट बोलें।"
+    if lang == "en-IN":
+        return f"Yes sir, current state is {state}. Say the feeder and pole number clearly to raise a new LC request."
+    return f"అవును సార్, ప్రస్తుత స్థితి {state}. కొత్త LC request కోసం ఫీడర్ మరియు పోల్ నంబర్ స్పష్టంగా చెప్పండి."
+
+
 def status_answer(
     query_kind: str,
     state: str,
@@ -508,6 +567,8 @@ def status_answer(
 
     if query_kind == "return_policy":
         return return_policy_answer(state, lang, pid, returned_at or None)
+    if query_kind == "new_request_policy":
+        return new_request_policy_answer(state, lang, info)
 
     is_work_q = query_kind == "can_i_work"
 

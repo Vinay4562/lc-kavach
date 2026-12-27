@@ -203,6 +203,30 @@ _WHO_PENDING_PHRASES = (
     ("kaun", "pending"), ("kaun", "baki"), ("kaun", "baaki"),
     ("कौन", "बाकी"), ("कौन", "पेंडिंग"), ("किसने", "पुष्टि"), ("sab", "clear"), ("sabhi", "clear"),
 )
+_NEW_REQ_NEW_WORDS = {
+    "kotha", "kotta", "కొత్త", "inko", "inkoka", "ఇంకో", "ఇంకొక",
+    "new", "another", "again", "malli", "mallii", "మళ్ళీ", "మళ్లీ",
+    "naya", "nayi", "नया", "नई", "dusra", "doosra", "dusri", "दूसरा", "दूसरी",
+    "dobara", "phir", "दोबारा", "फिर",
+}
+_NEW_REQ_TARGETS = {
+    "lc", "lci", "permit", "request",
+    "ఎల్సి", "ఎల్సీ", "పర్మిట్", "రిక్వెస్ట్",
+    "एलसी", "परमिट", "रिक्वेस्ट", "अनुरोध",
+}
+_NEW_REQ_ASK_WORDS = {
+    "pettoccha", "pettocha", "pettavacha", "pettokovacha", "cheyacha", "cheyoccha", "cheyavacha",
+    "adagacha", "adagoccha", "adagavacha", "pettugalana",
+    "పెట్టొచ్చా", "పెట్టవచ్చా", "పెట్టుకోవచ్చా", "చేయొచ్చా", "చేయవచ్చా", "అడగొచ్చా", "అడగవచ్చా", "తీయొచ్చా", "పెట్టగలనా",
+    "can", "may", "could", "allowed", "possible", "raise",
+    "milega", "milegi", "मिलेगा", "मिलेगी",
+    "sakta", "sakti", "sakte", "सकता", "सकती", "सकते",
+}
+_NEW_REQ_BARE_PHRASES = (
+    ("another", "permit"),
+    ("another", "lc"),
+    ("request", "again"),
+)
 _STATUS_PHRASES = (
     ("is", "lc", "approved"), ("is", "permit", "approved"), ("is", "lc", "active"),
     ("has", "lc", "returned"), ("is", "lc", "returned"),
@@ -217,11 +241,11 @@ _STATUS_PHRASES = (
 
 
 def classify_status_query(heard, state="IDLE", crew_names=None):
-    """Classify a read-only permit status or return-policy question.
+    """Classify a read-only permit status, return-policy, or new-request policy question.
 
-    Returns 'return_policy', 'can_i_work', 'who_pending', 'status', or None.
+    Returns 'return_policy', 'new_request_policy', 'can_i_work', 'who_pending', 'status', or None.
     Safety invariants:
-    - Never matches negated LC commands/confirmations (e.g., 'Ramesh clear kaaledu', 'LC vaddu').
+    - Never matches negated LC commands/confirmations (e.g., 'Ramesh clear kaaledu', 'kotha LC vaddu').
     - Never matches single-person crew-confirmation questions (e.g., 'Ramesh clear ayyada?').
     """
     token_list = words(heard or "")
@@ -241,7 +265,14 @@ def classify_status_query(heard, state="IDLE", crew_names=None):
         (w & _STATUS_RETURN_POLICY_RUNNING) or (w & _STATUS_RETURN_POLICY_ASK)
     ):
         return "return_policy"
-    # 2. Who is pending / crew confirmation status.
+    # 2. Can I raise a new LC / another permit? (Read-only guidance; never creates a permit.)
+    if (w & _NEW_REQ_NEW_WORDS) and (w & _NEW_REQ_TARGETS) and (w & _NEW_REQ_ASK_WORDS):
+        return "new_request_policy"
+    if any(_contains_seq(token_list, p) for p in _NEW_REQ_BARE_PHRASES) and not (
+        w & {"kavali", "కావాలి", "chahiye", "चाहिए"}
+    ):
+        return "new_request_policy"
+    # 3. Who is pending / crew confirmation status.
     if any(_contains_seq(token_list, p) for p in _WHO_PENDING_PHRASES):
         return "who_pending"
     # 3. Can I start / do work? (Explicit YES only in ACTIVE; NO in all other states.)
