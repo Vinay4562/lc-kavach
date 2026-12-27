@@ -61,26 +61,41 @@ body{min-height:100dvh;background:var(--bg);color:var(--ink)}
 .field-safety svg{width:17px;height:17px;flex:0 0 auto;margin-top:1px;color:#a87212}
 .field-safety strong{color:#4e360d}
 
-/* Persistent stage confirmation banner (A–H) visible without scrolling */
-.stage-banner{grid-column:1/-1;display:grid;gap:4px;padding:12px 16px;margin:0;border-radius:15px;border:1px solid var(--line);border-left:5px solid #5b7899;background:var(--surface);box-shadow:0 6px 20px rgba(11,32,56,.05);min-width:0}
-.stage-banner[hidden]{display:none!important}
-.stage-banner.tone-idle{background:#f7faff;border-color:#d7e3f0;border-left-color:#64809e;color:#1f3854}
-.stage-banner.tone-warn{background:var(--amber-bg);border-color:var(--amber-line);border-left-color:#c98f22;color:#5a3e0d}
-.stage-banner.tone-good{background:var(--green-bg);border-color:var(--green-line);border-left-color:var(--green);color:#0f4f35}
-.stage-banner.tone-danger{background:var(--red-bg);border-color:var(--red-line);border-left-color:var(--red);color:#7b1d26}
-.stage-banner.tone-info{background:#edf4ff;border-color:#bdd5f8;border-left-color:var(--blue);color:#143d7a}
-.stage-banner-main{font-size:14.5px;font-weight:850;line-height:1.35;overflow-wrap:anywhere}
-.stage-banner-meta{font-size:12px;font-weight:600;line-height:1.4;opacity:.92;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.stage-banner-boundary{font-size:11.5px;line-height:1.4;padding-top:5px;margin-top:2px;border-top:1px solid rgba(11,32,56,.12);font-weight:650}
+/* Message hierarchy (single summary bar + single detail card + Alerts history):
+ * 1. #stage-banner   : Slim expandable workflow bar (<=60 chars, persistent for ACTIVE/RETURNING/READBACK/APPROVAL,
+ *                      dismissible for RETURNED/IDLE/terminal). Auto-expands on critical transition, collapses after
+ *                      TTS ends or 8 s (whichever is later).
+ * 2. #blocked-banner : Slim expandable voice event/blocked bar (unified across ALL mobile tabs, dismissible,
+ *                      reappears on next event). Never duplicates the full spoken reply text.
+ * 3. .result (#h/#r) : The ONLY place full transcript and spoken reply text render.
+ * 4. #notification-* : Private per-user Alerts history in header (desktop) / More sheet (mobile).
+ */
+.slim-bar{grid-column:1/-1;border-radius:12px;border:1px solid var(--line);border-left:4px solid #64809e;background:var(--surface);box-shadow:0 4px 14px rgba(11,32,56,.05);min-width:0;overflow:hidden}
+.slim-bar[hidden]{display:none!important}
+.slim-bar.tone-idle{background:#f5f8fc;border-color:#d7e3f0;border-left-color:#64809e;color:#1f3854}
+.slim-bar.tone-warn{background:var(--amber-bg);border-color:var(--amber-line);border-left-color:#c98f22;color:#5a3e0d}
+.slim-bar.tone-good{background:var(--green-bg);border-color:var(--green-line);border-left-color:var(--green);color:#0f4f35}
+.slim-bar.tone-danger{background:var(--red-bg);border-color:var(--red-line);border-left-color:var(--red);color:#7b1d26}
+.slim-bar.tone-info{background:#edf4ff;border-color:#bdd5f8;border-left-color:var(--blue);color:#143d7a}
+.slim-bar-row{display:flex;align-items:center;gap:6px;min-height:44px;padding:3px 6px 3px 10px}
+.slim-bar-toggle{flex:1 1 auto;min-width:0;min-height:38px;padding:4px 4px;border:0;background:transparent;color:inherit;font:inherit;display:flex;align-items:center;gap:8px;text-align:left;cursor:pointer;touch-action:manipulation}
+.slim-bar-toggle:focus-visible,.slim-bar-dismiss:focus-visible{outline:3px solid var(--blue);outline-offset:-2px;border-radius:8px}
+.slim-bar-summary{flex:1 1 auto;min-width:0;font-size:13px;font-weight:800;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slim-bar-chip{flex:0 0 auto;display:inline-flex;align-items:center;padding:3px 7px;border-radius:999px;background:rgba(255,255,255,.78);border:1px solid rgba(11,32,56,.16);color:inherit;font-size:10px;font-weight:850;letter-spacing:.45px;text-transform:uppercase;white-space:nowrap;font-variant-numeric:tabular-nums}
+.slim-bar-chevron{flex:0 0 auto;width:16px;height:16px;transition:transform .2s ease;opacity:.82}
+.slim-bar.is-expanded .slim-bar-chevron{transform:rotate(180deg)}
+.slim-bar-dismiss{flex:0 0 auto;min-width:36px;min-height:36px;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:18px;font-weight:700;line-height:1;cursor:pointer;opacity:.75;display:grid;place-items:center}
+.slim-bar-dismiss:hover{background:rgba(11,32,56,.08);opacity:1}
+.slim-bar-dismiss[hidden]{display:none!important}
+.slim-bar-collapse{display:grid;grid-template-rows:0fr;transition:grid-template-rows .22s ease}
+.slim-bar.is-expanded .slim-bar-collapse{grid-template-rows:1fr}
+.slim-bar-detail{overflow:hidden;min-height:0}
+.slim-bar-detail-inner{padding:8px 12px 10px;border-top:1px solid rgba(11,32,56,.11);display:grid;gap:4px;font-size:12px;line-height:1.42;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.stage-banner-main{font-weight:800}
+.stage-banner-meta{font-weight:600;opacity:.92}
+.stage-banner-boundary{font-weight:650;padding-top:4px;border-top:1px solid rgba(11,32,56,.1)}
 .stage-banner-boundary:empty{display:none}
-
-/* Blocked voice attempt persistent notice & calm personality reply card */
-.blocked-banner{width:100%;padding:11px 13px;border-radius:11px;background:var(--red-bg);border:1px solid var(--red-line);border-left:4px solid var(--red);color:#7b1d26;font-size:12.5px;font-weight:700;line-height:1.45;text-align:left;overflow-wrap:anywhere}
-.blocked-banner[hidden]{display:none!important}
-.personality-banner{width:100%;padding:11px 13px;border-radius:11px;background:#edf4ff;border:1px solid #bfd7f8;border-left:4px solid var(--blue);color:#143d7a;font-size:12.5px;font-weight:650;line-height:1.48;text-align:left;overflow-wrap:anywhere}
-.personality-banner.is-greeting,.personality-banner.is-identity{background:#eff9f4;border-color:#bce3ce;border-left-color:var(--green);color:#124c34}
-.personality-banner.is-abuse_refusal{background:var(--amber-bg);border-color:var(--amber-line);border-left-color:#c98f22;color:#5a3e0d}
-.personality-banner[hidden]{display:none!important}
+body.auth-screen .slim-bar{display:none!important}
 .lang-label-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .mute-fx-btn{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:2px 9px;border-radius:999px;border:1px solid #c9d7e6;background:#f7faff;color:#274463;font:inherit;font-size:11px;font-weight:750;cursor:pointer;white-space:nowrap}
 .mute-fx-btn[aria-pressed="true"]{background:#edf1f6;color:#5b6e84;border-color:#d2dce8}
@@ -160,7 +175,7 @@ body{min-height:100dvh;background:var(--bg);color:var(--ink)}
 .lang-select-wrap:after{content:"";position:absolute;right:14px;top:50%;width:8px;height:8px;border-right:2px solid #2b4c70;border-bottom:2px solid #2b4c70;transform:translateY(-65%) rotate(45deg);pointer-events:none}
 .lang-helper{font-size:11px;color:var(--muted);line-height:1.38}
 
-.crew-state{width:100%;padding:11px 13px;border-radius:11px;background:var(--amber-bg);border:1px solid var(--amber-line);color:#654813;font-size:12.5px;font-weight:600;line-height:1.45;text-align:left;overflow-wrap:anywhere}
+.crew-state{width:100%;padding:7px 10px;border-radius:9px;background:var(--amber-bg);border:1px solid var(--amber-line);color:#654813;font-size:11.5px;font-weight:700;line-height:1.35;text-align:left;overflow-wrap:anywhere}
 .crew-state.success{background:var(--green-bg);border-color:var(--green-line);color:#12593c}
 .crew-state.neutral{background:#f3f6fa;border-color:#d8e2ee;color:#3d536b}
 .crew-state[hidden]{display:none!important}
@@ -232,41 +247,40 @@ body{min-height:100dvh;background:var(--bg);color:var(--ink)}
   /* Voice assistant comes first on phones & tablets for rapid thumb operation. */
   .field-head{order:0}
   #stage-banner{order:1}
-  #app{order:2;position:static}
-  .left-col{order:3;gap:13px}
-  .feeder-section{order:4}
-  .field-safety{order:5}
+  #blocked-banner{order:2}
+  #app{order:3;position:static}
+  .left-col{order:4;gap:13px}
+  .feeder-section{order:5}
+  .field-safety{order:6}
   .voice-card{padding:20px 18px 18px;border-radius:18px;gap:12px}
   #b{width:152px;height:152px;border-width:9px;font-size:14px}
   .lang-group,.voice-instruction,.audio-visual{max-width:none}
   #voice-language{height:48px;min-height:48px;font-size:16px}
 }
-/* Mobile-only field bottom navigation, More sheet & persistent blocked mirror (<= 768px only; desktop unchanged) */
-.mobile-bottom-nav,.more-backdrop,.more-sheet,.blocked-banner-global,.crew-empty-state,.crew-voice-jump{display:none}
+/* Mobile-only field bottom navigation & More sheet (<= 768px only; desktop unchanged) */
+.mobile-bottom-nav,.more-backdrop,.more-sheet,.crew-empty-state,.crew-voice-jump{display:none}
 .crew-empty-state[hidden],.crew-voice-jump[hidden]{display:none!important}
-body.auth-screen .blocked-banner-global{display:none!important}
 
 @media(max-width:768px){
   body.lineman-workspace .session-controls{display:none!important}
-  .topbar-inner{padding:7px 12px;gap:5px}
+  .topbar-inner{padding:6px 12px;gap:4px}
   .shield{width:30px;height:30px;border-radius:9px}
   .shield:before{width:14px;height:17px}
   .brand{font-size:15.5px}
   .brand-sub{display:none}
-  .content{padding:7px 12px calc(86px + env(safe-area-inset-bottom,0px));gap:7px}
-  .field-head{gap:3px}
+  .content{padding:6px 12px calc(86px + env(safe-area-inset-bottom,0px));gap:6px}
+  .field-head{gap:2px}
   .field-eyebrow{display:none}
-  .field-head h1{font-size:18.5px;line-height:1.15;letter-spacing:-.3px}
-  .field-subtitle{font-size:11.5px;line-height:1.24;margin-top:1px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  .field-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%;padding-bottom:1px;gap:5px}
+  .field-head h1{font-size:18px;line-height:1.15;letter-spacing:-.3px}
+  .field-subtitle{font-size:11.5px;line-height:1.22;margin-top:1px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .field-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%;padding-bottom:1px;gap:4px}
   .field-chips::-webkit-scrollbar{display:none}
-  .hero-tag{font-size:9.5px;padding:2px 7px;flex:0 0 auto}
-  .stage-banner{padding:7px 10px;gap:2px;border-radius:12px;border-left-width:4px}
-  .stage-banner-main{font-size:13.5px;line-height:1.22}
-  .stage-banner-meta{font-size:11.5px;line-height:1.22}
-  .stage-banner-boundary{font-size:11.5px;line-height:1.22;padding-top:2px;margin-top:1px}
-  .blocked-banner-global{display:block;grid-column:1/-1;order:2;width:100%;padding:9px 11px;border-radius:11px;background:var(--red-bg);border:1px solid var(--red-line);border-left:4px solid var(--red);color:#7b1d26;font-size:12px;font-weight:700;line-height:1.38;text-align:left;overflow-wrap:anywhere}
-  .blocked-banner-global[hidden]{display:none!important}
+  .hero-tag{font-size:9px;padding:2px 6px;flex:0 0 auto}
+  .slim-bar-row{min-height:44px;padding:2px 4px 2px 9px}
+  .slim-bar-toggle{min-height:40px;gap:6px}
+  .slim-bar-summary{font-size:12.5px}
+  .slim-bar-chip{font-size:9.5px;padding:2px 6px}
+  .slim-bar-dismiss{min-width:44px;min-height:44px}
   .voice-card{padding:10px 12px 10px;border-radius:15px;gap:6px}
   .voice-card h2{font-size:16px;line-height:1.18}
   .voice-card .hint{font-size:11.5px;line-height:1.22}
@@ -313,7 +327,6 @@ body.auth-screen .blocked-banner-global{display:none!important}
   body.lineman-workspace[data-field-tab="feeders"] #app,
   body.lineman-workspace[data-field-tab="feeders"] .left-col{display:none!important}
   body.lineman-workspace[data-field-tab="feeders"] .feeder-section{display:block}
-  body.lineman-workspace[data-field-tab="voice"] .blocked-banner-global{display:none!important}
 
   /* Match operator mobile bottom navigation & More sheet design system */
   .mobile-bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:850;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));background:rgba(255,255,255,.97);backdrop-filter:blur(10px);border-top:1px solid #cfdbe9;box-shadow:0 -8px 26px rgba(11,32,56,.1)}
@@ -372,7 +385,7 @@ body.auth-screen .blocked-banner-global{display:none!important}
   .mobile-nav-btn{font-size:10px}
 }
 @media(prefers-reduced-motion:reduce){
-  #b,#b.on,.mobile-nav-badge.is-urgent{transition:none!important;animation:none!important}
+  #b,#b.on,.mobile-nav-badge.is-urgent,.slim-bar-collapse,.slim-bar-chevron{transition:none!important;animation:none!important}
 }
 </style>
 </head>
@@ -404,12 +417,43 @@ body.auth-screen .blocked-banner-global{display:none!important}
       </div>
     </div>
 
-    <section id="stage-banner" class="stage-banner tone-idle" aria-live="polite" hidden>
-      <div id="stage-banner-main" class="stage-banner-main">Checking latest workflow status…</div>
-      <div id="stage-banner-meta" class="stage-banner-meta"></div>
-      <div id="stage-banner-boundary" class="stage-banner-boundary"></div>
+    <section id="stage-banner" class="slim-bar stage-banner tone-idle" aria-live="polite" hidden>
+      <div class="slim-bar-row">
+        <button id="stage-banner-toggle" class="slim-bar-toggle" type="button" aria-expanded="false" aria-controls="stage-banner-detail">
+          <span id="stage-banner-summary" class="slim-bar-summary">ℹ️ Checking workflow status…</span>
+          <span id="stage-banner-chip" class="slim-bar-chip">IDLE</span>
+          <svg class="slim-bar-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <button id="stage-banner-dismiss" class="slim-bar-dismiss" type="button" aria-label="Dismiss status bar" hidden>×</button>
+      </div>
+      <div class="slim-bar-collapse">
+        <div id="stage-banner-detail" class="slim-bar-detail">
+          <div class="slim-bar-detail-inner">
+            <div id="stage-banner-main" class="stage-banner-main">Checking latest workflow status…</div>
+            <div id="stage-banner-meta" class="stage-banner-meta"></div>
+            <div id="stage-banner-boundary" class="stage-banner-boundary"></div>
+          </div>
+        </div>
+      </div>
     </section>
-    <div id="blocked-banner-global" class="blocked-banner-global" hidden role="alert" aria-live="assertive"></div>
+
+    <section id="blocked-banner" class="slim-bar tone-warn" role="alert" aria-live="assertive" hidden>
+      <div class="slim-bar-row">
+        <button id="blocked-banner-toggle" class="slim-bar-toggle" type="button" aria-expanded="false" aria-controls="blocked-banner-detail">
+          <span id="blocked-banner-summary" class="slim-bar-summary"></span>
+          <span id="blocked-banner-chip" class="slim-bar-chip">INFO</span>
+          <svg class="slim-bar-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <button id="blocked-banner-dismiss" class="slim-bar-dismiss" type="button" aria-label="Dismiss message bar">×</button>
+      </div>
+      <div class="slim-bar-collapse">
+        <div id="blocked-banner-detail" class="slim-bar-detail">
+          <div class="slim-bar-detail-inner">
+            <div id="blocked-banner-detail-text"></div>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <div class="left-col">
       <section id="permit-card" class="status-card" aria-labelledby="permit-card-title" hidden>
@@ -500,8 +544,6 @@ body.auth-screen .blocked-banner-global{display:none!important}
         </div>
 
         <div id="crew-state" class="crew-state" hidden aria-live="polite"></div>
-        <div id="personality-banner" class="personality-banner" hidden aria-live="polite"></div>
-        <div id="blocked-banner" class="blocked-banner" hidden aria-live="assertive"></div>
 
         <div class="mic-wrap">
           <button id="b" type="button" aria-label="Tap to talk — start voice recording">Tap to talk</button>
@@ -682,7 +724,7 @@ async function playReply(base64){
     await audio.play();await new Promise(resolve=>{audio.onended=resolve;audio.onerror=resolve});
   }catch(_){}
   finally{
-    ttsPlaying=false;stopVisual();
+    ttsPlaying=false;stopVisual();ttsFinishedAt=Date.now();maybeCollapseStageAfterTts();
     $('b').textContent=roleNow==='crew'?'Tap to speak':'Tap to talk';
     const disabled=roleNow==='crew'&&(!crewStatus?.confirmation_required||crewStatus?.confirmed);
     $('b').disabled=disabled;
@@ -695,7 +737,7 @@ function stopPolling(){
   if(statusPoll){clearInterval(statusPoll);statusPoll=null}
 }
 registerSessionCleanup(()=>{
-  discardRecording=true;clearTimeout(timer);stopPolling();stopFieldMetaSync();closeFieldMoreSheet(false);
+  discardRecording=true;clearTimeout(timer);clearStageAutoCollapse();stopPolling();stopFieldMetaSync();closeFieldMoreSheet(false);
   if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null}
   if(rec&&rec.state==='recording'){try{rec.stop()}catch(_){}}
   stopVisual();$('b').disabled=true;$('b').textContent='Recording discarded — sign in again';
@@ -703,9 +745,7 @@ registerSessionCleanup(()=>{
   $('permit-card').hidden=true;
   $('feeder-board-wrap').hidden=true;
   $('stage-banner').hidden=true;
-  $('blocked-banner').hidden=true;
-  setFieldBlockedMirror('');
-  $('personality-banner').hidden=true;
+  setBlockedBar(null);
   if($('field-bottom-nav'))$('field-bottom-nav').hidden=true;
   delete document.body.dataset.fieldTab;
 });
@@ -903,33 +943,87 @@ function triggerCelebration(kind,permitId){
   playApplause();
   showConfettiBurst();
 }
-function setPersonalityBanner(msg,kind=''){
-  const el=$('personality-banner');if(!el)return;
-  el.hidden=!msg;
-  el.className='personality-banner'+(kind?' is-'+kind:'');
-  el.textContent=msg||'';
+let stageCollapseTimer=null,stageAutoExpandedAt=0,ttsFinishedAt=0,dismissedStageKey=null;
+function clearStageAutoCollapse(){if(stageCollapseTimer){clearTimeout(stageCollapseTimer);stageCollapseTimer=null}}
+function setStageExpanded(expanded){
+  const bar=$('stage-banner'),btn=$('stage-banner-toggle');
+  if(!bar||!btn)return;
+  bar.classList.toggle('is-expanded',Boolean(expanded));
+  btn.setAttribute('aria-expanded',String(Boolean(expanded)));
 }
-
-function formatIST(iso){
-  if(!iso)return '—';
-  const d=new Date(iso);
-  if(Number.isNaN(d.getTime()))return String(iso);
-  try{
-    return d.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true})+' IST';
-  }catch(_){return d.toLocaleString()+' IST'}
+function setBlockedExpanded(expanded){
+  const bar=$('blocked-banner'),btn=$('blocked-banner-toggle');
+  if(!bar||!btn)return;
+  bar.classList.toggle('is-expanded',Boolean(expanded));
+  btn.setAttribute('aria-expanded',String(Boolean(expanded)));
 }
-function setFieldBlockedMirror(msg){
-  const m=$('blocked-banner-global');
-  if(!m)return;
-  m.hidden=!msg;
-  m.textContent=msg||'';
+function maybeCollapseStageAfterTts(){
+  if(!stageAutoExpandedAt)return;
+  const remaining=Math.max(0,8000-(Date.now()-stageAutoExpandedAt));
+  clearStageAutoCollapse();
+  stageCollapseTimer=setTimeout(()=>{
+    if(!ttsPlaying){setStageExpanded(false);stageAutoExpandedAt=0}
+  },remaining);
+}
+function scheduleStageAutoCollapse(){
+  stageAutoExpandedAt=Date.now();
+  setStageExpanded(true);
+  clearStageAutoCollapse();
+  stageCollapseTimer=setTimeout(()=>{
+    if(!ttsPlaying){setStageExpanded(false);stageAutoExpandedAt=0}
+  },8000);
+}
+$('stage-banner-toggle')?.addEventListener('click',()=>{
+  clearStageAutoCollapse();stageAutoExpandedAt=0;
+  setStageExpanded(!$('stage-banner').classList.contains('is-expanded'));
+});
+$('stage-banner-dismiss')?.addEventListener('click',()=>{
+  const p=latestOverview?.latest_permit;
+  dismissedStageKey=p?(p.id+':'+p.state):'IDLE';
+  clearStageAutoCollapse();stageAutoExpandedAt=0;
+  setStageExpanded(false);
+  $('stage-banner').hidden=true;
+});
+$('blocked-banner-toggle')?.addEventListener('click',()=>{
+  setBlockedExpanded(!$('blocked-banner').classList.contains('is-expanded'));
+});
+$('blocked-banner-dismiss')?.addEventListener('click',()=>{
+  setBlockedExpanded(false);
+  $('blocked-banner').hidden=true;
+});
+function setBlockedBar(cfg){
+  const bar=$('blocked-banner'),sum=$('blocked-banner-summary'),chip=$('blocked-banner-chip'),det=$('blocked-banner-detail-text');
+  if(!bar)return;
+  if(!cfg||!cfg.summary){
+    setBlockedExpanded(false);
+    bar.hidden=true;
+    if(sum)sum.textContent='';
+    if(det)det.textContent='';
+    return;
+  }
+  bar.className='slim-bar '+(cfg.tone||'tone-warn');
+  if(sum)sum.textContent=cfg.summary;
+  if(chip)chip.textContent=cfg.chip||'INFO';
+  if(det)det.textContent=cfg.detail||'See full spoken reply in the Reply card below.';
+  setBlockedExpanded(false);
+  bar.hidden=false;
 }
 function setBlockedBanner(msg){
-  const el=$('blocked-banner');
-  if(!el)return;
-  el.hidden=!msg;
-  el.textContent=msg||'';
-  setFieldBlockedMirror(msg);
+  if(!msg){setBlockedBar(null);return}
+  setBlockedBar({tone:'tone-danger',chip:'BLOCKED',summary:String(msg).slice(0,60),detail:String(msg)});
+}
+function setPersonalityBanner(msg,kind=''){
+  if(!msg){setBlockedBar(null);return}
+  const map={
+    identity:{tone:'tone-good',chip:'INFO',summary:'ℹ️ LC Kavach role info'},
+    greeting:{tone:'tone-good',chip:'INFO',summary:'ℹ️ Welcome — LC workflow ready'},
+    electrical_redirect:{tone:'tone-warn',chip:'NOTICE',summary:'⚠️ Official procedure required'},
+    abuse_refusal:{tone:'tone-warn',chip:'NOTICE',summary:'ℹ️ LC-only safety reminder'},
+    off_topic_refusal:{tone:'tone-info',chip:'INFO',summary:'ℹ️ LC-only safety reminder'},
+    status_query:{tone:'tone-info',chip:'STATUS',summary:'ℹ️ Permit status answer'},
+  };
+  const cfg=map[kind]||{tone:'tone-info',chip:'INFO',summary:'ℹ️ Assistant reply ready'};
+  setBlockedBar({...cfg,detail:'Full spoken reply is shown once in the Reply card below. No permit state was changed.'});
 }
 function feederNameText(fid,fname){
   if(fid==null)return '—';
@@ -968,67 +1062,107 @@ function decisionSummary(state,p){
     default:return 'No active permit request. Check Alerts for recent operator decisions.';
   }
 }
+function formatIST(iso){
+  if(!iso)return '—';
+  const d=new Date(iso);
+  if(Number.isNaN(d.getTime()))return String(iso);
+  try{
+    return d.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true})+' IST';
+  }catch(_){return d.toLocaleString()+' IST'}
+}
 function renderStageBanner(overview){
   const banner=$('stage-banner');
   if(!banner||authExpired)return;
-  banner.hidden=false;
   const p=overview?.latest_permit;
+  const curKey=p?(p.id+':'+(p.state||'IDLE')):'IDLE';
+  if(dismissedStageKey&&dismissedStageKey!==curKey)dismissedStageKey=null;
+  const dismissable=!p||['IDLE','RETURNED','REJECTED','CANCELLED','MISMATCH'].includes(p.state);
+  const dismissBtn=$('stage-banner-dismiss');
+  if(dismissBtn)dismissBtn.hidden=!dismissable;
+  if(dismissable&&dismissedStageKey===curKey){banner.hidden=true;return}
+  banner.hidden=false;
+  const isExpanded=banner.classList.contains('is-expanded');
+  const sum=$('stage-banner-summary'),chip=$('stage-banner-chip');
   const main=$('stage-banner-main'),meta=$('stage-banner-meta'),boundary=$('stage-banner-boundary');
   if(!p){
-    banner.className='stage-banner tone-idle';
+    banner.className='slim-bar stage-banner tone-idle'+(isExpanded?' is-expanded':'');
+    sum.textContent='ℹ️ No active permit · Ready';
+    chip.textContent='IDLE';
     main.textContent='ℹ️ No Active Permit — Ready for a synthetic LC request';
-    meta.textContent='Feeder status board below shows current workflow state across synthetic feeders.';
+    meta.textContent='Feeder status board shows current workflow state across synthetic feeders.';
     boundary.textContent='Workflow status only · not proof of electrical safety.';
     return;
   }
-  const f=feederNameText(p.feeder_id,p.feeder_name),pole=p.section!=null?'Pole '+p.section:'Pole —';
+  const f=feederNameText(p.feeder_id,p.feeder_name);
+  const shortF=p.feeder_name?(String(p.feeder_name).charAt(0).toUpperCase()+String(p.feeder_name).slice(1)):('F#'+p.feeder_id);
+  const pole=p.section!=null?'Pole '+p.section:'Pole —';
   const st=p.state||'IDLE';
+  let tone='tone-idle';
   if(st==='READBACK'){
-    banner.className='stage-banner tone-warn';
+    tone='tone-warn';
+    sum.textContent='📩 Permit #'+p.id+' · Confirm read-back';
+    chip.textContent='READBACK';
     main.textContent='📩 LC Request Received — '+f+' · '+pole+' — Please confirm the read-back.';
     meta.textContent='Permit #'+p.id+' · Requested by '+(p.holder||'Lineman')+' · '+formatIST(p.created_at);
     boundary.textContent='Not yet approved. Exact feeder and pole read-back required before operator review.';
   }else if(st==='APPROVAL'){
-    banner.className='stage-banner tone-warn';
+    tone='tone-warn';
+    sum.textContent='⏳ Permit #'+p.id+' · Waiting operator';
+    chip.textContent='APPROVAL';
     main.textContent='⏳ Read-back Confirmed — '+f+' · '+pole+' — Waiting for operator approval.';
     meta.textContent='Permit #'+p.id+' · Requested by '+(p.holder||'Lineman')+' · Read-back confirmed '+formatIST(p.readback_confirmed_at||p.updated_at);
     boundary.textContent='Do not start work. Waiting for explicit operator decision.';
   }else if(st==='ACTIVE'){
-    banner.className='stage-banner tone-good';
+    tone='tone-good';
+    sum.textContent='🟢 Permit #'+p.id+' ACTIVE · '+shortF+' '+pole;
+    chip.textContent='ACTIVE';
     main.textContent='✅ Line Clearance Approved — '+f+' · '+pole+' — Approved by '+(p.approved_by||'Operator')+' · '+formatIST(p.approved_at||p.updated_at)+' — Permit state: ACTIVE';
     meta.textContent='Congratulations! Permit #'+p.id+' approved for '+f+' '+pole+' · Requested by '+(p.holder||'Lineman')+' · You may proceed with proper safety precautions.';
     boundary.textContent='Workflow approval recorded. Follow official LC procedure, testing and earthing before work.';
   }else if(st==='REJECTED'){
-    banner.className='stage-banner tone-danger';
+    tone='tone-danger';
+    sum.textContent='⛔ Permit #'+p.id+' REJECTED · No LC';
+    chip.textContent='REJECTED';
     main.textContent='⛔ Line Clearance Rejected — '+f+' · '+pole+' — Rejected by '+(p.rejected_by||'Operator')+' · '+formatIST(p.rejected_at||p.updated_at)+(p.rejected_reason?' · '+p.rejected_reason:'');
     meta.textContent='Permit #'+p.id+' · Permit state: REJECTED · No clearance granted.';
     boundary.textContent='Request rejected in workflow. Submit a new request if authorized.';
   }else if(st==='MISMATCH'){
-    banner.className='stage-banner tone-danger';
+    tone='tone-danger';
+    sum.textContent='⚠️ Permit #'+p.id+' MISMATCH · Blocked';
+    chip.textContent='MISMATCH';
     main.textContent='⚠️ Read-back Mismatch (Blocked) — '+f+' · '+pole+' — Permit state: MISMATCH';
     meta.textContent='Permit #'+p.id+' · '+formatIST(p.updated_at)+' · No clearance granted.';
     boundary.textContent='Read-back did not match. Permit blocked — start a new clear voice request.';
   }else if(st==='CANCELLED'){
-    banner.className='stage-banner tone-danger';
+    tone='tone-danger';
+    sum.textContent='⛔ Permit #'+p.id+' CANCELLED';
+    chip.textContent='CANCELLED';
     main.textContent='⛔ LC Request Cancelled — '+f+' · '+pole+' — Permit state: CANCELLED';
     meta.textContent='Permit #'+p.id+' · '+formatIST(p.updated_at);
     boundary.textContent='Request cancelled in workflow. No clearance is active.';
   }else if(st==='RETURNING'){
-    banner.className='stage-banner tone-info';
+    tone='tone-info';
+    sum.textContent='⏳ RETURNING · Crew '+p.crew_confirmed+'/'+p.crew_total+' pending';
+    chip.textContent='RETURNING';
     main.textContent='↩️ LC Return Requested — '+f+' · '+pole+' — Waiting for crew confirmations: '+p.crew_confirmed+'/'+p.crew_total;
     meta.textContent='Permit #'+p.id+' · Return requested '+formatIST(p.return_requested_at||p.updated_at);
     boundary.textContent='Return cannot finish until all '+p.crew_total+' assigned crew confirm individually.';
   }else if(st==='RETURNED'){
-    banner.className='stage-banner tone-good';
+    tone='tone-good';
+    sum.textContent='✅ Permit #'+p.id+' RETURNED · Crew '+p.crew_confirmed+'/'+p.crew_total;
+    chip.textContent='RETURNED';
     main.textContent='🏁 Line Clearance Returned — '+f+' · '+pole+' — All '+p.crew_total+' crew confirmed · Returned '+formatIST(p.returned_at||p.updated_at);
     meta.textContent='Well done! All crew confirmed clear. Thank you for working safe. · Permit #'+p.id;
     boundary.textContent='Workflow return recorded. Official restoration procedure still applies independently.';
   }else{
-    banner.className='stage-banner tone-idle';
+    tone='tone-idle';
+    sum.textContent='ℹ️ Permit #'+p.id+' · '+st;
+    chip.textContent=st;
     main.textContent='ℹ️ Permit state: '+st+' — '+f+' · '+pole;
     meta.textContent='Permit #'+p.id;
     boundary.textContent='Workflow status only · not proof of electrical safety.';
   }
+  banner.className='slim-bar stage-banner '+tone+(isExpanded?' is-expanded':'');
 }
 function renderFeederBoard(feeders){
   const wrap=$('feeder-board-wrap'),list=$('feeder-board-list');
@@ -1074,8 +1208,10 @@ function renderFieldOverview(overview){
   const st=p?p.state:'IDLE';
   const curKey=p?(p.id+':'+st):'IDLE';
   if(prevPermitKey&&prevPermitKey!==curKey){
+    dismissedStageKey=null;
     if(p&&prevPermitKey.endsWith(':APPROVAL')&&st==='ACTIVE')triggerCelebration('active',p.id);
     if(p&&prevPermitKey.endsWith(':RETURNING')&&st==='RETURNED')triggerCelebration('returned',p.id);
+    if(['ACTIVE','RETURNING','RETURNED','REJECTED','MISMATCH'].includes(st))scheduleStageAutoCollapse();
     if(activeFieldTab!=='permit'){permitChangedUnread=true;syncPermitTabDot()}
   }
   prevPermitKey=curKey;
@@ -1253,41 +1389,42 @@ async function send(chunks){
     const reasonCode=j.reason_code||null;
     const respKind=j.response_kind||'workflow';
     const personalityKinds=['identity','greeting','off_topic_refusal','electrical_redirect','abuse_refusal'];
-    const reasonLabels={
-      NEGATION_OR_CANCEL:prevState==='RETURNING'?'⛔ Not Confirmed / Cancelled — LC Not Returned':'⛔ Negation / Cancelled — No permit created',
-      QUESTION_NOT_CONFIRMATION:'⚠️ Question — Not a Confirmation (No state change)',
-      AMBIGUOUS_OR_MISSING:'⚠️ Missing or Ambiguous Feeder / Pole',
-      WRONG_OR_CONFLICTING:'⛔ Wrong or Conflicting Feeder / Pole',
-      UNCLEAR_OR_SILENCE:'⚠️ Unclear / No Speech Detected',
-      NOT_A_NEW_REQUEST:'⛔ Not a New LC Request — No permit created',
-      DUPLICATE_CONFIRMATION:'ℹ️ Already Confirmed — No duplicate recorded',
-      WRONG_CREW:'⛔ Wrong Account — Own confirmation only',
-      RETURN_WRONG_STATE:'⛔ Cannot Return Yet — Permit not ACTIVE',
+    const reasonBars={
+      NEGATION_OR_CANCEL:{tone:'tone-danger',chip:'BLOCKED',summary:prevState==='RETURNING'?'⛔ Not confirmed / cancelled':'⛔ Negation / cancelled'},
+      QUESTION_NOT_CONFIRMATION:{tone:'tone-warn',chip:'BLOCKED',summary:'⛔ Blocked — question, not confirmation'},
+      AMBIGUOUS_OR_MISSING:{tone:'tone-warn',chip:'BLOCKED',summary:'⚠️ Blocked — missing feeder or pole'},
+      WRONG_OR_CONFLICTING:{tone:'tone-danger',chip:'BLOCKED',summary:'⛔ Blocked — feeder/pole mismatch'},
+      UNCLEAR_OR_SILENCE:{tone:'tone-warn',chip:'BLOCKED',summary:'⚠️ Blocked — unclear / no speech'},
+      NOT_A_NEW_REQUEST:{tone:'tone-warn',chip:'BLOCKED',summary:'⛔ Blocked — not a new LC request'},
+      DUPLICATE_CONFIRMATION:{tone:'tone-info',chip:'INFO',summary:'ℹ️ Already confirmed — no duplicate'},
+      WRONG_CREW:{tone:'tone-danger',chip:'BLOCKED',summary:'⛔ Blocked — own account only'},
+      RETURN_WRONG_STATE:{tone:'tone-warn',chip:'BLOCKED',summary:'⛔ Blocked — permit not ACTIVE'},
     };
+    const replyLow=String(j.reply||'').toLowerCase();
+    const statusSummary=
+      (replyLow.includes('may raise a new lc')||replyLow.includes('కొత్త lc request పెట్టవచ్చు')||replyLow.includes('नया lc अनुरोध कर सकते'))?'ℹ️ New LC request allowed'
+      :(replyLow.includes('line charge')||replyLow.includes('లైన్ ఛార్జ్')||replyLow.includes('लाइन चार्ज')||replyLow.includes('no permit'))?'ℹ️ Feeder status answer'
+      :(replyLow.includes('never return an lc')||replyLow.includes('రిటర్న్ చేయకూడదు')||replyLow.includes('वापस नहीं की जा सकती'))?'ℹ️ Return policy answer'
+      :'ℹ️ Permit status answer';
     if(respKind==='status_query'){
-      setBlockedBanner('');
-      setPersonalityBanner(j.reply||'','status_query');
-      $('s').textContent='Permit status answer';
+      setBlockedBar({tone:'tone-info',chip:'STATUS',summary:statusSummary,detail:'Permit state: '+nextState+' (unchanged). Full spoken reply is shown once in the Reply card below.'});
+      $('s').textContent=statusSummary.replace(/^ℹ️\s*/,'');
       setVoiceState('idle','Ready for LC voice input');
     }else if(personalityKinds.includes(respKind)){
-      setBlockedBanner('');
       setPersonalityBanner(j.reply||'',respKind);
       $('s').textContent=respKind==='identity'?'LC Kavach assistant role':respKind==='greeting'?'Welcome — LC workflow ready':respKind==='electrical_redirect'?'Redirected to official procedure':'LC-only safety reminder';
       setVoiceState('idle','Ready for LC voice input');
     }else if(!j.transcript||reasonCode==='UNCLEAR_OR_SILENCE'){
-      setPersonalityBanner('');
       $('s').textContent=j.transcript?'Blocked — unclear speech.':'No speech detected — no permit state change.';
-      setBlockedBanner((reasonLabels.UNCLEAR_OR_SILENCE)+'. '+(j.reply||'Please repeat clearly.')+' · Permit state: '+nextState+'.');
+      setBlockedBar({...reasonBars.UNCLEAR_OR_SILENCE,detail:'Permit state: '+nextState+' (unchanged). Full reply is shown once in the Reply card below.'});
       setVoiceState('error','Unclear — retry clearly');
     }else if(reasonCode){
-      setPersonalityBanner('');
-      const label=reasonLabels[reasonCode]||'⛔ Blocked — no permit advancement';
-      $('s').textContent='Blocked — '+(reasonCode==='NEGATION_OR_CANCEL'?'negation or cancellation':reasonCode==='QUESTION_NOT_CONFIRMATION'?'question, not confirmation':reasonCode==='DUPLICATE_CONFIRMATION'?'already confirmed':reasonCode==='WRONG_CREW'?'wrong account':reasonCode==='RETURN_WRONG_STATE'?'wrong state for return':reasonCode==='WRONG_OR_CONFLICTING'?'mismatch':reasonCode==='NOT_A_NEW_REQUEST'?'not a new request':'check details')+'.';
-      setBlockedBanner(label+'. '+(j.reply||'')+' · Permit state: '+nextState+'.');
+      const cfg=reasonBars[reasonCode]||{tone:'tone-danger',chip:'BLOCKED',summary:'⛔ Blocked — no permit change'};
+      $('s').textContent=cfg.summary.replace(/^[⛔⚠️ℹ️]\s*/,'')+'.';
+      setBlockedBar({...cfg,detail:'Permit state: '+nextState+' (unchanged). Full reply is shown once in the Reply card below.'});
       setVoiceState('error','Blocked — check reason above');
     }else{
-      setBlockedBanner('');
-      setPersonalityBanner('');
+      setBlockedBar(null);
       $('s').textContent=respKind==='returned_well_done'?'Well done — LC returned safely!':respKind==='readback_ok'?'Good — sent to operator for approval.':'Voice request processed.';
       setVoiceState('success','Response ready');
     }
@@ -1298,9 +1435,8 @@ async function send(chunks){
     if(j.audio){await playReply(j.audio)}
     if(j.celebrate==='returned'){triggerCelebration('returned',latestOverview?.latest_permit?.id||'latest')}
   }catch(e){
-    setPersonalityBanner('');
     $('s').textContent=e.message||'Voice request failed.';
-    setBlockedBanner('⛔ Blocked — '+(e.message||'Voice request failed.')+' · Permit state unchanged.');
+    setBlockedBar({tone:'tone-danger',chip:'ERROR',summary:'⛔ Voice request failed',detail:'Permit state unchanged. Check the status message below and retry.'});
     setVoiceState('error','Voice request failed — retry when ready');
   }finally{
     if(!ttsPlaying){

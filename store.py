@@ -3,7 +3,11 @@ import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
-from rules import CANCEL, CREW, FEEDERS, blocked_reason_code, classify_personality, classify_status_query, decide, handle, veto_reply, words
+from rules import (
+    CANCEL, CREW, FEEDERS, blocked_reason_code, classify_personality,
+    classify_status_query, decide, extract_feeder_query_target, handle,
+    is_line_charge_question, veto_reply, words,
+)
 import personality
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -139,8 +143,44 @@ class Store:
                     viewer_role = r_row[0]
             sq_kind = classify_status_query(heard, before, roster)
             if sq_kind is not None:
+                def _fmt_ist(ts):
+                    if not ts:
+                        return None
+                    try:
+                        return datetime.fromisoformat(ts).astimezone(IST).strftime("%d %b %Y, %I:%M %p IST")
+                    except Exception:
+                        return ts
                 permit_info = None
-                if pid is not None:
+                if sq_kind == "feeder_status":
+                    f_rows_raw = db.execute(
+                        "SELECT f.id, f.name, p.id, p.section, p.state, p.updated_at, "
+                        "(SELECT COUNT(*) FROM permit_crew c WHERE c.permit_id=p.id), "
+                        "(SELECT COUNT(*) FROM permit_crew c WHERE c.permit_id=p.id AND c.cleared_at IS NOT NULL) "
+                        "FROM feeders f "
+                        "LEFT JOIN permits p ON p.id=(SELECT id FROM permits WHERE feeder_id=f.id ORDER BY id DESC LIMIT 1) "
+                        "ORDER BY f.id"
+                    ).fetchall()
+                    feeder_rows = [
+                        {
+                            "feeder_id": r[0],
+                            "feeder_name": r[1],
+                            "permit_id": r[2],
+                            "section": r[3],
+                            "state": r[4] or "IDLE",
+                            "updated_at": _fmt_ist(r[5]),
+                            "crew_total": r[6] or 0,
+                            "crew_confirmed": r[7] or 0,
+                        }
+                        for r in f_rows_raw
+                    ]
+                    target_fid, unknown_fid = extract_feeder_query_target(heard)
+                    permit_info = {
+                        "feeder_rows": feeder_rows,
+                        "target_feeder_id": target_fid,
+                        "unknown_feeder_id": unknown_fid,
+                        "is_line_charge_q": is_line_charge_question(heard),
+                    }
+                elif pid is not None:
                     p_row = db.execute(
                         "SELECT p.id, p.feeder_id, f.name, p.section, p.state, "
                         "(SELECT created_at FROM events WHERE permit_id=p.id AND action='approval' ORDER BY id DESC LIMIT 1), "
@@ -149,13 +189,6 @@ class Store:
                         (pid,),
                     ).fetchone()
                     if p_row:
-                        def _fmt_ist(ts):
-                            if not ts:
-                                return None
-                            try:
-                                return datetime.fromisoformat(ts).astimezone(IST).strftime("%d %b %Y, %I:%M %p IST")
-                            except Exception:
-                                return ts
                         pending_names = [n for n in roster if n not in cleared] if viewer_role in ("lineman", "operator") else []
                         permit_info = {
                             "id": p_row[0],

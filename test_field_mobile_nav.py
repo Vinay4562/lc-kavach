@@ -53,15 +53,16 @@ def test_field_bottom_nav_tabs_and_accessibility_markup():
 
 
 def test_field_mobile_nav_hidden_on_desktop_and_login_screen():
-    # Base rule before @media(max-width:768px) keeps nav/sheet/mirror hidden on desktop.
-    desktop_hide = ".mobile-bottom-nav,.more-backdrop,.more-sheet,.blocked-banner-global,.crew-empty-state,.crew-voice-jump{display:none}"
+    # Base rule before @media(max-width:768px) keeps nav/sheet/crew helpers hidden on desktop.
+    # Updated: removed duplicate `#blocked-banner-global` mirror; `#blocked-banner` is now one unified slim bar.
+    desktop_hide = ".mobile-bottom-nav,.more-backdrop,.more-sheet,.crew-empty-state,.crew-voice-jump{display:none}"
     assert desktop_hide in INDEX_HTML
     assert INDEX_HTML.index(desktop_hide) < INDEX_HTML.index("@media(max-width:768px)")
-    # Login screen hides shared nav/sheet classes and blocked mirror.
+    # Login screen hides shared nav/sheet classes and slim bars.
     assert "body.auth-screen .mobile-bottom-nav" in AUTH_JS
     assert "body.auth-screen .more-sheet" in AUTH_JS
     assert "body.auth-screen .more-backdrop" in AUTH_JS
-    assert "body.auth-screen .blocked-banner-global{display:none!important}" in INDEX_HTML
+    assert "body.auth-screen .slim-bar{display:none!important}" in INDEX_HTML
     # Desktop 2-column grid and sticky voice column stay intact.
     assert "grid-template-columns:minmax(0,1.12fr) minmax(380px,.88fr)" in INDEX_HTML
     assert "@media(min-width:1024px)" in INDEX_HTML
@@ -97,19 +98,22 @@ def test_field_mobile_header_compact_and_more_sheet_items():
 
 
 def test_field_single_panel_switching_preserves_voice_session_and_banners():
+    # Updated: `#blocked-banner` moved outside `#app` as a single unified slim bar (no duplicate global mirror).
     for needle in (
         'body.lineman-workspace[data-field-tab="voice"] .left-col',
         'body.lineman-workspace[data-field-tab="voice"] .feeder-section',
         'body.lineman-workspace[data-field-tab="permit"] #app',
         'body.lineman-workspace[data-field-tab="crew"] #permit-card{display:contents}',
         'body.lineman-workspace[data-field-tab="feeders"] #app',
-        'body.lineman-workspace[data-field-tab="voice"] .blocked-banner-global{display:none!important}',
-        'id="blocked-banner-global"',
-        "setFieldBlockedMirror(msg)",
+        'id="blocked-banner"',
+        'id="stage-banner"',
+        "setBlockedBar(",
         'id="crew-empty-state"',
         'id="crew-go-voice-btn"',
     ):
         assert needle in INDEX_HTML, needle
+    assert 'id="blocked-banner-global"' not in INDEX_HTML
+    assert 'id="personality-banner"' not in INDEX_HTML
 
     # Switching tabs must never abort recording, stop visuals, or stop TTS.
     fn_match = re.search(r"function setFieldTab\(tab.*?\n\}", INDEX_HTML, flags=re.S)
@@ -130,7 +134,8 @@ def test_field_badge_logic_languages_applause_and_reduced_motion():
         "function syncFieldMoreUnread()",
         "new MutationObserver(syncFieldMoreUnread)",
         "function syncVoiceTabDot(state)",
-        ".mobile-nav-badge.is-urgent{transition:none!important;animation:none!important}",
+        # Combined reduced-motion rule disables urgent badge pulse + slim-bar collapse animations.
+        ".mobile-nav-badge.is-urgent,.slim-bar-collapse,.slim-bar-chevron{transition:none!important;animation:none!important}",
         'value="te-IN"',
         'value="hi-IN"',
         'value="en-IN"',

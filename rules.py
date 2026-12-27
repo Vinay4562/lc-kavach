@@ -227,6 +227,41 @@ _NEW_REQ_BARE_PHRASES = (
     ("another", "lc"),
     ("request", "again"),
 )
+_FEEDER_LABEL_WORDS = {"feeder", "ఫీడర్", "ఫిడర్", "फीडर", "फिडर"}
+_FEEDER_NAME_WORDS = {a for names in FEEDERS.values() for a in names}
+_FEEDER_STATUS_WORDS = {
+    "status", "స్థితి", "స్టేటస్", "स्टेटस", "स्थिति", "state",
+    "charge", "charged", "ఛార్జ్", "चार्ज", "off", "live",
+}
+_FEEDER_Q_WORDS = {
+    "enti", "ఏంటి", "ఏమిటి", "kya", "क्या", "unda", "ఉందా",
+    "hai", "है", "is", "any", "info", "details", "on", "check",
+}
+_FEEDER_IMPERATIVE_WORDS = {"karo", "करो", "करें", "chey", "cheyandi", "చేయండి", "చేయి", "close", "క్లోజ్", "क्लोज"}
+_LINE_CHARGE_WORDS = {"charge", "charged", "ఛార్జ్", "चार्ज"}
+
+
+def extract_feeder_query_target(heard):
+    """Extract (known_feeder_id, unknown_feeder_number) from a feeder status question."""
+    token_list = words(heard or "")
+    for i, tok in enumerate(token_list):
+        if tok in _FEEDER_LABEL_WORDS or tok.startswith(("फी", "फि")):
+            cur = i + 1
+            if cur < len(token_list) and token_list[cur] in {"number", "నంబర్", "नंबर", "no"}:
+                cur += 1
+            if cur < len(token_list) and token_list[cur].isdigit():
+                num = int(token_list[cur])
+                return (num, None) if num in FEEDERS else (None, num)
+    for fid, names in FEEDERS.items():
+        if any(n in token_list for n in names):
+            return (fid, None)
+    return (None, None)
+
+
+def is_line_charge_question(heard):
+    return bool(set(words(heard or "")) & _LINE_CHARGE_WORDS)
+
+
 _STATUS_PHRASES = (
     ("is", "lc", "approved"), ("is", "permit", "approved"), ("is", "lc", "active"),
     ("has", "lc", "returned"), ("is", "lc", "returned"),
@@ -272,6 +307,19 @@ def classify_status_query(heard, state="IDLE", crew_names=None):
         w & {"kavali", "కావాలి", "chahiye", "चाहिए"}
     ):
         return "new_request_policy"
+    # 2b. Feeder status / permit-on-feeder / line-charge questions (never mutates state).
+    # Imperative close/return commands (e.g. 'Feeder 2 pole 5 बंद करो') must NOT match.
+    has_feeder_ref = bool((w & _FEEDER_LABEL_WORDS) or (w & _FEEDER_NAME_WORDS) or any(t.startswith(("फी", "फि")) for t in token_list))
+    if has_feeder_ref and not (w & _FEEDER_IMPERATIVE_WORDS) and (
+        (w & _FEEDER_STATUS_WORDS)
+        or ((w & {"band", "బంద్", "बंद"}) and ((w & _FEEDER_Q_WORDS) or "?" in (heard or "") or "？" in (heard or "")))
+        or ((w & {"permit", "పర్మిట్", "परमिट", "lc", "lci", "ఎల్సి", "ఎల్సీ", "एलसी"}) and (w & _FEEDER_Q_WORDS))
+    ):
+        return "feeder_status"
+    if (w & {"line", "లైన్", "लाइन"}) and (w & _LINE_CHARGE_WORDS) and (
+        (w & _FEEDER_Q_WORDS) or "?" in (heard or "") or "？" in (heard or "")
+    ):
+        return "feeder_status"
     # 3. Who is pending / crew confirmation status.
     if any(_contains_seq(token_list, p) for p in _WHO_PENDING_PHRASES):
         return "who_pending"

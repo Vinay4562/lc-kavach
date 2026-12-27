@@ -539,6 +539,88 @@ def new_request_policy_answer(
     return f"అవును సార్, ప్రస్తుత స్థితి {state}. కొత్త LC request కోసం ఫీడర్ మరియు పోల్ నంబర్ స్పష్టంగా చెప్పండి."
 
 
+def _feeder_row_text(row: dict, lang: str) -> str:
+    fid = row.get("feeder_id")
+    fname = _feeder_display(fid, row.get("feeder_name"))
+    state = row.get("state") or "IDLE"
+    pole = row.get("section")
+    confirmed = int(row.get("crew_confirmed", 0))
+    total = int(row.get("crew_total", 0))
+    updated_at = row.get("updated_at") or ""
+    if not row.get("permit_id") or state == "IDLE":
+        if lang == "hi-IN":
+            return f"{fname}: कोई परमिट नहीं (NO PERMIT)"
+        if lang == "en-IN":
+            return f"{fname}: NO PERMIT"
+        return f"{fname}: పర్మిట్ లేదు (NO PERMIT)"
+    if lang == "hi-IN":
+        crew_txt = f", क्रू पुष्टि {confirmed}/{total}" if state in ("ACTIVE", "RETURNING", "RETURNED") and total else ""
+        when = f" ({updated_at})" if updated_at else ""
+        return f"{fname}: परमिट #{row['permit_id']} {state}, पोल {pole}{crew_txt}{when}"
+    if lang == "en-IN":
+        crew_txt = f", crew {confirmed}/{total}" if state in ("ACTIVE", "RETURNING", "RETURNED") and total else ""
+        when = f" ({updated_at})" if updated_at else ""
+        return f"{fname}: Permit #{row['permit_id']} {state}, Pole {pole}{crew_txt}{when}"
+    crew_txt = f", సిబ్బంది నిర్ధారణలు {confirmed}/{total}" if state in ("ACTIVE", "RETURNING", "RETURNED") and total else ""
+    when = f" ({updated_at})" if updated_at else ""
+    return f"{fname}: పర్మిట్ #{row['permit_id']} {state}, పోల్ {pole}{crew_txt}{when}"
+
+
+def feeder_status_answer(
+    language_code: str = "te-IN",
+    permit_info: dict | None = None,
+) -> str:
+    """Read-only synthetic feeder status answer (crew-privacy safe; never claims real line charge)."""
+    lang = _lang_key(language_code)
+    info = permit_info or {}
+    rows = list(info.get("feeder_rows") or [])
+    unknown_id = info.get("unknown_feeder_id")
+    target_id = info.get("target_feeder_id")
+    is_charge_q = bool(info.get("is_line_charge_q"))
+
+    available = ", ".join(
+        f"{str(r.get('feeder_name', '')).capitalize()} (#{r.get('feeder_id')})"
+        for r in rows
+    ) or "Lotus (#1), Mango (#2), Temple (#3)"
+
+    if unknown_id is not None:
+        if lang == "hi-IN":
+            return f"क्षमा करें सर, फीडर #{unknown_id} इस डेमो सूची में नहीं है। उपलब्ध सिंथेटिक फीडर: {available}।"
+        if lang == "en-IN":
+            return f"Sorry sir, Feeder #{unknown_id} is not in this synthetic list. Available synthetic feeders: {available}."
+        return f"క్షమించండి సార్, ఫీడర్ #{unknown_id} ఈ సింథటిక్ జాబితాలో లేదు. అందుబాటులో ఉన్న ఫీడర్లు: {available}."
+
+    if target_id is not None:
+        matched = next((r for r in rows if r.get("feeder_id") == target_id), None)
+        summary = _feeder_row_text(matched, lang) if matched else f"Feeder #{target_id}: NO PERMIT"
+    elif rows:
+        summary = "; ".join(_feeder_row_text(r, lang) for r in rows)
+    else:
+        summary = "NO PERMIT"
+
+    if is_charge_q:
+        if lang == "hi-IN":
+            return (
+                f"LC Kavach रिकॉर्ड में {summary}। "
+                f"यह केवल सिंथेटिक वर्कफ़्लो स्थिति है — वास्तविक लाइन चार्ज या आइसोलेशन आधिकारिक प्रक्रिया से पुष्टि करें।"
+            )
+        if lang == "en-IN":
+            return (
+                f"In the LC Kavach record: {summary}. "
+                f"This is synthetic workflow status only — confirm actual line charge and isolation through official utility procedure."
+            )
+        return (
+            f"LC Kavach record lo {summary}; actual line charge official ga confirm cheyandi. "
+            f"ఇది సింథటిక్ వర్క్‌ఫ్లో స్థితి మాత్రమే — ఐసోలేషన్ లేదా లైన్ ఛార్జ్ నిర్ధారణ కాదు."
+        )
+
+    if lang == "hi-IN":
+        return f"{summary}। (सिंथेटिक वर्कफ़्लो स्थिति मात्र — आइसोलेशन या लाइन चार्ज का प्रमाण नहीं; आधिकारिक प्रक्रिया अपनाएं।)"
+    if lang == "en-IN":
+        return f"{summary}. (Synthetic workflow status only — not proof of isolation or line charge; follow official procedure.)"
+    return f"{summary}. (సింథటిక్ వర్క్‌ఫ్లో స్థితి మాత్రమే — ఐసోలేషన్ లేదా లైన్ ఛార్జ్ నిర్ధారణ కాదు; అధికారిక విధానం పాటించండి.)"
+
+
 def status_answer(
     query_kind: str,
     state: str,
@@ -569,6 +651,8 @@ def status_answer(
         return return_policy_answer(state, lang, pid, returned_at or None)
     if query_kind == "new_request_policy":
         return new_request_policy_answer(state, lang, info)
+    if query_kind == "feeder_status":
+        return feeder_status_answer(lang, info)
 
     is_work_q = query_kind == "can_i_work"
 

@@ -113,9 +113,11 @@ def test_field_desktop_grid_and_mobile_order_preserved():
         "@media(max-width:768px)",
         "-webkit-line-clamp:2",
         "width:120px;height:120px",
-        "#app{order:2;position:static}",
-        ".left-col{order:3",
-        ".feeder-section{order:4}",
+        # Updated mobile order: `#blocked-banner` slim bar sits at order:2 between `#stage-banner` (1) and `#app` (3).
+        "#blocked-banner{order:2}",
+        "#app{order:3;position:static}",
+        ".left-col{order:4",
+        ".feeder-section{order:5}",
     ):
         assert needle in INDEX_HTML
     # Feeder board is a separate full-width card, not nested inside #permit-card.
