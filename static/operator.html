@@ -277,6 +277,59 @@ footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;lin
   .metric{padding:14px}
 }
 
+/* Mobile bottom navigation + More drawer (<= 768px only; desktop tabs unchanged) */
+.mobile-bottom-nav{display:none}
+.more-backdrop{display:none}
+.more-sheet{display:none}
+
+@media(max-width:768px){
+  .nav{padding:9px 12px;gap:7px}
+  .mark{width:34px;height:34px;border-radius:10px}
+  .brand-name{font-size:16px}
+  .brand-sub{display:none}
+  main{padding:10px 12px calc(86px + env(safe-area-inset-bottom,0px))}
+  .page-head{gap:8px;margin-bottom:9px}
+  .eyebrow{font-size:10px;margin-bottom:2px}
+  h1{font-size:20px;line-height:1.18}
+  .subtitle{font-size:12.5px;margin-top:2px;line-height:1.3}
+  .safety{padding:9px 11px;font-size:12px;line-height:1.38;margin-bottom:10px}
+  .section-nav{display:none}
+  footer{padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+
+  .mobile-bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:850;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));background:rgba(255,255,255,.97);backdrop-filter:blur(10px);border-top:1px solid #cfdbe9;box-shadow:0 -8px 26px rgba(11,32,56,.1)}
+  .mobile-bottom-nav[hidden]{display:none!important}
+  .mobile-nav-btn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;padding:6px 4px;border:0;border-radius:11px;background:transparent;color:#4a6078;font:inherit;font-size:11px;font-weight:750;line-height:1.1;cursor:pointer;touch-action:manipulation;box-shadow:none}
+  .mobile-nav-btn:hover:not(:disabled){transform:none;background:#f0f5fc}
+  .mobile-nav-btn svg{width:20px;height:20px;flex:0 0 auto}
+  .mobile-nav-btn.active,.mobile-nav-btn.has-active{color:var(--blue);background:#eaf2ff}
+  .mobile-nav-btn.active:before,.mobile-nav-btn.has-active:before{content:"";position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--blue)}
+  .mobile-nav-more-dot{position:absolute;top:7px;right:calc(50% - 14px);width:7px;height:7px;border-radius:50%;background:var(--blue);border:1.5px solid #fff;display:none}
+  .mobile-nav-btn.has-active .mobile-nav-more-dot{display:block}
+  .mobile-nav-btn:focus-visible{outline:3px solid var(--blue);outline-offset:-2px}
+
+  .more-backdrop{display:block;position:fixed;inset:0;z-index:960;background:rgba(11,32,56,.44);backdrop-filter:blur(2px)}
+  .more-backdrop[hidden]{display:none!important}
+  .more-sheet{display:flex;flex-direction:column;position:fixed;left:0;right:0;bottom:0;z-index:970;max-height:82dvh;background:#fff;color:var(--ink);border-radius:20px 20px 0 0;border-top:1px solid #d7e2ee;box-shadow:0 -18px 48px rgba(7,26,43,.24);padding-bottom:env(safe-area-inset-bottom,0px);overflow:hidden}
+  .more-sheet[hidden]{display:none!important}
+  .more-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid #e6edf5;flex:0 0 auto}
+  .more-sheet-title{margin:0;font-size:16px;font-weight:850;color:#0f2742}
+  .more-sheet-sub{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .more-sheet-close{min-height:44px;min-width:68px;padding:8px 13px;border:1px solid #d7e2ee;border-radius:10px;background:#f4f7fb;color:#1c3552;font:inherit;font-size:12.5px;font-weight:750;cursor:pointer}
+  .more-sheet-list{overflow-y:auto;overscroll-behavior:contain;padding:10px 12px 16px;display:grid;gap:8px}
+  .more-item{width:100%;min-height:54px;padding:10px 12px;border:1px solid #e0e8f2;border-radius:13px;background:#f8fbff;color:#16314f;display:flex;align-items:center;gap:11px;text-align:left;cursor:pointer;box-shadow:none}
+  .more-item:hover:not(:disabled){transform:none;background:#eef4fe;border-color:#c6d9f3}
+  .more-item.active{background:#eaf2ff;border-color:#8cb7f5;color:#113d82}
+  .more-item-icon{width:34px;height:34px;flex:0 0 auto;border-radius:10px;background:#fff;border:1px solid #d7e3f2;color:var(--blue);display:grid;place-items:center}
+  .more-item.active .more-item-icon{background:var(--blue);border-color:var(--blue);color:#fff}
+  .more-item-text{min-width:0;flex:1 1 auto;display:grid;gap:2px}
+  .more-item-title{font-size:14px;font-weight:800;line-height:1.25}
+  .more-item-desc{font-size:12px;font-weight:500;color:var(--muted);line-height:1.3}
+  .more-item.active .more-item-desc{color:#2c528c}
+  .more-item-badge{flex:0 0 auto;font-size:10.5px;font-weight:800;padding:3px 7px;border-radius:999px;background:#276BD7;color:#fff;display:none}
+  .more-item.active .more-item-badge{display:inline-block}
+  .more-item:focus-visible,.more-sheet-close:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+}
+
 /* Phones & narrow viewports (<= 767px): table rows become clean mobile cards */
 @media(max-width:767px){
   .filters,.audit-filters,.translation-grid,.doc-ai-controls{grid-template-columns:1fr}
@@ -702,6 +755,69 @@ footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;lin
   <footer>LC Kavach · Demonstration environment · Synthetic data only<br>No automated approval, switching or electrical control is provided.</footer>
 </main>
 
+<div id="mobile-more-backdrop" class="more-backdrop" hidden></div>
+<section id="mobile-more-sheet" class="more-sheet" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" hidden>
+  <div class="more-sheet-head">
+    <div>
+      <h2 id="mobile-more-title" class="more-sheet-title">More operator sections</h2>
+      <div class="more-sheet-sub">Management, exports &amp; Sarvam AI advisory tools</div>
+    </div>
+    <button id="mobile-more-close" class="more-sheet-close" type="button" aria-label="Close more sections menu">Close</button>
+  </div>
+  <div class="more-sheet-list">
+    <button type="button" class="more-item" data-panel="audit-panel">
+      <span class="more-item-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h6"/></svg></span>
+      <span class="more-item-text"><span class="more-item-title">Audit log</span><span class="more-item-desc">Searchable event trail, actors and timestamps.</span></span>
+      <span class="more-item-badge">Active</span>
+    </button>
+    <button type="button" class="more-item" data-panel="reports-panel">
+      <span class="more-item-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/></svg></span>
+      <span class="more-item-text"><span class="more-item-title">Reports</span><span class="more-item-desc">Summary totals, analytics and CSV / PDF exports.</span></span>
+      <span class="more-item-badge">Active</span>
+    </button>
+    <button type="button" class="more-item" data-panel="accounts-panel">
+      <span class="more-item-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+      <span class="more-item-text"><span class="more-item-title">Account management</span><span class="more-item-desc">PIN resets, deactivation and crew assignment.</span></span>
+      <span class="more-item-badge">Active</span>
+    </button>
+    <button type="button" class="more-item" data-panel="translation-panel">
+      <span class="more-item-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1"/><path d="m22 22-5-10-5 10M14 18h6"/></svg></span>
+      <span class="more-item-text"><span class="more-item-title">Mayura translation</span><span class="more-item-desc">Sarvam Mayura v1 advisory text translation.</span></span>
+      <span class="more-item-badge">Active</span>
+    </button>
+    <button type="button" class="more-item" data-panel="ai-summary-panel">
+      <span class="more-item-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8L12 14.6 7 18.2l1.9-5.8L4 8.8h6.1z"/></svg></span>
+      <span class="more-item-text"><span class="more-item-title">AI summary</span><span class="more-item-desc">Sarvam-105B advisory workflow overview.</span></span>
+      <span class="more-item-badge">Active</span>
+    </button>
+    <button type="button" class="more-item" data-panel="document-ai-panel">
+      <span class="more-item-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/></svg></span>
+      <span class="more-item-text"><span class="more-item-title">Document AI</span><span class="more-item-desc">Sarvam Vision permit-form cross-check.</span></span>
+      <span class="more-item-badge">Active</span>
+    </button>
+  </div>
+</section>
+
+<nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Operator mobile navigation">
+  <button type="button" class="mobile-nav-btn active" data-panel="overview-panel" aria-current="page">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+    <span>Overview</span>
+  </button>
+  <button type="button" class="mobile-nav-btn" data-panel="permits-panel">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+    <span>Permits</span>
+  </button>
+  <button type="button" class="mobile-nav-btn" data-panel="feeders-panel">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+    <span>Feeders</span>
+  </button>
+  <button type="button" id="mobile-more-btn" class="mobile-nav-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="mobile-more-sheet">
+    <span class="mobile-nav-more-dot" aria-hidden="true"></span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+    <span>More</span>
+  </button>
+</nav>
+
 <div id="pin-reset-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="pin-reset-title">
   <form id="pin-reset-form" class="modal-card">
     <h3 id="pin-reset-title">Reset account PIN</h3>
@@ -773,19 +889,71 @@ async function act(action){
   finally{$('approve').disabled=false;$('reject').disabled=false}
 }
 
-let permitRows=[],auditRows=[];
+const MORE_PANELS=new Set(['audit-panel','reports-panel','accounts-panel','translation-panel','ai-summary-panel','document-ai-panel']);
+let permitRows=[],auditRows=[],activePanelId='overview-panel',lastMoreFocus=null;
+function syncMobileNav(id){
+  const inMore=MORE_PANELS.has(id);
+  document.querySelectorAll('.mobile-nav-btn[data-panel]').forEach(btn=>{
+    const active=btn.dataset.panel===id;
+    btn.classList.toggle('active',active);
+    if(active)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current');
+  });
+  const moreBtn=$('mobile-more-btn');
+  if(moreBtn){
+    moreBtn.classList.toggle('has-active',inMore);
+    if(inMore)moreBtn.setAttribute('aria-current','page');else moreBtn.removeAttribute('aria-current');
+  }
+  document.querySelectorAll('.more-item[data-panel]').forEach(item=>{
+    const active=item.dataset.panel===id;
+    item.classList.toggle('active',active);
+    if(active)item.setAttribute('aria-current','page');else item.removeAttribute('aria-current');
+  });
+}
+function closeMoreSheet(restoreFocus=false){
+  const sheet=$('mobile-more-sheet'),backdrop=$('mobile-more-backdrop'),btn=$('mobile-more-btn');
+  if(!sheet||sheet.hidden)return;
+  sheet.hidden=true;
+  if(backdrop)backdrop.hidden=true;
+  if(btn)btn.setAttribute('aria-expanded','false');
+  if(restoreFocus)(lastMoreFocus||btn)?.focus();
+  lastMoreFocus=null;
+}
+function openMoreSheet(){
+  const sheet=$('mobile-more-sheet'),backdrop=$('mobile-more-backdrop'),btn=$('mobile-more-btn');
+  if(!sheet)return;
+  lastMoreFocus=document.activeElement;
+  sheet.hidden=false;
+  if(backdrop)backdrop.hidden=false;
+  if(btn)btn.setAttribute('aria-expanded','true');
+  const first=sheet.querySelector('.more-item.active')||sheet.querySelector('.more-item')||$('mobile-more-close');
+  first?.focus();
+}
+function trapMoreFocus(e){
+  const sheet=$('mobile-more-sheet');
+  if(!sheet||sheet.hidden||e.key!=='Tab')return;
+  const focusable=[...sheet.querySelectorAll('button:not([disabled]),a[href]')];
+  if(!focusable.length)return;
+  const first=focusable[0],last=focusable[focusable.length-1];
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+}
 function showPanel(id){
+  activePanelId=id;
   document.querySelectorAll('.section-tab').forEach(b=>{
     const active=b.dataset.panel===id;
     b.classList.toggle('active',active);
     b.setAttribute('aria-selected',String(active));
     if(active){
       $('page-eyebrow').textContent='Operations console / '+(b.dataset.label||b.textContent.trim());
-      b.scrollIntoView?.({behavior:reducedMotion?'auto':'smooth',inline:'center',block:'nearest'});
+      if(window.innerWidth>768)b.scrollIntoView?.({behavior:reducedMotion?'auto':'smooth',inline:'center',block:'nearest'});
     }
   });
+  syncMobileNav(id);
   document.querySelectorAll('.section-panel').forEach(p=>{const active=p.id===id;p.hidden=!active;p.classList.toggle('active',active);if(active)p.scrollTop=0});
-  if(window.innerWidth<=900){
+  if(window.innerWidth<=768){
+    closeMoreSheet(false);
+    window.scrollTo({top:0,behavior:reducedMotion?'auto':'smooth'});
+  }else if(window.innerWidth<=900){
     const nav=document.querySelector('.section-nav');
     if(nav){
       const top=nav.getBoundingClientRect().top+window.scrollY;
@@ -802,6 +970,16 @@ function showPanel(id){
   if(id==='document-ai-panel')loadDocumentAiConfig();
 }
 document.querySelectorAll('.section-tab').forEach(b=>b.addEventListener('click',()=>showPanel(b.dataset.panel)));
+document.querySelectorAll('.mobile-nav-btn[data-panel]').forEach(b=>b.addEventListener('click',()=>showPanel(b.dataset.panel)));
+document.querySelectorAll('.more-item[data-panel]').forEach(b=>b.addEventListener('click',()=>showPanel(b.dataset.panel)));
+$('mobile-more-btn').addEventListener('click',()=>{if($('mobile-more-sheet').hidden)openMoreSheet();else closeMoreSheet(true)});
+$('mobile-more-close').addEventListener('click',()=>closeMoreSheet(true));
+$('mobile-more-backdrop').addEventListener('click',()=>closeMoreSheet(true));
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!$('mobile-more-sheet').hidden){closeMoreSheet(true);return}
+  trapMoreFocus(e);
+});
+window.addEventListener('resize',()=>{if(window.innerWidth>768)closeMoreSheet(false)});
 async function getJson(url){const r=await api(url);if(!r.ok){let j={};try{j=await r.json()}catch{}throw new Error(j.detail||'Request failed ('+r.status+')')}return r.json()}
 
 async function loadOperatorSummaryConfig(){
@@ -1253,7 +1431,7 @@ async function downloadPdf(kind){
     const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='lc-kavach-'+kind+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }catch(e){$('report-error').textContent=e.message}
 }
-registerSessionCleanup(()=>{if(dashboardPoll){clearInterval(dashboardPoll);dashboardPoll=null}stopDocAiTimer();closePinModal()});
+registerSessionCleanup(()=>{if(dashboardPoll){clearInterval(dashboardPoll);dashboardPoll=null}stopDocAiTimer();closePinModal();closeMoreSheet(false)});
 let auditSearchTimer=null;
 $('permit-search').addEventListener('input',renderPermitTable);
 $('permit-state').addEventListener('change',renderPermitTable);

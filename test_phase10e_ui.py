@@ -67,8 +67,11 @@ def test_role_switching_and_consistent_login_branding():
         "FIELD ACCESS",
         "Operator sign in",
         "Lineman / Crew sign in",
-        "Operator view",
-        "Field view",
+        "Switch role: Operator",
+        "Switch role: Field",
+        "Switch role to Operator sign-in",
+        "Switch role to Field sign-in",
+        "Demo role switching — sign-in still required.",
         "role-switch-btn",
         "role-switch-link",
         "Judges: demo PINs are in the final submission.",
@@ -77,6 +80,9 @@ def test_role_switching_and_consistent_login_branding():
         "body.auth-screen .content>.field-head",
         "body.auth-screen .content>.stage-banner",
         "body.auth-screen .content>.field-safety",
+        "body.auth-screen .mobile-bottom-nav",
+        "body.auth-screen .more-sheet",
+        "body.auth-screen .more-backdrop",
     ):
         assert needle in AUTH_JS
     assert "'/operator'" in AUTH_JS
@@ -99,6 +105,9 @@ def test_field_desktop_grid_and_mobile_order_preserved():
         "field-safety",
         "aria-label=\"Tap to talk — start voice recording\"",
         "@media(max-width:900px)",
+        "@media(max-width:768px)",
+        "-webkit-line-clamp:2",
+        "width:120px;height:120px",
         "#app{order:2;position:static}",
         ".left-col{order:3",
         ".feeder-section{order:4}",
@@ -106,3 +115,41 @@ def test_field_desktop_grid_and_mobile_order_preserved():
         assert needle in INDEX_HTML
     # Feeder board is a separate full-width card, not nested inside #permit-card.
     assert INDEX_HTML.index('id="feeder-board-wrap"') > INDEX_HTML.index("</section>", INDEX_HTML.index('id="permit-card"'))
+
+
+def test_operator_mobile_bottom_nav_and_more_sheet():
+    for needle in (
+        "@media(max-width:768px)",
+        'id="mobile-bottom-nav"',
+        'id="mobile-more-sheet"',
+        'id="mobile-more-btn"',
+        'id="mobile-more-backdrop"',
+        'aria-modal="true"',
+        "env(safe-area-inset-bottom",
+        "trapMoreFocus",
+        "closeMoreSheet",
+        "MORE_PANELS",
+        "<span>Overview</span>",
+        "<span>Permits</span>",
+        "<span>Feeders</span>",
+        "<span>More</span>",
+        "Searchable event trail, actors and timestamps.",
+        "Summary totals, analytics and CSV / PDF exports.",
+        "PIN resets, deactivation and crew assignment.",
+        "Sarvam Mayura v1 advisory text translation.",
+        "Sarvam-105B advisory workflow overview.",
+        "Sarvam Vision permit-form cross-check.",
+    ):
+        assert needle in OPERATOR_HTML
+    for panel_id in (
+        "overview-panel",
+        "permits-panel",
+        "feeders-panel",
+        "audit-panel",
+        "reports-panel",
+        "accounts-panel",
+        "translation-panel",
+        "ai-summary-panel",
+        "document-ai-panel",
+    ):
+        assert f'data-panel="{panel_id}"' in OPERATOR_HTML
