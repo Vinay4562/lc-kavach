@@ -74,9 +74,27 @@ body{min-height:100dvh;background:var(--bg);color:var(--ink)}
 .stage-banner-boundary{font-size:11.5px;line-height:1.4;padding-top:5px;margin-top:2px;border-top:1px solid rgba(11,32,56,.12);font-weight:650}
 .stage-banner-boundary:empty{display:none}
 
-/* Blocked voice attempt persistent notice */
+/* Blocked voice attempt persistent notice & calm personality reply card */
 .blocked-banner{width:100%;padding:11px 13px;border-radius:11px;background:var(--red-bg);border:1px solid var(--red-line);border-left:4px solid var(--red);color:#7b1d26;font-size:12.5px;font-weight:700;line-height:1.45;text-align:left;overflow-wrap:anywhere}
 .blocked-banner[hidden]{display:none!important}
+.personality-banner{width:100%;padding:11px 13px;border-radius:11px;background:#edf4ff;border:1px solid #bfd7f8;border-left:4px solid var(--blue);color:#143d7a;font-size:12.5px;font-weight:650;line-height:1.48;text-align:left;overflow-wrap:anywhere}
+.personality-banner.is-greeting,.personality-banner.is-identity{background:#eff9f4;border-color:#bce3ce;border-left-color:var(--green);color:#124c34}
+.personality-banner.is-abuse_refusal{background:var(--amber-bg);border-color:var(--amber-line);border-left-color:#c98f22;color:#5a3e0d}
+.personality-banner[hidden]{display:none!important}
+.lang-label-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mute-fx-btn{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:2px 9px;border-radius:999px;border:1px solid #c9d7e6;background:#f7faff;color:#274463;font:inherit;font-size:11px;font-weight:750;cursor:pointer;white-space:nowrap}
+.mute-fx-btn[aria-pressed="true"]{background:#edf1f6;color:#5b6e84;border-color:#d2dce8}
+.mute-fx-btn:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+/* Subtle celebration confetti overlay (disabled under prefers-reduced-motion) */
+.celebrate-burst{position:fixed;inset:0;pointer-events:none;z-index:1200;overflow:hidden}
+.celebrate-dot{position:absolute;top:-12px;width:9px;height:9px;border-radius:2px;opacity:.92;animation:celebrateFall 1.55s ease-out forwards}
+@keyframes celebrateFall{
+  0%{transform:translateY(0) rotate(0deg);opacity:.95}
+  100%{transform:translateY(65vh) rotate(420deg);opacity:0}
+}
+@media(prefers-reduced-motion:reduce){
+  .celebrate-burst,.celebrate-dot{display:none!important;animation:none!important}
+}
 
 /* Field Feeder Status Board (full-width card, 3-across on desktop) */
 .feeder-section{grid-column:1/-1;min-width:0}
@@ -380,7 +398,10 @@ body{min-height:100dvh;background:var(--bg);color:var(--ink)}
         <div class="hint" id="voice-hint">Use a clear voice recording in Telugu or Hindi.</div>
 
         <div class="lang-group">
-          <label for="voice-language">Voice language / आवाज़ की भाषा</label>
+          <div class="lang-label-row">
+            <label for="voice-language">Voice language / आवाज़ की भाषा</label>
+            <button id="mute-fx-btn" class="mute-fx-btn" type="button" aria-pressed="false" aria-label="Toggle applause sound effects">🔊 Applause ON</button>
+          </div>
           <div class="lang-select-wrap">
             <select id="voice-language" aria-label="Voice language">
               <option value="te-IN">Telugu (తెలుగు)</option>
@@ -391,6 +412,7 @@ body{min-height:100dvh;background:var(--bg);color:var(--ink)}
         </div>
 
         <div id="crew-state" class="crew-state" hidden aria-live="polite"></div>
+        <div id="personality-banner" class="personality-banner" hidden aria-live="polite"></div>
         <div id="blocked-banner" class="blocked-banner" hidden aria-live="assertive"></div>
 
         <div class="mic-wrap">
@@ -515,7 +537,73 @@ registerSessionCleanup(()=>{
   $('feeder-board-wrap').hidden=true;
   $('stage-banner').hidden=true;
   $('blocked-banner').hidden=true;
+  $('personality-banner').hidden=true;
 });
+
+let fxMuted=false,prevPermitKey=null,lastCelebratedKey=null;
+try{fxMuted=localStorage.getItem('lc_mute_fx')==='1'}catch{}
+function syncMuteButton(){
+  const btn=$('mute-fx-btn');if(!btn)return;
+  btn.setAttribute('aria-pressed',String(fxMuted));
+  btn.textContent=fxMuted?'🔇 Applause OFF':'🔊 Applause ON';
+}
+syncMuteButton();
+$('mute-fx-btn')?.addEventListener('click',()=>{
+  fxMuted=!fxMuted;
+  try{localStorage.setItem('lc_mute_fx',fxMuted?'1':'0')}catch{}
+  syncMuteButton();
+});
+function playApplause(){
+  if(fxMuted||ttsPlaying||(rec&&rec.state==='recording')||!window.AudioContext)return;
+  try{
+    const ctx=new AudioContext(),t0=ctx.currentTime;
+    const bufLen=Math.floor(ctx.sampleRate*0.09);
+    const noise=ctx.createBuffer(1,bufLen,ctx.sampleRate);
+    const ch=noise.getChannelData(0);
+    for(let i=0;i<bufLen;i++)ch[i]=(Math.random()*2-1)*(1-i/bufLen);
+    const offsets=[0,.09,.17,.26,.34,.45,.56,.69,.82,.97,1.12];
+    offsets.forEach((off,idx)=>{
+      const src=ctx.createBufferSource();src.buffer=noise;
+      const filt=ctx.createBiquadFilter();filt.type='bandpass';
+      filt.frequency.value=1050+(idx%4)*280;filt.Q.value=0.9;
+      const gain=ctx.createGain();
+      const peak=idx<7?0.13:0.13*(1-(idx-6)/6);
+      gain.gain.setValueAtTime(0.001,t0+off);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.01,peak),t0+off+0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001,t0+off+0.085);
+      src.connect(filt);filt.connect(gain);gain.connect(ctx.destination);
+      src.start(t0+off);src.stop(t0+off+0.09);
+    });
+    setTimeout(()=>ctx.close().catch(()=>{}),1600);
+  }catch(_){}
+}
+function showConfettiBurst(){
+  if(reducedMotion)return;
+  const wrap=document.createElement('div');wrap.className='celebrate-burst';wrap.setAttribute('aria-hidden','true');
+  const colors=['#276BD7','#15734E','#F0B94C','#4D92FF','#28A974'];
+  for(let i=0;i<14;i++){
+    const d=document.createElement('span');d.className='celebrate-dot';
+    d.style.left=(8+(i*6.4)%84)+'%';
+    d.style.background=colors[i%colors.length];
+    d.style.animationDelay=((i%5)*0.07)+'s';
+    wrap.appendChild(d);
+  }
+  document.body.appendChild(wrap);
+  setTimeout(()=>wrap.remove(),1800);
+}
+function triggerCelebration(kind,permitId){
+  const key=String(permitId||'latest')+':'+kind;
+  if(lastCelebratedKey===key)return;
+  lastCelebratedKey=key;
+  playApplause();
+  showConfettiBurst();
+}
+function setPersonalityBanner(msg,kind=''){
+  const el=$('personality-banner');if(!el)return;
+  el.hidden=!msg;
+  el.className='personality-banner'+(kind?' is-'+kind:'');
+  el.textContent=msg||'';
+}
 
 function formatIST(iso){
   if(!iso)return '—';
@@ -596,7 +684,7 @@ function renderStageBanner(overview){
   }else if(st==='ACTIVE'){
     banner.className='stage-banner tone-good';
     main.textContent='✅ Line Clearance Approved — '+f+' · '+pole+' — Approved by '+(p.approved_by||'Operator')+' · '+formatIST(p.approved_at||p.updated_at)+' — Permit state: ACTIVE';
-    meta.textContent='Permit #'+p.id+' · Requested by '+(p.holder||'Lineman')+' · Crew confirmations open after return request';
+    meta.textContent='Congratulations! Permit #'+p.id+' approved for '+f+' '+pole+' · Requested by '+(p.holder||'Lineman')+' · You may proceed with proper safety precautions.';
     boundary.textContent='Workflow approval recorded. Follow official LC procedure, testing and earthing before work.';
   }else if(st==='REJECTED'){
     banner.className='stage-banner tone-danger';
@@ -621,7 +709,7 @@ function renderStageBanner(overview){
   }else if(st==='RETURNED'){
     banner.className='stage-banner tone-good';
     main.textContent='🏁 Line Clearance Returned — '+f+' · '+pole+' — All '+p.crew_total+' crew confirmed · Returned '+formatIST(p.returned_at||p.updated_at);
-    meta.textContent='Permit #'+p.id+' · Requested by '+(p.holder||'Lineman');
+    meta.textContent='Well done! All crew confirmed clear. Thank you for working safe. · Permit #'+p.id;
     boundary.textContent='Workflow return recorded. Official restoration procedure still applies independently.';
   }else{
     banner.className='stage-banner tone-idle';
@@ -672,6 +760,12 @@ function renderFieldOverview(overview){
   const card=$('permit-card');card.hidden=false;
   const p=overview.latest_permit;
   const st=p?p.state:'IDLE';
+  const curKey=p?(p.id+':'+st):'IDLE';
+  if(prevPermitKey&&prevPermitKey!==curKey&&p){
+    if(prevPermitKey.endsWith(':APPROVAL')&&st==='ACTIVE')triggerCelebration('active',p.id);
+    if(prevPermitKey.endsWith(':RETURNING')&&st==='RETURNED')triggerCelebration('returned',p.id);
+  }
+  prevPermitKey=curKey;
   const badge=$('permit-badge');
   badge.textContent=feederIcon(st)+' '+st;
   badge.className='state-pill '+pillTone(st);
@@ -836,6 +930,8 @@ async function send(chunks){
     $('r').textContent='Reply: '+(j.reply||'');
     const nextState=j.state||prevState;
     const reasonCode=j.reason_code||null;
+    const respKind=j.response_kind||'workflow';
+    const personalityKinds=['identity','greeting','off_topic_refusal','electrical_redirect','abuse_refusal'];
     const reasonLabels={
       NEGATION_OR_CANCEL:prevState==='RETURNING'?'⛔ Not Confirmed / Cancelled — LC Not Returned':'⛔ Negation / Cancelled — No permit created',
       QUESTION_NOT_CONFIRMATION:'⚠️ Question — Not a Confirmation (No state change)',
@@ -843,27 +939,40 @@ async function send(chunks){
       WRONG_OR_CONFLICTING:'⛔ Wrong or Conflicting Feeder / Pole',
       UNCLEAR_OR_SILENCE:'⚠️ Unclear / No Speech Detected',
       NOT_A_NEW_REQUEST:'⛔ Not a New LC Request — No permit created',
+      DUPLICATE_CONFIRMATION:'ℹ️ Already Confirmed — No duplicate recorded',
+      WRONG_CREW:'⛔ Wrong Account — Own confirmation only',
+      RETURN_WRONG_STATE:'⛔ Cannot Return Yet — Permit not ACTIVE',
     };
-    if(!j.transcript||reasonCode==='UNCLEAR_OR_SILENCE'){
+    if(personalityKinds.includes(respKind)){
+      setBlockedBanner('');
+      setPersonalityBanner(j.reply||'',respKind);
+      $('s').textContent=respKind==='identity'?'LC Kavach assistant role':respKind==='greeting'?'Welcome — LC workflow ready':respKind==='electrical_redirect'?'Redirected to official procedure':'LC-only safety reminder';
+      setVoiceState('idle','Ready for LC voice input');
+    }else if(!j.transcript||reasonCode==='UNCLEAR_OR_SILENCE'){
+      setPersonalityBanner('');
       $('s').textContent=j.transcript?'Blocked — unclear speech.':'No speech detected — no permit state change.';
       setBlockedBanner((reasonLabels.UNCLEAR_OR_SILENCE)+'. '+(j.reply||'Please repeat clearly.')+' · Permit state: '+nextState+'.');
       setVoiceState('error','Unclear — retry clearly');
     }else if(reasonCode){
+      setPersonalityBanner('');
       const label=reasonLabels[reasonCode]||'⛔ Blocked — no permit advancement';
-      $('s').textContent='Blocked — '+(reasonCode==='NEGATION_OR_CANCEL'?'negation or cancellation':reasonCode==='QUESTION_NOT_CONFIRMATION'?'question, not confirmation':reasonCode==='WRONG_OR_CONFLICTING'?'mismatch':reasonCode==='NOT_A_NEW_REQUEST'?'not a new request':'check details')+'.';
+      $('s').textContent='Blocked — '+(reasonCode==='NEGATION_OR_CANCEL'?'negation or cancellation':reasonCode==='QUESTION_NOT_CONFIRMATION'?'question, not confirmation':reasonCode==='DUPLICATE_CONFIRMATION'?'already confirmed':reasonCode==='WRONG_CREW'?'wrong account':reasonCode==='RETURN_WRONG_STATE'?'wrong state for return':reasonCode==='WRONG_OR_CONFLICTING'?'mismatch':reasonCode==='NOT_A_NEW_REQUEST'?'not a new request':'check details')+'.';
       setBlockedBanner(label+'. '+(j.reply||'')+' · Permit state: '+nextState+'.');
       setVoiceState('error','Blocked — check reason above');
     }else{
       setBlockedBanner('');
-      $('s').textContent='Voice request processed.';
+      setPersonalityBanner('');
+      $('s').textContent=respKind==='returned_well_done'?'Well done — LC returned safely!':respKind==='readback_ok'?'Good — sent to operator for approval.':'Voice request processed.';
       setVoiceState('success','Response ready');
     }
     await refreshAllStatus().catch(()=>{});
-    if(roleNow==='crew'&&crewStatus&&!crewStatus.confirmed&&j.transcript){
+    if(roleNow==='crew'&&crewStatus&&!crewStatus.confirmed&&j.transcript&&!personalityKinds.includes(respKind)){
       setMessage('Not recorded. Confirm you are off the line by saying “'+who.name+' clear”.');
     }
     if(j.audio){await playReply(j.audio)}
+    if(j.celebrate==='returned'){triggerCelebration('returned',latestOverview?.latest_permit?.id||'latest')}
   }catch(e){
+    setPersonalityBanner('');
     $('s').textContent=e.message||'Voice request failed.';
     setBlockedBanner('⛔ Blocked — '+(e.message||'Voice request failed.')+' · Permit state unchanged.');
     setVoiceState('error','Voice request failed — retry when ready');

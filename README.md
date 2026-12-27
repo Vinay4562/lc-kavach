@@ -144,6 +144,7 @@ lc-kavach/
 ├── rules.py               # Deterministic parsing and permit state machine
 ├── extraction.py          # Sarvam-105B (via Token Factory) structured extraction and validation
 ├── operator_summary.py    # Sarvam-105B (via Token Factory) advisory operator summary and classification guards
+├── personality.py         # Deterministic Telugu/Hindi/English identity, refusal, congrats & sorry templates
 ├── prism_check.py         # Sarvam Prism advisory ambiguity/negation check (LC_PRISM_ENABLED=off default in code; enabled on Render demo)
 ├── translation.py         # Mayura advisory translation wrapper
 ├── document_ai.py         # Sarvam Document AI (sarvam-vision-v1) advisory cross-check
@@ -328,7 +329,7 @@ Run the complete suite:
 python -m pytest -v
 ```
 
-A Windows run (Python 3.13.5, `.venv`) on **27 December 2026** completed with **`291 passed, 0 failed, 0 skipped, 1 warning`** in `176.77s` (the single warning is a pre-existing `StarletteDeprecationWarning` for `httpx`/`httpx2`). This is a recorded run, not a guarantee for every machine or later revision. Always rerun the suite after changing code.
+A Windows run (Python 3.13.5, `.venv`) on **27 December 2026** completed with **`455 passed, 0 failed, 0 skipped, 1 warning`** in `189.80s` (the single warning is a pre-existing `StarletteDeprecationWarning` for `httpx`/`httpx2`). This is a recorded run, not a guarantee for every machine or later revision. Always rerun the suite after changing code.
 
 Useful focused commands:
 
@@ -485,7 +486,9 @@ Known limitations include no HTTPS in the local development setup, in-memory rat
 - Sarvam Document AI (`sarvam-vision-v1`) operator-only advisory cross-check (`document_ai.py`, `test_document_ai.py`), with synthetic matching/mismatched sample PDFs, `MATCH`/`BLOCKED` verdicts, advisory-only state safety, and `content=not_stored` auditing; disabled by default (`LC_DOCUMENT_AI_ENABLED=off`). Live verification with generated English synthetic 1-page PDFs completed on 26 December 2026 (`MATCH` at 92%–98% confidence; mismatched sample via UI `BLOCKED` in about 7 s, state unchanged). Scanned photos, handwriting, multi-page PDFs, and Telugu/Hindi/code-mixed documents have not yet been live-tested.
 - Individual crew self-confirmation and return workflow.
 - Phase 11 security and reliability hardening (`test_phase11_security.py`, `docs/PHASE_11_*.md`): `HttpOnly; SameSite=Strict` cookies, `X-CSRF-Token` double-submit CSRF, security headers, CSV formula neutralization, PDF escaping, timeouts, and Bandit/Gitleaks reviews.
-- Automated Windows test run (Python 3.13.5, 27 December 2026): **`291 passed, 0 failed, 0 skipped, 1 warning`** in `176.77s`.
+- Automated Windows test run (Python 3.13.5, 27 December 2026): **`455 passed, 0 failed, 0 skipped, 1 warning`** in `189.80s`.
+- Stranger-test voice personality (`personality.py`, `test_personality.py`), informed by first-time usability feedback from **a substation colleague** (27 December 2026): uses **existing models only** (Saaras v4, Sarvam-105B, Bulbul v4 Flash + reviewed deterministic Telugu/Hindi/English templates — zero LLM-generated safety wording, never changes LC state). Includes full/repeat-short identity responses, warm greeting, 6 varied non-repeating LC-only polite refusals with escalation (1–2 full, 3–4 shorter, 5+ firm) and reset on LC action or identity ask, electrical how-to safety redirect, calm abuse/bypass refusal, encouraging read-back / congratulations on approval / well-done on `RETURNED` (with tasteful mute-controlled Web Audio applause & reduced-motion confetti), and varied sorry-with-reason replies for every blocked outcome. Non-LC chatter stores only safe `personality_*` categories (`transcript=None`, `content=not_stored`).
+- Positive-only crew-clear allowlist and Telugu/Hindi script return phrases (`test_crew_clear_negation.py`), ensuring negated or questioned confirmations never count as cleared and Devanagari punctuation (`।`/`॥`) negations fail closed across all states.
 - Sarvam Prism (`sarvam-prism` via Token Factory Decisions API `POST /v2/systemone`, `prism_check.py`, `test_prism_check.py`) advisory ambiguity/negation second-check; `LC_PRISM_ENABLED=off` by default in code and enabled by owner on Render for demo. Can only block (never approve/confirm/return); deterministic rules remain authoritative; audit logs verdict and coarse probability bands (`content=not_stored`). Live-verified by the project owner on 27 December 2026 on 4 synthetic voice cases (clear Telugu issued/returned; Telugu negation, ambiguous `"LC kavali"`, and Hindi negation blocked with accurate reasons, state `IDLE`).
 - Limited live Sarvam 105B, STT, TTS, Mayura, AI summary, synthetic Document AI, and Sarvam Prism acceptance checks.
 
@@ -495,6 +498,7 @@ Known limitations include no HTTPS in the local development setup, in-memory rat
 2. Live Document AI verification on scanned photos, handwritten forms, multi-page PDFs, and Telugu/Hindi/code-mixed documents.
 3. Multi-permit concurrent workflow handling beyond the single active/latest permit model.
 4. Security follow-ups documented in [Phase 11 Implementation Status](docs/PHASE_11_IMPLEMENTATION_STATUS.md): nonce-based CSP refactor, transcript retention/redaction policy, TLS proxy header verification, and monitoring the unused transitive `pillow 13.0.0` advisory.
+5. **Future roadmap only (not currently integrated):** Exploring Sarvam Voice Agents (Samvaad) for conversational multi-turn orchestration — kept strictly out of the current 7-product deterministic prototype.
 
 Historical Phase 4.4–9 notes are in [Phases 4.4–9 status](docs/PHASES_4_4_TO_9_STATUS.md).
 

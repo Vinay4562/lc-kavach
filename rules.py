@@ -1,6 +1,8 @@
 """Deterministic LC checks for Telugu, English and Hindi. No LLM decides state."""
 import re
 
+import personality
+
 FEEDERS = {
     1: ["lotus", "లోటస్", "लोटस"],
     2: ["mango", "మామిడి", "మ్యాంగో", "मैंगो"],
@@ -67,45 +69,110 @@ CONFIRM_WORDS = {
 }
 
 HI = {
-    "question": "यह सवाल जैसा सुनाई दिया। कोई बदलाव नहीं किया गया। कृपया स्पष्ट रूप से दोबारा बोलें।",
-    "active": "यह LC पहले से सक्रिय है। कोई बदलाव नहीं किया गया।",
+    "question": personality.sorry_reply("question", "hi-IN", 0),
+    "active": personality.sorry_reply("active", "hi-IN", 0),
     "return_started": "LC वापसी रोककर रखी गई है। हर कर्मचारी अपना नाम बोलकर क्लियर की पुष्टि करे।",
-    "crew_unclear": "बात स्पष्ट नहीं है। हर कर्मचारी अपना नाम बोलकर क्लियर की पुष्टि करे।",
-    "crew_negation": "आपने कहा कि आप अभी क्लियर नहीं हैं या रद्द कर रहे हैं। पुष्टि दर्ज नहीं हुई और LC वापस नहीं हुई है।",
+    "crew_unclear": personality.sorry_reply("crew_unclear", "hi-IN", 0),
+    "crew_negation": personality.sorry_reply("crew_negation", "hi-IN", 0),
+    "crew_duplicate": personality.sorry_reply("crew_duplicate", "hi-IN", 0, left="{left}"),
     "crew_left": "{name} की पुष्टि दर्ज हुई। अभी बाकी: {left}। LC वापस नहीं हुई है।",
-    "all_clear": "सभी कर्मचारियों की पुष्टि दर्ज हुई। LC वापसी प्रक्रिया पूरी हुई।",
+    "all_clear": personality.returned_well_done("hi-IN"),
     "cancel": "अनुरोध रद्द किया गया। नया अनुरोध स्पष्ट रूप से बताएं।",
-    "approval": "ऑपरेटर की अनुमति का इंतज़ार है। LC अभी जारी नहीं हुई है।",
-    "readback_ok": "विवरण मेल खाते हैं। अनुरोध ऑपरेटर की अनुमति के लिए भेजा गया है। LC अभी जारी नहीं हुई है।",
-    "mismatch": "विवरण मेल नहीं खाते। अनुरोध रोक दिया गया है। कृपया शुरुआत से दोबारा बताएं।",
-    "missing": "कृपया फीडर और पोल नंबर स्पष्ट रूप से बताएं।",
-    "negation": "आपने कहा कि LC नहीं चाहिए या रद्द करनी है। कोई परमिट नहीं बनाया गया।",
-    "not_request": "यह नया LC अनुरोध नहीं है। कोई परमिट नहीं बनाया गया।",
-    "ambiguous": "अनुरोध अस्पष्ट है। कोई बदलाव नहीं किया गया। कृपया फीडर और पोल नंबर स्पष्ट रूप से दोबारा बताएं।",
-    "silence": "आवाज़ सुनाई नहीं दी। कृपया दोबारा बोलें।",
+    "approval": personality.sorry_reply("approval", "hi-IN", 0),
+    "readback_ok": personality.readback_encouraging("hi-IN"),
+    "mismatch": personality.sorry_reply("mismatch", "hi-IN", 0),
+    "missing": personality.sorry_reply("missing", "hi-IN", 0),
+    "negation": personality.sorry_reply("negation", "hi-IN", 0),
+    "not_request": personality.sorry_reply("not_request", "hi-IN", 0),
+    "return_wrong_state": personality.sorry_reply("return_wrong_state", "hi-IN", 0),
+    "ambiguous": personality.sorry_reply("ambiguous", "hi-IN", 0),
+    "silence": personality.sorry_reply("silence", "hi-IN", 0),
     "readback": "फीडर {feeder}, पोल {section}। कृपया फीडर और पोल नंबर दोबारा बोलें।",
-    "blocked": "अनुरोध की पुष्टि नहीं हो सकी। कोई बदलाव नहीं किया गया। फीडर और पोल नंबर स्पष्ट रूप से दोबारा बताएं।",
+    "blocked": personality.sorry_reply("blocked", "hi-IN", 0),
 }
 TE = {
-    "question": "ఇది ప్రశ్నలా వినిపించింది. మార్పు చేయలేదు. స్పష్టంగా మళ్ళీ చెప్పండి.",
-    "active": "ఈ LC ఇప్పటికే యాక్టివ్‌లో ఉంది. మార్పు చేయలేదు.",
+    "question": personality.sorry_reply("question", "te-IN", 0),
+    "active": personality.sorry_reply("active", "te-IN", 0),
     "return_started": "రిటర్న్ ఆపి ఉంచాను. ప్రతి సిబ్బంది పేరు చెప్పి clear అనండి.",
-    "crew_unclear": "స్పష్టంగా లేదు. ఒక్కొక్కరి పేరు చెప్పి clear అనండి.",
-    "crew_negation": "మీరు ఇంకా క్లియర్ కాలేదని లేదా రద్దు అని చెప్పారు. నిర్ధారణ నమోదు కాలేదు, LC రిటర్న్ కాలేదు.",
+    "crew_unclear": personality.sorry_reply("crew_unclear", "te-IN", 0),
+    "crew_negation": personality.sorry_reply("crew_negation", "te-IN", 0),
+    "crew_duplicate": personality.sorry_reply("crew_duplicate", "te-IN", 0, left="{left}"),
     "crew_left": "{name} క్లియర్. ఇంకా మిగిలారు: {left}. LC రిటర్న్ కాలేదు.",
-    "all_clear": "అందరూ క్లియర్. LC రిటర్న్ అయింది.",
+    "all_clear": personality.returned_well_done("te-IN"),
     "cancel": "రద్దు చేశాను. కొత్తగా చెప్పండి.",
-    "approval": "ఆపరేటర్ అనుమతి కోసం వేచి ఉంది. LC ఇంకా ఇవ్వలేదు.",
-    "readback_ok": "సరిపోయింది. ఆపరేటర్ అనుమతి కోసం పంపాను. LC ఇంకా ఇవ్వలేదు.",
-    "mismatch": "సరిపోలలేదు. అభ్యర్థన ఆపేశాను. మొదటి నుండి చెప్పండి.",
-    "missing": "ఫీడర్ మరియు పోల్ నంబర్ స్పష్టంగా చెప్పండి.",
-    "negation": "మీరు LC అవసరం లేదు లేదా రద్దు అని చెప్పారు. కొత్త పర్మిట్ సృష్టించలేదు.",
-    "not_request": "ఇది కొత్త LC అభ్యర్థన కాదు. కొత్త పర్మిట్ సృష్టించలేదు.",
-    "ambiguous": "అభ్యర్థన స్పష్టంగా లేదు. ఏమీ మారలేదు. దయచేసి ఫీడర్ మరియు పోల్ నంబర్ స్పష్టంగా మళ్ళీ చెప్పండి.",
-    "silence": "వినపడలేదు. మళ్ళీ చెప్పండి.",
+    "approval": personality.sorry_reply("approval", "te-IN", 0),
+    "readback_ok": personality.readback_encouraging("te-IN"),
+    "mismatch": personality.sorry_reply("mismatch", "te-IN", 0),
+    "missing": personality.sorry_reply("missing", "te-IN", 0),
+    "negation": personality.sorry_reply("negation", "te-IN", 0),
+    "not_request": personality.sorry_reply("not_request", "te-IN", 0),
+    "return_wrong_state": personality.sorry_reply("return_wrong_state", "te-IN", 0),
+    "ambiguous": personality.sorry_reply("ambiguous", "te-IN", 0),
+    "silence": personality.sorry_reply("silence", "te-IN", 0),
     "readback": "ఫీడర్ {feeder}, పోల్ {section}. ఫీడర్ మరియు పోల్ నంబర్ మళ్ళీ చెప్పండి.",
-    "blocked": "అభ్యర్థనను నిర్ధారించలేకపోయాను. ఏమీ మారలేదు. ఫీడర్, పోల్ నంబర్ స్పష్టంగా మళ్ళీ చెప్పండి.",
+    "blocked": personality.sorry_reply("blocked", "te-IN", 0),
 }
+EN = {
+    "question": personality.sorry_reply("question", "en-IN", 0),
+    "active": personality.sorry_reply("active", "en-IN", 0),
+    "return_started": "LC return requested. Every crew member must say their own name followed by clear.",
+    "crew_unclear": personality.sorry_reply("crew_unclear", "en-IN", 0),
+    "crew_negation": personality.sorry_reply("crew_negation", "en-IN", 0),
+    "crew_duplicate": personality.sorry_reply("crew_duplicate", "en-IN", 0, left="{left}"),
+    "crew_left": "{name} confirmed clear. Still pending: {left}. LC is not returned yet.",
+    "all_clear": personality.returned_well_done("en-IN"),
+    "cancel": "Request cancelled. Please state a new request clearly.",
+    "approval": personality.sorry_reply("approval", "en-IN", 0),
+    "readback_ok": personality.readback_encouraging("en-IN"),
+    "mismatch": personality.sorry_reply("mismatch", "en-IN", 0),
+    "missing": personality.sorry_reply("missing", "en-IN", 0),
+    "negation": personality.sorry_reply("negation", "en-IN", 0),
+    "not_request": personality.sorry_reply("not_request", "en-IN", 0),
+    "return_wrong_state": personality.sorry_reply("return_wrong_state", "en-IN", 0),
+    "ambiguous": personality.sorry_reply("ambiguous", "en-IN", 0),
+    "silence": personality.sorry_reply("silence", "en-IN", 0),
+    "readback": "Feeder {feeder}, Pole {section}. Please repeat the feeder and pole number.",
+    "blocked": personality.sorry_reply("blocked", "en-IN", 0),
+}
+
+LC_KEYWORDS = {
+    "lc", "ఎల్సి", "ఎల్సీ", "एलसी", "permit", "పర్మిట్", "परमिट",
+    "feeder", "ఫీడర్", "ఫిడర్", "फीडर", "फिडर",
+    "pole", "section", "పోల్", "సెక్షన్", "पोल", "सेक्शन",
+}
+
+
+def _catalog(language_code):
+    if language_code == "hi-IN":
+        return HI
+    if language_code == "en-IN":
+        return EN
+    return TE
+
+
+def has_lc_signal(token_set, heard="", crew_names=None):
+    """Return True if the utterance contains any LC, feeder, pole, crew, clear, return, or negation cue."""
+    if token_set & (LC_KEYWORDS | NEGATIONS | CANCEL | CLEAR):
+        return True
+    if is_giving_back(token_set) or is_return_phrase(token_set):
+        return True
+    if ("line" in token_set and "clear" in token_set) or any(a in token_set for aliases in FEEDERS.values() for a in aliases):
+        return True
+    roster = {n: (CREW[n] if n in CREW else [n.lower()]) for n in (crew_names if crew_names is not None else CREW)}
+    if any(a in token_set for aliases in roster.values() for a in aliases):
+        return True
+    feeder, section = parse(heard or "")
+    return feeder is not None or section is not None
+
+
+def classify_personality(heard, crew_names=None):
+    """Return a non-LC personality intent ONLY when no LC signal is present."""
+    token_list = words(heard or "")
+    if not token_list:
+        return None
+    if has_lc_signal(set(token_list), heard, crew_names):
+        return None
+    return personality.classify_non_lc(token_list, heard)
 
 
 def words(text):
@@ -158,33 +225,65 @@ def parse(text):
     section = sections.pop() if len(sections) == 1 else None
     return (feeder if feeder in FEEDERS else None), section
 
-def handle(session, heard, crew_names=None, language_code="te-IN"):
-    catalog = HI if language_code == "hi-IN" else TE
-    w = set(words(heard))
+_DEFAULT_TRACKER = personality.PersonalityTracker()
+
+
+def handle(session, heard, crew_names=None, language_code="te-IN", tracker=None, user_key="default"):
+    catalog = _catalog(language_code)
+    token_list = words(heard)
+    w = set(token_list)
+    active_tracker = tracker if tracker is not None else _DEFAULT_TRACKER
+
     def say(key, **values):
         return catalog[key].format(**values)
+
+    def sorry(key, **values):
+        return personality.sorry_reply(key, language_code, active_tracker.next_sorry_opener(user_key), **values)
+
+    state = session.get("state")
+    roster = {n: (CREW[n] if n in CREW else [n.lower()]) for n in (crew_names if crew_names is not None else CREW)}
+
+    # Non-LC personality intents only run when NO strict LC/negation/return/clear/crew cue exists.
+    # They never modify permit state or crew confirmations.
+    p_kind = classify_personality(heard, crew_names)
+    if p_kind is not None:
+        if p_kind == "electrical_redirect" and state == "READBACK" and ("?" in heard or "？" in heard or (w & QUESTION_WORDS)):
+            session.clear()
+        elif p_kind == "off_topic_refusal" and state == "READBACK" and ("?" in heard or "？" in heard):
+            session.clear()
+        cleared_list = session.get("cleared", [])
+        return active_tracker.format_reply(
+            user_key,
+            p_kind,
+            language_code=language_code,
+            state=state or "IDLE",
+            cleared_count=len(cleared_list),
+            total_count=len(roster),
+        )
+
     if "?" in heard or "？" in heard or (w & QUESTION_WORDS):
         # Cancel an incomplete request/read-back, but preserve RETURNING so a
         # question cannot erase the permit workflow or crew confirmation state.
         if session.get("state") == "READBACK":
             session.clear()
-        return say("question")
-    state = session.get("state")
+        return sorry("question")
     if state == "ACTIVE":
         if is_return_phrase(w) and not w & (NEGATIONS | CANCEL):
             session.update(state="RETURNING", cleared=[])
             return say("return_started")
-        return say("active")
+        return sorry("active")
     if state == "RETURNING":
-        roster = {n: (CREW[n] if n in CREW else [n.lower()]) for n in (crew_names if crew_names is not None else CREW)}
         named = [n for n, aliases in roster.items() if any(x in w for x in aliases)]
         if w & (NEGATIONS | CANCEL):
-            return say("crew_negation")
+            return sorry("crew_negation")
         allowed = CLEAR | CONFIRM_WORDS | {a for aliases in roster.values() for a in aliases}
         if len(named) != 1 or not w & CLEAR or w - allowed:
-            return say("crew_unclear")
-        if named[0] not in session["cleared"]:
-            session["cleared"].append(named[0])
+            return sorry("crew_unclear")
+        left_before = [n for n in roster if n not in session["cleared"]]
+        if named[0] in session["cleared"]:
+            display_left = ", ".join({"Ramesh": "रमेश", "Suresh": "सुरेश", "Mahesh": "महेश"}.get(n, n) for n in left_before) if language_code == "hi-IN" else ", ".join(left_before)
+            return sorry("crew_duplicate", left=display_left)
+        session["cleared"].append(named[0])
         left = [n for n in roster if n not in session["cleared"]]
         if left:
             display_name = {"Ramesh": "रमेश", "Suresh": "सुरेश", "Mahesh": "महेश"}.get(named[0], named[0]) if language_code == "hi-IN" else named[0]
@@ -198,27 +297,29 @@ def handle(session, heard, crew_names=None, language_code="te-IN"):
         session.clear()
         return say("cancel")
     if session.get("state") == "APPROVAL":
-        return say("approval")
+        if is_giving_back(w):
+            return sorry("return_wrong_state")
+        return sorry("approval")
     feeder, section = parse(heard)
     if session.get("state") == "READBACK":
         if not (w & NEGATIONS or is_giving_back(w)) and (feeder, section) == (session["feeder"], session["section"]):
             session["state"] = "APPROVAL"
             return say("readback_ok")
         session.clear()
-        return say("mismatch")
+        return sorry("mismatch")
     if w & (NEGATIONS | CANCEL):
-        return say("negation")
+        return sorry("negation")
     if is_giving_back(w):
-        return say("not_request")
+        return sorry("not_request")
     if feeder is None or section is None:
-        return say("missing")
+        return sorry("missing")
     session.update(state="READBACK", feeder=feeder, section=section)
     return say("readback", feeder=feeder, section=section)
 
 
 def veto_reply(veto, heard="", language_code="te-IN"):
     """Select the localised reply matching the specific blocking layer/reason."""
-    catalog = HI if language_code == "hi-IN" else TE
+    catalog = _catalog(language_code)
     w = set(words(heard or ""))
     if veto == "prism_blocked:negation_or_cancel":
         return catalog["negation"]
@@ -240,6 +341,12 @@ def blocked_reason_code(action, heard="", before="IDLE", after="IDLE", language_
     w = set(words(heard or ""))
     if action == "no_speech":
         return "UNCLEAR_OR_SILENCE"
+    if action == "denied":
+        return "WRONG_CREW"
+    if action == "duplicate_confirmation":
+        return "DUPLICATE_CONFIRMATION"
+    if action and action.startswith("personality_"):
+        return None
     if action == "cancelled" or action == "prism_blocked:negation_or_cancel":
         return "NEGATION_OR_CANCEL"
     if action == "mismatch" or action in {"extraction_blocked:disagrees_with_rules", "extraction_blocked:unknown_feeder"}:
@@ -255,6 +362,8 @@ def blocked_reason_code(action, heard="", before="IDLE", after="IDLE", language_
             return "NEGATION_OR_CANCEL"
         if "?" in (heard or "") or "？" in (heard or "") or (w & QUESTION_WORDS):
             return "QUESTION_NOT_CONFIRMATION"
+        if before in ("APPROVAL", "READBACK", "RETURNED") and is_giving_back(w):
+            return "RETURN_WRONG_STATE"
         if before in ("RETURNING", "ACTIVE"):
             return "UNCLEAR_OR_SILENCE"
         if is_giving_back(w):

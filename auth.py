@@ -358,6 +358,7 @@ class AuthStore(Store):
                     self._log(db, name, uid, "login_success")
         if error:
             raise error
+        self.personality.reset_user(f"u:{uid}")
         return {"token": token, "name": name, "role": role, "expires_in": int(SESSION.total_seconds())}
 
     def _check(self, db, token, roles):
@@ -416,6 +417,7 @@ class AuthStore(Store):
             db.execute("DELETE FROM sessions WHERE token_hash=?", (digest(token),))
             db.execute("DELETE FROM sessions WHERE expires_at <= ?", (utcnow().isoformat(),))
             self._log(db, name, uid, "logout")
+            self.personality.reset_user(f"u:{uid}")
         self._run(token, ("lineman", "operator", "crew"), work)
 
     def note_as(self, token, action):
@@ -449,7 +451,7 @@ class AuthStore(Store):
 
         reply, state = self._run(token, ("lineman", "crew"), work)
         if reply is None:
-            raise AuthError(403, "You are not allowed to make that change.")
+            raise AuthError(403, "Sorry sir, you can only confirm your own account. Please say your own name followed by clear.")
         return reply, state
 
     def clear_as(self, token):

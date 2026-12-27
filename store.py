@@ -3,7 +3,8 @@ import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
-from rules import CANCEL, CREW, FEEDERS, blocked_reason_code, decide, handle, veto_reply, words
+from rules import CANCEL, CREW, FEEDERS, blocked_reason_code, classify_personality, decide, handle, veto_reply, words
+import personality
 
 LIVE = ("READBACK", "APPROVAL", "ACTIVE", "RETURNING", "RETURNED")
 SCHEMA = """
@@ -31,6 +32,7 @@ def now():
 class Store:
     def __init__(self, path):
         self.path = str(path)
+        self.personality = personality.PersonalityTracker()
         db = self._connect()
         try:
             db.executescript(SCHEMA)
@@ -127,7 +129,15 @@ class Store:
             before = session.get("state", "IDLE")
             cleared = list(session.get("cleared", []))
             roster = [n for (n,) in db.execute("SELECT u.name FROM permit_crew c JOIN users u ON u.id=c.user_id WHERE c.permit_id=? ORDER BY u.name", (pid,)).fetchall()] if pid is not None else list(CREW)
-            reply = handle(session, heard, roster, language_code)
+            user_key = f"u:{actor_id}" if actor_id is not None else actor
+            p_kind = classify_personality(heard, roster)
+            reply = handle(session, heard, roster, language_code, tracker=self.personality, user_key=user_key)
+            if p_kind is not None and session.get("state", "IDLE") == before and not [n for n in session.get("cleared", []) if n not in cleared]:
+                self._event(
+                    db, pid, actor, f"personality_{p_kind}", None, before, before, actor_id,
+                    detail=f"kind={p_kind}; state={before}; content=not_stored",
+                )
+                return reply, before
             if allow and not allow(pid, before, cleared, session):
                 self._event(db, pid, actor, "denied", heard, before, before, actor_id)
                 return None, before
@@ -187,6 +197,8 @@ class Store:
             for name in new_cleared:
                 db.execute("UPDATE permit_crew SET cleared_at=? WHERE permit_id=? AND "
                            "user_id=(SELECT id FROM users WHERE name=?)", (now(), pid, name))
+            if action in ("request", "readback_ok", "return_requested", "crew_confirmed", "returned"):
+                self.personality.on_lc_action(user_key)
             reason_detail = None
             if action == "blocked":
                 cat = blocked_reason_code(action, heard, before, after, language_code)

@@ -14,6 +14,7 @@ import json
 import extraction
 import prism_check
 import rules
+import personality
 from auth import AuthError, AuthStore
 from security import Guard, RateLimiter, is_https_request, log_document_ai_error, log_operator_summary_error, log_provider_error, setting, wav_problem
 
@@ -210,6 +211,8 @@ def voice(audio: UploadFile = File(...), language_code: str = Form("te-IN"),
         store.note_as(token, "speech_to_text_failed")
         raise HTTPException(502, SPEECH_DOWN)
     reason_code = None
+    response_kind = "workflow"
+    celebrate = None
     prism_status = "flag_off" if not prism_check.is_enabled() else "not_run"
     if heard:
         db_pre = store._connect()
@@ -217,7 +220,8 @@ def voice(audio: UploadFile = File(...), language_code: str = Form("te-IN"),
             pre_event_id = db_pre.execute("SELECT COALESCE(MAX(id),0) FROM events").fetchone()[0]
         finally:
             db_pre.close()
-        reply, state = store.voice_as(token, heard, request_gate(sarvam, token, heard), language_code)
+        gate = None if rules.classify_personality(heard) is not None else request_gate(sarvam, token, heard)
+        reply, state = store.voice_as(token, heard, gate, language_code)
         db_post = store._connect()
         try:
             new_rows = db_post.execute(
@@ -232,14 +236,27 @@ def voice(audio: UploadFile = File(...), language_code: str = Form("te-IN"),
                     prism_status = json.loads(ev_detail).get("verdict", prism_status)
                 except ValueError:
                     pass
+            elif ev_action and ev_action.startswith("personality_"):
+                response_kind = ev_action[len("personality_"):]
             else:
+                if ev_action == "returned":
+                    response_kind = "returned_well_done"
+                    celebrate = "returned"
+                elif ev_action == "readback_ok":
+                    response_kind = "readback_ok"
                 code = rules.blocked_reason_code(ev_action, heard, ev_from, ev_to, language_code)
                 if code:
                     reason_code = code
+                    response_kind = "blocked_reason"
     else:
         store.note_as(token, "no_speech")
-        reply, state = ("आवाज़ सुनाई नहीं दी। कृपया दोबारा बोलें।" if language_code == "hi-IN" else "వినపడలేదు. మళ్ళీ చెప్పండి."), store.status()["state"]
+        uid = store.user(token, ("lineman", "crew"))[0]
+        reply = personality.sorry_reply(
+            "silence", language_code, store.personality.next_sorry_opener(f"u:{uid}")
+        )
+        state = store.status()["state"]
         reason_code = "UNCLEAR_OR_SILENCE"
+        response_kind = "blocked_reason"
     try:  # the change is already saved, so a speech failure must not hide it
         audio_out = sarvam.text_to_speech.convert(
             text=reply[:1000], language_code=language_code,
@@ -254,6 +271,8 @@ def voice(audio: UploadFile = File(...), language_code: str = Form("te-IN"),
         "state": state,
         "audio": audio_out,
         "reason_code": reason_code,
+        "response_kind": response_kind,
+        "celebrate": celebrate,
         "prism_status": prism_status,
     }
 

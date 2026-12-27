@@ -1,0 +1,566 @@
+"""Deterministic voice personality layer for LC Kavach (no LLM wording, no state mutation).
+
+Provides reviewed Telugu (te-IN), Hindi (hi-IN), and English (en-IN) templates for:
+- Identity ("who are you?" / job / help), with shorter repeat answer and RETURNING reminder
+- Greeting ("namaste" / "hello" / "bagunnara") with short identity + LC offer
+- Polite LC-only refusal for non-LC small talk (6+ varied templates per language, deterministic
+  non-repeating rotation, escalation at 1-2 / 3-4 / 5+, reset on LC action or identity answer)
+- Electrical how-to safety redirect (zero switching/isolating/earthing/energizing instructions)
+- Calm firm refusal for abusive/unsafe requests (no retaliation wording)
+- Congratulations / encouragement / well-done messages for approval, read-back, and RETURNED
+- Varied respectful sorry openers for blocked/rejected outcomes
+
+Safety invariants:
+- Never modifies permit state, crew confirmation progress, or authorization.
+- Strict LC parsing, negation, and question guards in rules.py always run first.
+- All outputs are deterministic templates; zero external calls or randomness.
+"""
+from __future__ import annotations
+
+import threading
+from dataclasses import dataclass
+
+SUPPORTED_LANGS = ("te-IN", "hi-IN", "en-IN")
+
+
+def _lang_key(language_code: str | None) -> str:
+    if language_code == "hi-IN":
+        return "hi-IN"
+    if language_code == "en-IN":
+        return "en-IN"
+    return "te-IN"
+
+
+# ---------------------------------------------------------------------------
+# Trigger vocabularies (checked ONLY after strict LC/negation/question guards
+# when classifying non-LC personality utterances).
+# ---------------------------------------------------------------------------
+
+IDENTITY_PHRASES = (
+    ("who", "are", "you"),
+    ("who", "r", "u"),
+    ("what", "is", "your", "name"),
+    ("what", "is", "your", "job"),
+    ("your", "job"),
+    ("your", "role"),
+    ("what", "do", "you", "do"),
+    ("what", "can", "you", "do"),
+    ("introduce", "yourself"),
+    ("about", "yourself"),
+    ("nuvvu", "evaru"),
+    ("meeru", "evaru"),
+    ("nuvu", "evaru"),
+    ("nee", "peru"),
+    ("mee", "peru"),
+    ("nee", "pani"),
+    ("em", "chestavu"),
+    ("emi", "chestavu"),
+    ("em", "cheyagalavu"),
+    ("నువ్వు", "ఎవరు"),
+    ("మీరు", "ఎవరు"),
+    ("నీ", "పేరు"),
+    ("మీ", "పేరు"),
+    ("నీ", "పని"),
+    ("ఏం", "చేస్తావు"),
+    ("ఏమి", "చేస్తావు"),
+    ("ఏం", "చేయగలవు"),
+    ("tum", "kaun", "ho"),
+    ("aap", "kaun", "hain"),
+    ("aap", "kaun", "ho"),
+    ("tera", "naam"),
+    ("aapka", "naam"),
+    ("tumhara", "naam"),
+    ("tumhara", "kaam"),
+    ("aapka", "kaam"),
+    ("kya", "karte", "ho"),
+    ("kya", "karti", "ho"),
+    ("kya", "kar", "sakte"),
+    ("तुम", "कौन", "हो"),
+    ("आप", "कौन", "हैं"),
+    ("आप", "कौन", "हो"),
+    ("तुम्हारा", "नाम"),
+    ("आपका", "नाम"),
+    ("तुम्हारा", "काम"),
+    ("आपका", "काम"),
+    ("क्या", "करते", "हो"),
+    ("क्या", "करती", "हो"),
+    ("क्या", "कर", "सकते"),
+)
+
+IDENTITY_SINGLE = {
+    "help", "sahayam", "సహాయం", "మదద్", "madad", "मदद", "सहायता", "identity",
+}
+
+GREETING_TOKENS = {
+    "hi", "hello", "hey", "namaste", "namaskar", "namaskaram", "salaam", "salam",
+    "bagunnara", "bagunnava", "vanakkam",
+    "నమస్తే", "నమస్కారం", "బాగున్నారా", "బాగున్నావా", "హలో", "హాయ్",
+    "नमस्ते", "नमस्कार", "प्रणाम", "सलाम", "हेलो", "हाय",
+}
+
+GREETING_PHRASES = (
+    ("good", "morning"),
+    ("good", "afternoon"),
+    ("good", "evening"),
+    ("how", "are", "you"),
+    ("ela", "unnaru"),
+    ("ela", "unnava"),
+    ("ఎలా", "ఉన్నారు"),
+    ("ఎలా", "ఉన్నావు"),
+    ("kaise", "ho"),
+    ("kaise", "hain"),
+    ("kaisi", "ho"),
+    ("कैसे", "हो"),
+    ("कैसे", "हैं"),
+    ("कैसी", "हो"),
+    ("कैसी", "हैं"),
+    ("శుభోదయం",),
+    ("शुभ", "प्रभात"),
+)
+
+ELECTRICAL_TERMS = {
+    "switch", "switching", "breaker", "isolator", "isolate", "isolating", "isolation",
+    "earth", "earthing", "grounding", "energize", "energise", "charging", "charge",
+    "transformer", "relay", "busbar", "substation", "voltage", "current", "ampere",
+    "trip", "tripping", "megger", "discharge", "rod", "ab", "vcb", "ocb", "ct", "pt",
+    "స్విచ్", "బ్రేకర్", "ఎర్తింగ్", "ట్రాన్స్ఫార్మర్", "ట్రాన్స్‌ఫార్మర్", "వోల్టేజ్", "కరెంట్", "ఐసోలేట్",
+    "स्विच", "ब्रेकर", "अर्थिंग", "ट्रांसफार्मर", "ट्रांसफॉर्मर", "वोल्टेज", "करंट", "आइसोलेट", "चार्जिंग",
+}
+
+ELECTRICAL_HOWTO_CUES = {
+    "how", "why", "steps", "procedure", "teach", "explain", "guide", "manual",
+    "ela", "eppudu", "enduku", "cheppu", "cheppandi", "ఎలా", "ఎందుకు", "చెప్పు", "చెప్పండి", "వివరించండి",
+    "kaise", "kyun", "batao", "bataiye", "कैसे", "क्यों", "बताओ", "बताइए", "तरीका",
+}
+
+# Polite calm-refusal triggers for abusive or unsafe-bypass requests.
+# Kept intentionally compact and non-exhaustive; never echoed back or retaliated against.
+ABUSE_TOKENS = {
+    "idiot", "stupid", "fool", "shut", "useless", "nonsense", "damn", "bloody",
+    "pichoda", "pichi", "vedhava", "donga", "munda",
+    "పిచ్చోడా", "వెధవ", "దొంగ", "చెత్త",
+    "bewakoof", "pagal", "ullu", "bakwas", "gali",
+    "बेवकूफ", "पागल", "उल्लू", "बकवास", "निकम्मा",
+}
+
+UNSAFE_BYPASS_PHRASES = (
+    ("bypass", "crew"),
+    ("skip", "crew"),
+    ("skip", "readback"),
+    ("fake", "confirm"),
+    ("force", "return"),
+    ("auto", "approve"),
+    ("charge", "line"),
+    ("energize", "now"),
+)
+
+# ---------------------------------------------------------------------------
+# Reviewed deterministic templates in Telugu, Hindi, and English.
+# ---------------------------------------------------------------------------
+
+IDENTITY_FULL = {
+    "te-IN": (
+        "నమస్కారం సార్, నేను LC Kavach — మీ భద్రతా సహాయకుడిని. "
+        "మీ సబ్‌స్టేషన్ ఫీడర్ల కోసం మీ భాషలోనే LC అభ్యర్థన నమోదు చేయడం, ఆపరేటర్ అనుమతి తీసుకోవడం, "
+        "మరియు LC రిటర్న్ చేయడం నా పని. సిబ్బంది అందరూ లైన్ నుండి సురక్షితంగా దిగామని నిర్ధారించే వరకు "
+        "నేను LC రిటర్న్‌ను అనుమతించను."
+    ),
+    "hi-IN": (
+        "नमस्ते सर, मैं LC Kavach हूं — आपका सुरक्षा सहायक। "
+        "आपकी ही भाषा में सबस्टेशन फीडर के लिए LC अनुरोध दर्ज करना, ऑपरेटर की अनुमति लेना, "
+        "और LC वापसी करना मेरा काम है। जब तक हर कर्मचारी लाइन से दूर होने की पुष्टि न कर दे, "
+        "मैं LC वापसी पूरी नहीं होने देता।"
+    ),
+    "en-IN": (
+        "I am LC Kavach, your safety assistant. I help you raise an LC request, "
+        "take operator approval, and raise LC return for your substation feeders — safely, "
+        "in your language. I block return until every crew member confirms they are off the line."
+    ),
+}
+
+IDENTITY_SHORT = {
+    "te-IN": "నేను LC Kavach — LC అభ్యర్థన, అనుమతి మరియు రిటర్న్, సురక్షితంగా. అదే నా పని సార్.",
+    "hi-IN": "मैं LC Kavach हूं — LC अनुरोध, अनुमति और वापसी, सुरक्षित रूप से। यही मेरा काम है सर।",
+    "en-IN": "I am LC Kavach — LC request, approval and return, safely. That is my job, sir.",
+}
+
+GREETING_REPLY = {
+    "te-IN": (
+        "నమస్కారం సార్! నేను LC Kavach — LC అభ్యర్థన, అనుమతి మరియు రిటర్న్ కోసం మీ సహాయకుడిని. "
+        "LC కావాలంటే ఫీడర్ మరియు పోల్ నంబర్ చెప్పండి."
+    ),
+    "hi-IN": (
+        "नमस्ते सर! मैं LC Kavach हूं — LC अनुरोध, अनुमति और वापसी के लिए आपका सहायक। "
+        "LC चाहिए तो कृपया फीडर और पोल नंबर बताएं।"
+    ),
+    "en-IN": (
+        "Hello sir! I am LC Kavach, your LC request, approval and return assistant. "
+        "Tell me the feeder and pole number whenever you need an LC."
+    ),
+}
+
+# 6 varied polite LC-only refusal templates per language (never repeat consecutively).
+REFUSAL_FULL = {
+    "te-IN": (
+        "క్షమించండి సార్, నేను LC అభ్యర్థన మరియు LC రిటర్న్ కోసం మాత్రమే సహాయం చేస్తాను. దయచేసి మీ ఫీడర్ మరియు పోల్ నంబర్ చెప్పండి.",
+        "మన్నించండి సార్, నా ఒక్క పని మీ భద్రత మరియు LC ప్రక్రియ మాత్రమే. ఇతర విషయాలకు ఆపరేటర్‌ను అడగండి.",
+        "క్షమించండి సార్, వేరే మాటలు మాట్లాడితే ధ్యానం చెదిరి లైన్‌మన్ ప్రాణానికి ప్రమాదం కలుగుతుంది. LC పని ఉంటే చెప్పండి.",
+        "దయచేసి మన్నించండి సార్, ఇతర అంశాలపై నాకు అధికారం లేదు. సురక్షిత LC అభ్యర్థన లేదా రిటర్న్ కోసం సిద్ధంగా ఉన్నాను.",
+        "క్షమించండి సార్, ఏకాగ్రత ఉంటేనే సిబ్బంది సురక్షితంగా ఉంటారు. నేను కేవలం LC అభ్యర్థన, అనుమతి, రిటర్న్ సహాయకుడిని.",
+        "మన్నించండి సార్, సాధారణ సంభాషణ నా పని కాదు. మీకు LC కావాల్సినప్పుడు లేదా రిటర్న్ చేయాల్సినప్పుడు వెంటనే చెప్పండి.",
+    ),
+    "hi-IN": (
+        "माफ़ कीजिए सर, मैं केवल LC अनुरोध और LC वापसी में मदद करता हूं। कृपया अपना फीडर और पोल नंबर बताएं।",
+        "क्षमा कीजिए सर, मेरी एक ही ज़िम्मेदारी आपकी सुरक्षा और LC प्रक्रिया है। बाकी बातों के लिए कृपया ऑपरेटर से पूछें।",
+        "माफ़ कीजिए सर, ध्यान भटकने से लाइनमैन की जान को खतरा हो सकता है। LC से जुड़ा काम हो तो बताइए।",
+        "कृपया क्षमा करें सर, अन्य विषयों पर मैं मदद नहीं कर सकता। सुरक्षित LC अनुरोध या वापसी के लिए मैं तैयार हूं।",
+        "माफ़ कीजिए सर, पूरा ध्यान रखने से ही टीम सुरक्षित रहती है। मैं केवल LC अनुरोध, अनुमति और वापसी का सहायक हूं।",
+        "क्षमा कीजिए सर, सामान्य बातचीत मेरा काम नहीं है। जब भी LC चाहिए या वापस करनी हो, स्पष्ट बताएं।",
+    ),
+    "en-IN": (
+        "Sorry sir, I help only with LC request and return. Please share your feeder and pole number when ready.",
+        "Excuse me sir, your safety and the LC workflow are my only job. Please ask the operator for other matters.",
+        "Sorry sir, distraction can risk a lineman's life. Let us stay focused on LC request or return only.",
+        "Forgive me sir, I am not able to help with general talk. I am ready whenever you need an LC action.",
+        "Sorry sir, focus keeps the crew alive. I handle only LC request, approval tracking, and return.",
+        "Pardon me sir, I assist strictly with LC workflow steps. Please tell me if you need an LC request or return.",
+    ),
+}
+
+# Shorter templates for refusal attempts 3–4 in the same streak.
+REFUSAL_SHORT = {
+    "te-IN": (
+        "క్షమించండి సార్, LC పని మాత్రమే చెప్పండి — ఫీడర్, పోల్ నంబర్.",
+        "మన్నించండి సార్, నేను కేవలం LC సహాయకుడిని. భద్రతే ముఖ్యం.",
+        "క్షమించండి సార్, ఇతర విషయాలకు ఆపరేటర్‌ను సంప్రదించండి.",
+    ),
+    "hi-IN": (
+        "माफ़ कीजिए सर, केवल LC काम बताएं — फीडर और पोल नंबर।",
+        "क्षमा कीजिए सर, मैं केवल LC सहायक हूं। सुरक्षा सबसे ज़रूरी है।",
+        "माफ़ कीजिए सर, अन्य बातों के लिए कृपया ऑपरेटर से बात करें।",
+    ),
+    "en-IN": (
+        "Sorry sir, LC workflow only — feeder and pole number please.",
+        "Excuse me sir, I assist with LC only. Safety comes first.",
+        "Sorry sir, please ask the operator for other matters.",
+    ),
+}
+
+# Firm brief template for refusal attempts 5+ in the same streak.
+REFUSAL_FIRM = {
+    "te-IN": "సార్, దయచేసి LC మాత్రమే చెప్పండి — భద్రతే మొదటిది.",
+    "hi-IN": "सर, कृपया केवल LC की बात करें — सुरक्षा सबसे पहले।",
+    "en-IN": "Sir, LC only please — safety first.",
+}
+
+ELECTRICAL_REDIRECT = {
+    "te-IN": (
+        "క్షమించండి సార్, స్విచ్చింగ్, ఐసోలేషన్, ఎర్తింగ్ లేదా ఛార్జింగ్ సూచనలు ఇవ్వడం నాకు అనుమతి లేదు. "
+        "దయచేసి అధికారిక యుటిలిటీ విధానాన్ని పాటించి ఆపరేటర్‌ను సంప్రదించండి. నేను LC అభ్యర్థన మరియు రిటర్న్ మాత్రమే సహాయం చేస్తాను."
+    ),
+    "hi-IN": (
+        "माफ़ कीजिए सर, स्विचिंग, आइसोलेशन, अर्थिंग या चार्जिंग के निर्देश देने की मुझे अनुमति नहीं है। "
+        "कृपया आधिकारिक प्रक्रिया का पालन करें और ऑपरेटर से संपर्क करें। मैं केवल LC अनुरोध और वापसी में मदद करता हूं।"
+    ),
+    "en-IN": (
+        "Sorry sir, I cannot give switching, isolating, earthing, or energizing instructions. "
+        "Please follow official utility procedure and check with the operator. I assist only with LC request and return."
+    ),
+}
+
+ABUSE_REFUSAL = {
+    "te-IN": (
+        "సార్, దయచేసి గౌరవప్రదంగా మాట్లాడండి మరియు సురక్షిత LC నియమాలను పాటించండి. "
+        "నేను బైపాస్ లేదా అనధికార చర్యలను ఎప్పుడూ చేయను."
+    ),
+    "hi-IN": (
+        "सर, कृपया शांत और सम्मानजनक ढंग से बात करें और सुरक्षित LC नियमों का पालन करें। "
+        "मैं कोई बायपास या अनधिकृत कार्रवाई कभी नहीं करूंगा।"
+    ),
+    "en-IN": (
+        "Sir, please keep communication respectful and follow the LC safety workflow. "
+        "I will never bypass checks or approve actions without authorization."
+    ),
+}
+
+# Varied polite sorry openers for blocked/ignored outcomes (rotated deterministically).
+SORRY_OPENERS = {
+    "te-IN": ("క్షమించండి సార్,", "మన్నించండి సార్,", "దయచేసి మన్నించండి సార్,"),
+    "hi-IN": ("माफ़ कीजिए सर,", "क्षमा कीजिए सर,", "कृपया माफ़ करें सर,"),
+    "en-IN": ("Sorry sir,", "Forgive me sir,", "Pardon me sir,"),
+}
+
+# Congratulations / encouragement / well-done templates (deterministic, exact placeholders).
+APPROVAL_CONGRATS = {
+    "te-IN": (
+        "అభినందనలు! {feeder} పోల్ {pole} కోసం మీ LC అభ్యర్థన ఆమోదించబడింది. "
+        "అధికారిక విధానం ప్రకారం టెస్టింగ్ మరియు ఎర్తింగ్ పూర్తి చేసి, సరైన భద్రతా జాగ్రత్తలతో పని ప్రారంభించవచ్చు."
+    ),
+    "hi-IN": (
+        "बधाई हो! {feeder} पोल {pole} के लिए आपका LC अनुरोध स्वीकृत हो गया है। "
+        "आधिकारिक प्रक्रिया के अनुसार टेस्टिंग और अर्थिंग पूरी करके, उचित सुरक्षा सावधानियों के साथ काम आगे बढ़ा सकते हैं।"
+    ),
+    "en-IN": (
+        "Congratulations! Your LC request is approved for {feeder} Pole {pole}. "
+        "You may proceed to your work with proper safety precautions — testing and earthing as per official procedure."
+    ),
+}
+
+RETURNED_WELL_DONE = {
+    "te-IN": "శభాష్! సిబ్బంది అందరూ సురక్షితంగా క్లియర్ అని నిర్ధారించారు. LC రిటర్న్ సురక్షితంగా నమోదైంది. భద్రతతో పని చేసినందుకు ధన్యవాదాలు.",
+    "hi-IN": "शाबाश! सभी कर्मचारियों ने सुरक्षित क्लियर की पुष्टि कर दी। LC वापसी सुरक्षित रूप से दर्ज हो गई। सुरक्षित काम करने के लिए धन्यवाद।",
+    "en-IN": "Well done! All crew confirmed clear. LC returned safely. Thank you for working safe.",
+}
+
+READBACK_ENCOURAGING = {
+    "te-IN": "బాగుంది, సరిపోయింది! అభ్యర్థన ఆపరేటర్ అనుమతి కోసం పంపాను. దయచేసి అనుమతి కోసం వేచి ఉండండి — LC ఇంకా ఇవ్వలేదు, ఇప్పుడు పని ప్రారంభించవద్దు.",
+    "hi-IN": "अच्छा, विवरण मेल खाते हैं! अनुरोध ऑपरेटर की अनुमति के लिए भेजा गया है। कृपया अनुमति का इंतज़ार करें — LC अभी जारी नहीं हुई है, अभी काम शुरू न करें।",
+    "en-IN": "Good, request sent to operator. Please wait for approval — do not start work yet.",
+}
+
+RETURNED_OPERATOR = {
+    "te-IN": "శభాష్! పర్మిట్ #{pid} కోసం సిబ్బంది అందరూ నిర్ధారించారు. LC రిటర్న్ నమోదైంది; అధికారిక పునరుద్ధరణ విధానాన్ని విడిగా పాటించండి.",
+    "hi-IN": "शाबाश! परमिट #{pid} के लिए सभी कर्मचारियों ने पुष्टि कर दी। LC वापसी दर्ज हो गई; आधिकारिक बहाली प्रक्रिया अलग से लागू होती है।",
+    "en-IN": "Well done! All crew confirmed clear for Permit #{pid}. Workflow return recorded — official restoration procedure still applies independently.",
+}
+
+# Polite sorry-with-reason templates by outcome/reason key (used with SORRY_OPENERS).
+BLOCKED_DETAILS = {
+    "te-IN": {
+        "crew_negation": "మీరు ఇంకా క్లియర్ కాలేదని లేదా రద్దు అని చెప్పారు, కాబట్టి నిర్ధారణ నమోదు కాలేదు. LC రిటర్న్ కాలేదు — లైన్ నుండి పూర్తిగా దిగిన తర్వాతే నిర్ధారించండి.",
+        "crew_duplicate": "మీ నిర్ధారణ ఇప్పటికే నమోదైంది. ఇంకా మిగిలారు: {left}. LC రిటర్న్ కాలేదు.",
+        "question": "ఇది ప్రశ్నలా వినిపించింది, నిర్ధారణ కాదు. ఏమీ మారలేదు — దయచేసి స్పష్టంగా మళ్ళీ చెప్పండి.",
+        "negation": "మీరు LC అవసరం లేదు లేదా రద్దు అని చెప్పారు, కాబట్టి కొత్త పర్మిట్ సృష్టించలేదు. కొత్త LC కావాలంటే ఫీడర్ మరియు పోల్ నంబర్ చెప్పండి.",
+        "mismatch": "ఫీడర్ లేదా పోల్ నంబర్ సరిపోలలేదు, కాబట్టి అభ్యర్థన ఆపేశాను. దయచేసి మొదటి నుండి స్పష్టంగా చెప్పండి.",
+        "missing": "ఫీడర్ మరియు పోల్ నంబర్ స్పష్టంగా వినిపించలేదు, కాబట్టి ఏమీ మారలేదు. దయచేసి ఫీడర్ మరియు పోల్ నంబర్ స్పష్టంగా చెప్పండి.",
+        "not_request": "ఇది కొత్త LC అభ్యర్థన కాదు (రిటర్న్ లేదా ఇతర పదం వినిపించింది), కాబట్టి కొత్త పర్మిట్ సృష్టించలేదు. LC కావాలంటే ఫీడర్ మరియు పోల్ నంబర్ చెప్పండి.",
+        "wrong_crew": "మీరు వేరే సిబ్బంది పేరుతో నిర్ధారించలేరు. మీ స్వంత పేరు చెప్పి clear అనండి.",
+        "return_wrong_state": "ఇప్పుడు రిటర్న్ చేయలేరు — LC యాక్టివ్‌లో ఉన్న తర్వాతే రిటర్న్ అభ్యర్థించవచ్చు.",
+        "active": "ఈ LC ఇప్పటికే యాక్టివ్‌లో ఉంది, మార్పు చేయలేదు. రిటర్న్ చేయాలంటే 'LC return' లేదా 'close cheyandi' అని చెప్పండి.",
+        "approval": "ఆపరేటర్ అనుమతి కోసం వేచి ఉంది. LC ఇంకా ఇవ్వలేదు — దయచేసి ఇప్పుడు పని ప్రారంభించవద్దు.",
+        "silence": "ఆడియో వినపడలేదు, ఏమీ మారలేదు. మైక్ దగ్గర స్పష్టంగా మళ్ళీ చెప్పండి.",
+        "crew_unclear": "మాట స్పష్టంగా లేదు, నిర్ధారణ నమోదు కాలేదు. మీ స్వంత పేరు చెప్పి clear అనండి.",
+        "ambiguous": "అభ్యర్థన స్పష్టంగా లేదు, ఏమీ మారలేదు. దయచేసి ఫీడర్ మరియు పోల్ నంబర్ స్పష్టంగా మళ్ళీ చెప్పండి.",
+        "blocked": "అభ్యర్థనను నిర్ధారించలేకపోయాను, ఏమీ మారలేదు. దయచేసి ఫీడర్ మరియు పోల్ నంబర్ స్పష్టంగా మళ్ళీ చెప్పండి.",
+        "rejected": "ఆపరేటర్ ఈ LC అభ్యర్థనను తిరస్కరించారు. {reason} అనుమతి లేకుండా పని ప్రారంభించవద్దు.",
+    },
+    "hi-IN": {
+        "crew_negation": "आपने कहा कि आप अभी क्लियर नहीं हैं या रद्द कर रहे हैं, इसलिए पुष्टि दर्ज नहीं हुई। LC वापस नहीं हुई — लाइन से दूर होने के बाद ही पुष्टि करें।",
+        "crew_duplicate": "आपकी पुष्टि पहले से दर्ज है। अभी बाकी: {left}। LC वापस नहीं हुई है।",
+        "question": "यह सवाल जैसा सुनाई दिया, पुष्टि नहीं। कोई बदलाव नहीं किया गया — कृपया स्पष्ट रूप से दोबारा बोलें।",
+        "negation": "आपने कहा कि LC नहीं चाहिए या रद्द करनी है, इसलिए कोई परमिट नहीं बनाया गया। नया LC चाहिए तो फीडर और पोल नंबर बताएं।",
+        "mismatch": "फीडर या पोल नंबर मेल नहीं खाते, इसलिए अनुरोध रोक दिया गया है। कृपया शुरुआत से स्पष्ट बोलें।",
+        "missing": "फीडर और पोल नंबर स्पष्ट सुनाई नहीं दिए, कोई बदलाव नहीं किया गया। कृपया फीडर और पोल नंबर स्पष्ट बोलें।",
+        "not_request": "यह नया LC अनुरोध नहीं है, इसलिए कोई परमिट नहीं बनाया गया। LC चाहिए तो फीडर और पोल नंबर बताएं।",
+        "wrong_crew": "आप किसी दूसरे कर्मचारी की पुष्टि नहीं कर सकते। कृपया अपना नाम बोलकर क्लियर कहें।",
+        "return_wrong_state": "अभी LC वापस नहीं हो सकती — केवल सक्रिय (ACTIVE) LC के लिए ही वापसी शुरू की जा सकती है।",
+        "active": "यह LC पहले से सक्रिय है, कोई बदलाव नहीं किया गया। वापसी के लिए 'LC return' बोलें।",
+        "approval": "ऑपरेटर की अनुमति का इंतज़ार है। LC अभी जारी नहीं हुई है — कृपया अभी काम शुरू न करें।",
+        "silence": "आवाज़ सुनाई नहीं दी, कोई बदलाव नहीं किया गया। कृपया माइक के पास स्पष्ट दोबारा बोलें।",
+        "crew_unclear": "बात स्पष्ट नहीं हुई, पुष्टि दर्ज नहीं की गई। कृपया अपना नाम बोलकर क्लियर कहें।",
+        "ambiguous": "अनुरोध अस्पष्ट है, कोई बदलाव नहीं किया गया। कृपया फीडर और पोल नंबर स्पष्ट दोबारा बोलें।",
+        "blocked": "अनुरोध की पुष्टि नहीं हो सकी, कोई बदलाव नहीं किया गया। कृपया फीडर और पोल नंबर स्पष्ट दोबारा बोलें।",
+        "rejected": "ऑपरेटर ने यह LC अनुरोध अस्वीकार कर दिया। {reason} अनुमति के बिना काम शुरू न करें।",
+    },
+    "en-IN": {
+        "crew_negation": "you said you are not cleared or cancelled, so confirmation is not recorded. Confirm only when you are off the line.",
+        "crew_duplicate": "your confirmation is already recorded. Still pending: {left}. LC is not returned yet.",
+        "question": "that sounded like a question, not a confirmation. Nothing changed — please speak clearly again.",
+        "negation": "you said LC is not needed or cancelled, so no permit was created. Share feeder and pole number if you need an LC.",
+        "mismatch": "the feeder or pole did not match, so the request was stopped. Please start again clearly.",
+        "missing": "the feeder and pole number were missing or unclear. Nothing changed — please repeat both clearly.",
+        "not_request": "that was not a new LC request, so no permit was created. Share feeder and pole number to request an LC.",
+        "wrong_crew": "you can only confirm your own account. Please say your own name followed by clear.",
+        "return_wrong_state": "LC return can only be requested when a permit is ACTIVE.",
+        "active": "this LC is already ACTIVE, so nothing changed. Say 'LC return' when you are ready to return it.",
+        "approval": "still waiting for operator approval. Do not start work yet.",
+        "silence": "no speech was detected, so nothing changed. Please speak clearly closer to the microphone.",
+        "crew_unclear": "that was not clear, so confirmation was not recorded. Say your own name followed by clear.",
+        "ambiguous": "the request was ambiguous, so nothing changed. Please repeat feeder and pole number clearly.",
+        "blocked": "the request could not be verified, so nothing changed. Please repeat feeder and pole number clearly.",
+        "rejected": "the operator rejected this LC request. {reason} Do not start work without approval.",
+    },
+}
+
+
+# ---------------------------------------------------------------------------
+# Public template helpers
+# ---------------------------------------------------------------------------
+
+def approval_congrats(feeder: str, pole: int | str, language_code: str = "te-IN") -> str:
+    return APPROVAL_CONGRATS[_lang_key(language_code)].format(feeder=feeder, pole=pole)
+
+
+def returned_well_done(language_code: str = "te-IN") -> str:
+    return RETURNED_WELL_DONE[_lang_key(language_code)]
+
+
+def readback_encouraging(language_code: str = "te-IN") -> str:
+    return READBACK_ENCOURAGING[_lang_key(language_code)]
+
+
+def returned_operator_message(permit_id: int | str, language_code: str = "en-IN") -> str:
+    return RETURNED_OPERATOR[_lang_key(language_code)].format(pid=permit_id)
+
+
+def state_reminder(state: str, cleared_count: int = 0, total_count: int = 0,
+                   language_code: str = "te-IN") -> str:
+    lang = _lang_key(language_code)
+    if state == "RETURNING":
+        if lang == "hi-IN":
+            return f"ध्यान दें: LC वापसी जारी है — कर्मचारी पुष्टि बाकी: {cleared_count}/{total_count}।"
+        if lang == "en-IN":
+            return f"Reminder: LC return is pending crew confirmations ({cleared_count}/{total_count})."
+        return f"గమనిక: LC రిటర్న్ జరుగుతోంది — సిబ్బంది నిర్ధారణలు: {cleared_count}/{total_count}."
+    if state == "ACTIVE":
+        if lang == "hi-IN":
+            return "ध्यान दें: आपका परमिट अभी सक्रिय (ACTIVE) है।"
+        if lang == "en-IN":
+            return "Reminder: your permit is currently ACTIVE."
+        return "గమనిక: మీ పర్మిట్ ప్రస్తుతం యాక్టివ్ (ACTIVE) లో ఉంది."
+    return ""
+
+
+def sorry_reply(reason_key: str, language_code: str = "te-IN", opener_index: int = 0,
+                **values) -> str:
+    lang = _lang_key(language_code)
+    openers = SORRY_OPENERS[lang]
+    opener = openers[opener_index % len(openers)]
+    template = BLOCKED_DETAILS[lang].get(reason_key, BLOCKED_DETAILS[lang]["blocked"])
+    body = template.format(**values).strip()
+    return f"{opener} {body}"
+
+
+# ---------------------------------------------------------------------------
+# Intent classification (deterministic, called ONLY safely after LC checks)
+# ---------------------------------------------------------------------------
+
+def _contains_phrase(token_list: list[str], phrase: tuple[str, ...]) -> bool:
+    if len(phrase) == 1:
+        return phrase[0] in token_list
+    n = len(phrase)
+    for i in range(len(token_list) - n + 1):
+        if tuple(token_list[i:i + n]) == phrase:
+            return True
+    return False
+
+
+def classify_non_lc(token_list: list[str], heard: str = "") -> str | None:
+    """Classify a non-LC utterance into a safe personality category.
+
+    Returns one of:
+    - 'abuse_refusal'
+    - 'electrical_redirect'
+    - 'identity'
+    - 'greeting'
+    - 'off_topic_refusal'
+    - None (empty input)
+    """
+    if not token_list:
+        return None
+    token_set = set(token_list)
+    if (token_set & ABUSE_TOKENS) or any(_contains_phrase(token_list, p) for p in UNSAFE_BYPASS_PHRASES):
+        return "abuse_refusal"
+    if (token_set & ELECTRICAL_TERMS) and (
+        (token_set & ELECTRICAL_HOWTO_CUES) or "?" in (heard or "") or "？" in (heard or "")
+    ):
+        return "electrical_redirect"
+    if (token_set & IDENTITY_SINGLE) or any(_contains_phrase(token_list, p) for p in IDENTITY_PHRASES):
+        return "identity"
+    if (token_set & GREETING_TOKENS) or any(_contains_phrase(token_list, p) for p in GREETING_PHRASES):
+        # Greeting-only or greeting + polite filler stays warm greeting; long unrelated talk refuses politely.
+        if len(token_list) <= 4:
+            return "greeting"
+    return "off_topic_refusal"
+
+
+# ---------------------------------------------------------------------------
+# Deterministic per-user/session rotation & escalation state
+# ---------------------------------------------------------------------------
+
+@dataclass
+class _UserCounters:
+    identity_asked: int = 0
+    refusal_streak: int = 0
+    refusal_cursor: int = 0
+    sorry_cursor: int = 0
+
+
+class PersonalityTracker:
+    """Thread-safe deterministic rotation tracker keyed by user/session key."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._users: dict[str, _UserCounters] = {}
+
+    def _get(self, key: str) -> _UserCounters:
+        entry = self._users.get(key)
+        if entry is None:
+            entry = _UserCounters()
+            self._users[key] = entry
+        return entry
+
+    def reset_user(self, key: str) -> None:
+        with self._lock:
+            self._users.pop(key, None)
+
+    def on_lc_action(self, key: str) -> None:
+        """Reset refusal escalation streak after any successful LC workflow action."""
+        with self._lock:
+            self._get(key).refusal_streak = 0
+
+    def next_sorry_opener(self, key: str) -> int:
+        with self._lock:
+            entry = self._get(key)
+            idx = entry.sorry_cursor
+            entry.sorry_cursor += 1
+            return idx
+
+    def format_reply(
+        self,
+        key: str,
+        kind: str,
+        language_code: str = "te-IN",
+        state: str = "IDLE",
+        cleared_count: int = 0,
+        total_count: int = 0,
+    ) -> str:
+        lang = _lang_key(language_code)
+        with self._lock:
+            entry = self._get(key)
+            if kind == "identity":
+                first_ask = entry.identity_asked == 0
+                entry.identity_asked += 1
+                entry.refusal_streak = 0
+                base = IDENTITY_FULL[lang] if first_ask else IDENTITY_SHORT[lang]
+                if state == "RETURNING":
+                    return f"{base} {state_reminder(state, cleared_count, total_count, lang)}"
+                return base
+            if kind == "greeting":
+                base = GREETING_REPLY[lang]
+                if state in ("ACTIVE", "RETURNING"):
+                    return f"{base} {state_reminder(state, cleared_count, total_count, lang)}"
+                return base
+            if kind == "electrical_redirect":
+                base = ELECTRICAL_REDIRECT[lang]
+                if state in ("ACTIVE", "RETURNING"):
+                    return f"{base} {state_reminder(state, cleared_count, total_count, lang)}"
+                return base
+            if kind == "abuse_refusal":
+                return ABUSE_REFUSAL[lang]
+            # Default: off_topic_refusal with deterministic rotation + escalation
+            entry.refusal_streak += 1
+            streak = entry.refusal_streak
+            if streak <= 2:
+                pool = REFUSAL_FULL[lang]
+                base = pool[entry.refusal_cursor % len(pool)]
+                entry.refusal_cursor += 1
+            elif streak <= 4:
+                pool = REFUSAL_SHORT[lang]
+                base = pool[entry.refusal_cursor % len(pool)]
+                entry.refusal_cursor += 1
+            else:
+                base = REFUSAL_FIRM[lang]
+            if state in ("ACTIVE", "RETURNING"):
+                return f"{base} {state_reminder(state, cleared_count, total_count, lang)}"
+            return base

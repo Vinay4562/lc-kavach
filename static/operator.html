@@ -466,6 +466,7 @@ footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;lin
     </nav>
 
     <section id="overview-panel" role="tabpanel" class="section-panel active">
+      <div id="op-well-done" class="safety" style="background:var(--green-bg);border-color:#9ed7be;border-left-color:var(--green);color:#0f4f35" hidden aria-live="polite"></div>
       <section class="metrics" aria-label="Permit summary">
         <div class="metric">
           <div class="metric-label">Latest permit</div>
@@ -869,6 +870,13 @@ async function load(){
     }
     if(!p){renderEmpty();return}
     const st=p.state,count=crew.filter(x=>x.cleared).length;
+    const wellDone=$('op-well-done');
+    if(wellDone){
+      if(st==='RETURNED'){
+        wellDone.hidden=false;
+        wellDone.textContent='Well done! All '+crew.length+' crew confirmed clear for Permit #'+p.id+'. Workflow return recorded — official restoration procedure still applies independently.';
+      }else{wellDone.hidden=true;wellDone.textContent='';}
+    }
     $('metric-state').textContent=st;$('metric-crew').textContent=`${count}/${crew.length}`;$('metric-crew-note').textContent='Individual confirmations recorded';$('metric-audit').textContent=String(events.length);
     $('permit-ref').textContent='PERMIT #'+esc(p.id);
     $('permit-content').innerHTML=`<div class="state-line"><span class="pill ${pillClass(st)}">${esc(st)}</span></div><h3 class="state">${esc(labels[st]||'Status: '+st)}</h3><div class="detail-grid"><div class="detail"><div class="detail-label">Feeder</div><div class="detail-value">${esc(p.feeder_name)} (${esc(p.feeder_id)})</div></div><div class="detail"><div class="detail-label">Section / pole</div><div class="detail-value">${esc(p.section)}</div></div><div class="detail"><div class="detail-label">Request holder</div><div class="detail-value">${esc(p.holder)}</div></div><div class="detail"><div class="detail-label">Last updated</div><div class="detail-value">${esc(dateText(p.updated_at))}</div></div></div>`;
