@@ -176,12 +176,18 @@ body.auth-screen .shield,body.auth-screen .mark{width:46px!important;height:46px
   .session-role-chip{font-size:9px;padding:2px 6px;}
   .session-countdown-inline{margin-left:auto;min-height:20px;padding:1px 6px;border-radius:999px;font-size:10px;border:0;background:rgba(5,18,36,.42);}
   .session-controls{display:flex;align-items:center;justify-content:flex-end;gap:6px;width:auto;}
-  body.operator-workspace .nav{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:6px;padding:8px 12px;}
-  body.operator-workspace .nav>.brand{grid-column:1;grid-row:1;}
-  body.operator-workspace .nav>#who{grid-column:1/-1;grid-row:2;display:contents;}
-  body.operator-workspace .session-badge{display:contents;}
-  body.operator-workspace .session-controls{grid-column:2;grid-row:1;}
-  body.operator-workspace .session-identity{grid-column:1/-1;grid-row:2;}
+  body.operator-workspace .nav,
+  body.lineman-workspace .topbar-inner{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:6px;padding:8px 12px;}
+  body.operator-workspace .nav>.brand,
+  body.lineman-workspace .topbar-inner>.identity{grid-column:1;grid-row:1;}
+  body.operator-workspace .nav>#who,
+  body.lineman-workspace .topbar-inner>#who{grid-column:1/-1;grid-row:2;display:contents;}
+  body.operator-workspace .session-badge,
+  body.lineman-workspace .session-badge{display:contents;}
+  body.operator-workspace .session-controls,
+  body.lineman-workspace .session-controls{grid-column:2;grid-row:1;}
+  body.operator-workspace .session-identity,
+  body.lineman-workspace .session-identity{grid-column:1/-1;grid-row:2;}
   .notification-trigger,.logout-link,.role-switch-link{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border-radius:14px;}
   .notification-trigger .btn-label,.role-switch-link .btn-label,.logout-link .btn-label{display:none!important;}
   .notification-trigger svg,.role-switch-link svg,.logout-link svg{width:19px;height:19px;}

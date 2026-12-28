@@ -70,8 +70,13 @@ def test_field_mobile_nav_hidden_on_desktop_and_login_screen():
 
 
 def test_field_mobile_header_compact_and_more_sheet_items():
-    # Scoped strictly to lineman-workspace so operator mobile header stays untouched.
-    assert "body.lineman-workspace .session-controls{display:none!important}" in INDEX_HTML
+    # Updated for field mobile header parity: compact 44x44 glass icon buttons
+    # (Alerts, Switch role, Log out) live in the top-right header like operator,
+    # and duplicate Switch role / Log out rows were removed from the More sheet.
+    assert "body.lineman-workspace .session-controls{grid-column:2;grid-row:1;}" in AUTH_JS
+    assert "body.lineman-workspace .session-controls{display:none!important}" not in INDEX_HTML
+    assert 'id="field-more-role-switch"' not in INDEX_HTML
+    assert 'id="field-more-logout"' not in INDEX_HTML
     for needle in (
         'id="field-more-sheet"',
         'id="field-more-backdrop"',
@@ -80,21 +85,19 @@ def test_field_mobile_header_compact_and_more_sheet_items():
         'id="field-more-unread"',
         'id="field-more-fx"',
         'id="field-more-fx-state"',
-        'id="field-more-role-switch"',
-        'href="/operator"',
         'id="field-more-session"',
-        'id="field-more-logout"',
         "Workflow updates and operator decisions for this account.",
         "Toggle approval and return celebration sound effects.",
-        "Demo role switching — sign-in still required.",
         "15-minute expiry · Protected synthetic session.",
-        "End this session and return to sign-in.",
         "trapFieldMoreFocus",
         "closeFieldMoreSheet",
         "openFieldMoreSheet",
         "Synthetic demonstration data only — no switching, isolation, testing, earthing, or energization controls.",
     ):
         assert needle in INDEX_HTML, needle
+    # Single-row expandable field notice strip + consistent Feeder # capitalization.
+    assert 'class="field-notice-strip"' in INDEX_HTML
+    assert "function formatFeeder(" in (ROOT / "static" / "operator.html").read_text(encoding="utf-8")
 
 
 def test_field_single_panel_switching_preserves_voice_session_and_banners():

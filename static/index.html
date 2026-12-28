@@ -70,7 +70,11 @@ body{min-height:100dvh;background:radial-gradient(ellipse at 10% -4%,rgba(40,116
  * 3. .result (#h/#r) : The ONLY place full transcript and spoken reply text render.
  * 4. #notification-* : Private per-user Alerts history in header (desktop) / More sheet (mobile).
  */
-.slim-bar{grid-column:1/-1;border-radius:12px;border:1px solid var(--line);border-left:4px solid #64809e;background:var(--surface);box-shadow:0 4px 14px rgba(11,32,56,.05);min-width:0;overflow:hidden}
+.field-notice-strip{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;min-width:0}
+.field-notice-strip>.slim-bar{flex:1 1 0;min-width:240px;max-width:100%}
+.field-notice-strip>.slim-bar.is-expanded{flex:1 0 100%;order:10}
+.slim-bar{grid-column:1/-1;border-radius:16px;border:1px solid rgba(255,255,255,.88);border-left:4px solid #64809e;background:rgba(255,255,255,.78);backdrop-filter:blur(16px) saturate(160%);box-shadow:0 6px 18px rgba(15,40,80,.06),inset 0 1px 0 rgba(255,255,255,.9);min-width:0;overflow:hidden}
+.slim-bar:not(.is-expanded) .slim-bar-collapse{display:none}
 .slim-bar[hidden]{display:none!important}
 .slim-bar.tone-idle{background:#f5f8fc;border-color:#d7e3f0;border-left-color:#64809e;color:#1f3854}
 .slim-bar.tone-warn{background:var(--amber-bg);border-color:var(--amber-line);border-left-color:#c98f22;color:#5a3e0d}
@@ -253,6 +257,8 @@ body.auth-screen .slim-bar{display:none!important}
   .content{padding:14px 20px 30px;grid-template-columns:minmax(0,1fr);gap:13px}
   /* Voice assistant comes first on phones & tablets for rapid thumb operation. */
   .field-head{order:0}
+  .field-notice-strip{order:1}
+  #storage-banner{order:0}
   #stage-banner{order:1}
   #blocked-banner{order:2}
   #app{order:3;position:static}
@@ -269,11 +275,10 @@ body.auth-screen .slim-bar{display:none!important}
 .crew-empty-state[hidden],.crew-voice-jump[hidden]{display:none!important}
 
 @media(max-width:768px){
-  body.lineman-workspace .session-controls{display:none!important}
-  .topbar-inner{padding:6px 12px;gap:4px}
-  .shield{width:30px;height:30px;border-radius:9px}
-  .shield:before{width:14px;height:17px}
-  .brand{font-size:15.5px}
+  .topbar-inner{padding:8px 12px;gap:6px}
+  .shield{width:34px;height:34px;border-radius:11px;box-shadow:0 4px 12px rgba(40,116,240,.35)}
+  .shield:before{width:16px;height:19px}
+  .brand{font-size:16.5px}
   .brand-sub{display:none}
   .content{padding:6px 12px calc(86px + env(safe-area-inset-bottom,0px));gap:6px}
   .field-head{gap:2px}
@@ -283,15 +288,24 @@ body.auth-screen .slim-bar{display:none!important}
   .field-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%;padding-bottom:1px;gap:4px}
   .field-chips::-webkit-scrollbar{display:none}
   .hero-tag{font-size:9px;padding:2px 6px;flex:0 0 auto}
-  .slim-bar-row{min-height:44px;padding:2px 4px 2px 9px}
-  .slim-bar-toggle{min-height:40px;gap:6px}
-  .slim-bar-summary{font-size:12.5px}
+  /* Compact single-row notice chips matching Operator mobile; tap expands full-width */
+  .field-notice-strip{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}
+  .field-notice-strip>.slim-bar{flex:1 1 0;min-width:0;max-width:100%;border-radius:999px;border-left-width:3px;box-shadow:0 3px 10px rgba(15,40,80,.06)}
+  .field-notice-strip>.slim-bar.is-expanded{flex:1 0 100%;order:10;border-radius:16px}
+  .field-notice-strip .slim-bar-row{min-height:36px;padding:0 7px 0 8px;gap:2px}
+  .field-notice-strip .slim-bar-toggle{min-height:36px;padding:2px 1px;gap:3px}
+  .field-notice-strip .slim-bar-summary{font-size:10.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.1px}
+  .field-notice-strip>.slim-bar.is-expanded .slim-bar-summary{font-size:12px;white-space:normal;overflow:visible;text-overflow:clip}
+  .field-notice-strip .slim-bar-chip{display:none}
+  .field-notice-strip>.slim-bar.is-expanded .slim-bar-chip{display:inline-flex;font-size:9.5px;padding:2px 6px}
+  .field-notice-strip .slim-bar-chevron{width:12px;height:12px}
+  .field-notice-strip .slim-bar-dismiss{display:none}
+  .field-notice-strip>.slim-bar.is-expanded .slim-bar-dismiss{display:grid;min-width:44px;min-height:44px}
+  .field-notice-strip>.slim-bar.is-expanded .slim-bar-dismiss[hidden]{display:none!important}
   .notice-short{display:inline}
   .notice-full{display:none}
   .slim-bar.is-expanded .notice-short{display:none}
   .slim-bar.is-expanded .notice-full{display:inline}
-  .slim-bar-chip{font-size:9.5px;padding:2px 6px}
-  .slim-bar-dismiss{min-width:44px;min-height:44px}
   .voice-card{padding:10px 12px 10px;border-radius:20px;gap:6px;background:rgba(255,255,255,.82);backdrop-filter:blur(18px) saturate(165%);border-color:rgba(255,255,255,.92);box-shadow:0 12px 30px rgba(15,40,80,.09),inset 0 1px 0 rgba(255,255,255,.95)}
   .voice-card h2{font-size:16px;line-height:1.18}
   .voice-card .hint{font-size:11.5px;line-height:1.22}
@@ -408,6 +422,23 @@ body.auth-screen .slim-bar{display:none!important}
   .more-item{background:rgba(25,43,68,.8);border-color:rgba(148,182,226,.2);color:#eef4fc}
   .more-item-label{color:#f0f6ff}
   .more-item-desc{color:#a8bdd9}
+  .slim-bar.tone-warn{background:rgba(82,50,12,.76);border-color:rgba(251,150,70,.35);color:#ffe4b8}
+  .slim-bar.tone-good{background:rgba(12,68,49,.78);border-color:rgba(70,210,160,.34);color:#c8f9e6}
+  .slim-bar.tone-info{background:rgba(18,52,102,.78);border-color:rgba(110,168,255,.35);color:#d7e8ff}
+  .slim-bar.tone-danger{background:rgba(92,24,33,.8);border-color:rgba(255,120,136,.36);color:#ffd7dc}
+  .slim-bar.tone-idle{background:rgba(28,44,68,.78);border-color:rgba(148,182,226,.26);color:#d6e4f7}
+  .slim-bar-chip{background:rgba(12,24,42,.68);border-color:rgba(148,182,226,.3);color:inherit}
+  .hero-tag{background:rgba(24,58,108,.6);border-color:rgba(110,168,255,.35);color:#d6e8ff}
+  .hero-tag.muted{background:rgba(28,44,68,.72);border-color:rgba(148,182,226,.24);color:#c3d5ea}
+  .field-eyebrow{color:#7cb2ff}
+  .lang-group label,.mic-state-caption,.permit-field-label{color:#d3e3f8}
+  .mute-fx-btn{background:rgba(24,42,68,.88);color:#e6f0ff;border-color:rgba(148,182,226,.32)}
+  #h{background:rgba(18,32,52,.9);color:#e8f1ff;border-color:rgba(148,182,226,.24)}
+  #r{background:rgba(14,62,45,.82);color:#c9f7e4;border-color:rgba(70,210,160,.34)}
+  .crew-empty-state,.crew-voice-jump{background:rgba(20,34,54,.84);color:#e6f0ff;border-color:rgba(148,182,226,.24)}
+  body.lineman-workspace[data-field-tab="crew"] #permit-cleared-wrap,
+  body.lineman-workspace[data-field-tab="crew"] #permit-crew-own-wrap,
+  body.lineman-workspace[data-field-tab="crew"] #crew-empty-state{background:rgba(20,34,54,.84);border-color:rgba(148,182,226,.24)}
 }
 @media(prefers-reduced-motion:reduce){
   #b,#b.on,.mobile-nav-badge.is-urgent,.slim-bar-collapse,.slim-bar-chevron{transition:none!important;animation:none!important}
@@ -442,10 +473,29 @@ body.auth-screen .slim-bar{display:none!important}
       </div>
     </div>
 
+    <div class="field-notice-strip" aria-label="Status and safety notices">
+    <section id="storage-banner" class="slim-bar tone-warn" role="status" aria-live="polite" hidden>
+      <div class="slim-bar-row">
+        <button id="storage-banner-toggle" class="slim-bar-toggle" type="button" aria-expanded="false" aria-controls="storage-banner-detail">
+          <span id="storage-banner-summary" class="slim-bar-summary"><span class="notice-full">⚠️ Temporary cloud storage</span><span class="notice-short">⚠️ Temp DB</span></span>
+          <span id="storage-banner-chip" class="slim-bar-chip">STORAGE</span>
+          <svg class="slim-bar-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <button id="storage-banner-dismiss" class="slim-bar-dismiss" type="button" aria-label="Dismiss storage notice">×</button>
+      </div>
+      <div class="slim-bar-collapse">
+        <div id="storage-banner-detail" class="slim-bar-detail">
+          <div class="slim-bar-detail-inner">
+            <div id="storage-banner-detail-text"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="stage-banner" class="slim-bar stage-banner tone-idle" aria-live="polite" hidden>
       <div class="slim-bar-row">
         <button id="stage-banner-toggle" class="slim-bar-toggle" type="button" aria-expanded="false" aria-controls="stage-banner-detail">
-          <span id="stage-banner-summary" class="slim-bar-summary">ℹ️ Checking workflow status…</span>
+          <span id="stage-banner-summary" class="slim-bar-summary"><span class="notice-full">ℹ️ Checking workflow status…</span><span class="notice-short">ℹ️ Checking…</span></span>
           <span id="stage-banner-chip" class="slim-bar-chip">IDLE</span>
           <svg class="slim-bar-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
@@ -479,24 +529,7 @@ body.auth-screen .slim-bar{display:none!important}
         </div>
       </div>
     </section>
-
-    <section id="storage-banner" class="slim-bar tone-warn" role="status" aria-live="polite" hidden>
-      <div class="slim-bar-row">
-        <button id="storage-banner-toggle" class="slim-bar-toggle" type="button" aria-expanded="false" aria-controls="storage-banner-detail">
-          <span id="storage-banner-summary" class="slim-bar-summary">⚠️ Temporary cloud storage</span>
-          <span id="storage-banner-chip" class="slim-bar-chip">STORAGE</span>
-          <svg class="slim-bar-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-        </button>
-        <button id="storage-banner-dismiss" class="slim-bar-dismiss" type="button" aria-label="Dismiss storage notice">×</button>
-      </div>
-      <div class="slim-bar-collapse">
-        <div id="storage-banner-detail" class="slim-bar-detail">
-          <div class="slim-bar-detail-inner">
-            <div id="storage-banner-detail-text"></div>
-          </div>
-        </div>
-      </div>
-    </section>
+    </div>
 
     <div class="left-col">
       <section id="permit-card" class="status-card" aria-labelledby="permit-card-title" hidden>
@@ -638,7 +671,7 @@ body.auth-screen .slim-bar{display:none!important}
   <div class="more-sheet-head">
     <div>
       <h2 id="field-more-title" class="more-sheet-title">More field options</h2>
-      <div class="more-sheet-sub">Alerts, role switching, session &amp; safety boundary</div>
+      <div class="more-sheet-sub">Alerts, sound, session &amp; safety boundary</div>
     </div>
     <button id="field-more-close" class="more-sheet-close" type="button" aria-label="Close more options menu">Close</button>
   </div>
@@ -653,10 +686,6 @@ body.auth-screen .slim-bar{display:none!important}
       <span class="more-item-text"><span class="more-item-label">Applause sound</span><span class="more-item-desc">Toggle approval and return celebration sound effects.</span></span>
       <span id="field-more-fx-state" class="more-item-pill">ON</span>
     </button>
-    <a id="field-more-role-switch" class="more-item" href="/operator" aria-label="Switch role to Operator sign-in">
-      <span class="more-item-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></span>
-      <span class="more-item-text"><span class="more-item-label">Switch role: Operator</span><span class="more-item-desc">Demo role switching — sign-in still required.</span></span>
-    </a>
     <div class="more-item is-static" role="status" aria-live="polite">
       <span class="more-item-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
       <span class="more-item-text"><span class="more-item-label">Session info</span><span id="field-more-session" class="more-item-desc">15-minute expiry · Protected synthetic session.</span></span>
@@ -665,10 +694,6 @@ body.auth-screen .slim-bar{display:none!important}
       <strong>Safety boundary</strong>
       Synthetic demonstration data only — no switching, isolation, testing, earthing, or energization controls. Voice recognition and recorded crew acknowledgements are not proof of field clearance or electrical safety.
     </div>
-    <button id="field-more-logout" type="button" class="more-item">
-      <span class="more-item-icon danger" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span>
-      <span class="more-item-text"><span class="more-item-label">Log out</span><span class="more-item-desc">End this session and return to sign-in.</span></span>
-    </button>
   </div>
 </section>
 
@@ -940,7 +965,6 @@ $('field-more-btn')?.addEventListener('click',()=>{if($('field-more-sheet').hidd
 $('field-more-close')?.addEventListener('click',()=>closeFieldMoreSheet(true));
 $('field-more-backdrop')?.addEventListener('click',()=>closeFieldMoreSheet(true));
 $('field-more-alerts')?.addEventListener('click',()=>{closeFieldMoreSheet(false);$('notification-trigger')?.click()});
-$('field-more-logout')?.addEventListener('click',()=>{closeFieldMoreSheet(false);document.querySelector('.logout-link')?.click()});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&$('field-more-sheet')&&!$('field-more-sheet').hidden){closeFieldMoreSheet(true);return}
   trapFieldMoreFocus(e);
@@ -1072,6 +1096,7 @@ $('storage-banner-dismiss')?.addEventListener('click',()=>{
   const bar=$('storage-banner');if(bar){bar.classList.remove('is-expanded');bar.hidden=true}
   try{localStorage.removeItem('lc_last_permit_seen')}catch(_){}
 });
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const LAST_PERMIT_KEY='lc_last_permit_seen';
 function checkStorageStatus(storage,permit){
   const bar=$('storage-banner'),sum=$('storage-banner-summary'),chip=$('storage-banner-chip'),det=$('storage-banner-detail-text');
@@ -1097,7 +1122,7 @@ function checkStorageStatus(storage,permit){
   }
   if(storage.ephemeral&&!storageNoticeDismissed){
     bar.className='slim-bar tone-warn';
-    sum.innerHTML='<span class="notice-full">⚠️ Temporary cloud storage — resets on restart</span><span class="notice-short">⚠️ Temp DB (resets)</span>';
+    sum.innerHTML='<span class="notice-full">⚠️ Temporary cloud storage — resets on restart</span><span class="notice-short">⚠️ Temp DB</span>';
     chip.textContent='EPHEMERAL';
     det.textContent=storage.warning||'Free-tier cloud storage resets local demo permits and alerts on restart or redeploy.';
     bar.hidden=false;
@@ -1116,7 +1141,10 @@ function setBlockedBar(cfg){
     return;
   }
   bar.className='slim-bar '+(cfg.tone||'tone-warn');
-  if(sum)sum.textContent=cfg.summary;
+  if(sum){
+    const shortText=cfg.short||(cfg.chip==='BLOCKED'?'⛔ Blocked':cfg.chip==='STATUS'?'ℹ️ Status':String(cfg.summary).slice(0,18));
+    sum.innerHTML='<span class="notice-full">'+esc(cfg.summary)+'</span><span class="notice-short">'+esc(shortText)+'</span>';
+  }
   if(chip)chip.textContent=cfg.chip||'INFO';
   if(det)det.textContent=cfg.detail||'See full spoken reply in the Reply card below.';
   setBlockedExpanded(false);
@@ -1142,13 +1170,13 @@ function setBlockedBanner(msg){
 function setPersonalityBanner(msg,kind=''){
   if(!msg){setBlockedBar(null);return}
   const map={
-    identity:{tone:'tone-good',chip:'INFO',summary:'ℹ️ LC Kavach role info'},
-    greeting:{tone:'tone-good',chip:'INFO',summary:'ℹ️ Welcome — LC workflow ready'},
-    gratitude_farewell:{tone:'tone-good',chip:'INFO',summary:'🙏 Thank you — stay safe'},
-    electrical_redirect:{tone:'tone-warn',chip:'NOTICE',summary:'⚠️ Official procedure required'},
-    abuse_refusal:{tone:'tone-warn',chip:'NOTICE',summary:'ℹ️ LC-only safety reminder'},
-    off_topic_refusal:{tone:'tone-info',chip:'INFO',summary:'ℹ️ LC-only safety reminder'},
-    status_query:{tone:'tone-info',chip:'STATUS',summary:'ℹ️ Permit status answer'},
+    identity:{tone:'tone-good',chip:'INFO',summary:'ℹ️ LC Kavach role info',short:'ℹ️ Role info'},
+    greeting:{tone:'tone-good',chip:'INFO',summary:'ℹ️ Welcome — LC workflow ready',short:'ℹ️ Ready'},
+    gratitude_farewell:{tone:'tone-good',chip:'INFO',summary:'🙏 Thank you — stay safe',short:'🙏 Stay safe'},
+    electrical_redirect:{tone:'tone-warn',chip:'NOTICE',summary:'⚠️ Official procedure required',short:'⚠️ Procedure'},
+    abuse_refusal:{tone:'tone-warn',chip:'NOTICE',summary:'ℹ️ LC-only safety reminder',short:'ℹ️ LC-only'},
+    off_topic_refusal:{tone:'tone-info',chip:'INFO',summary:'ℹ️ LC-only safety reminder',short:'ℹ️ LC-only'},
+    status_query:{tone:'tone-info',chip:'STATUS',summary:'ℹ️ Permit status answer',short:'ℹ️ Status'},
   };
   const cfg=map[kind]||{tone:'tone-info',chip:'INFO',summary:'ℹ️ Assistant reply ready'};
   setBlockedBar({...cfg,detail:'Full spoken reply is shown once in the Reply card below. No permit state was changed.'});
@@ -1214,7 +1242,7 @@ function renderStageBanner(overview){
   const main=$('stage-banner-main'),meta=$('stage-banner-meta'),boundary=$('stage-banner-boundary');
   if(!p){
     banner.className='slim-bar stage-banner tone-idle'+(isExpanded?' is-expanded':'');
-    sum.textContent='ℹ️ No active permit · Ready';
+    sum.innerHTML='<span class="notice-full">ℹ️ No active permit · Ready</span><span class="notice-short">ℹ️ IDLE Ready</span>';
     chip.textContent='IDLE';
     main.textContent='ℹ️ No Active Permit — Ready for a synthetic LC request';
     meta.textContent='Feeder status board shows current workflow state across synthetic feeders.';
@@ -1225,71 +1253,81 @@ function renderStageBanner(overview){
   const shortF=p.feeder_name?(String(p.feeder_name).charAt(0).toUpperCase()+String(p.feeder_name).slice(1)):('F#'+p.feeder_id);
   const pole=p.section!=null?'Pole '+p.section:'Pole —';
   const st=p.state||'IDLE';
-  let tone='tone-idle';
+  let tone='tone-idle',fullSum='ℹ️ Permit #'+p.id+' · '+st,shortSum='ℹ️ #'+p.id+' '+st;
   if(st==='READBACK'){
     tone='tone-warn';
-    sum.textContent='📩 Permit #'+p.id+' · Confirm read-back';
+    fullSum='📩 Permit #'+p.id+' · Confirm read-back';
+    shortSum='📩 #'+p.id+' Read-back';
     chip.textContent='READBACK';
     main.textContent='📩 LC Request Received — '+f+' · '+pole+' — Please confirm the read-back.';
     meta.textContent='Permit #'+p.id+' · Requested by '+(p.holder||'Lineman')+' · '+formatIST(p.created_at);
     boundary.textContent='Not yet approved. Exact feeder and pole read-back required before operator review.';
   }else if(st==='APPROVAL'){
     tone='tone-warn';
-    sum.textContent='⏳ Permit #'+p.id+' · Waiting operator';
+    fullSum='⏳ Permit #'+p.id+' · Waiting operator';
+    shortSum='⏳ #'+p.id+' Review';
     chip.textContent='APPROVAL';
     main.textContent='⏳ Read-back Confirmed — '+f+' · '+pole+' — Waiting for operator approval.';
     meta.textContent='Permit #'+p.id+' · Requested by '+(p.holder||'Lineman')+' · Read-back confirmed '+formatIST(p.readback_confirmed_at||p.updated_at);
     boundary.textContent='Do not start work. Waiting for explicit operator decision.';
   }else if(st==='ACTIVE'){
     tone='tone-good';
-    sum.textContent='🟢 Permit #'+p.id+' ACTIVE · '+shortF+' '+pole;
+    fullSum='🟢 Permit #'+p.id+' ACTIVE · '+shortF+' '+pole;
+    shortSum='🟢 #'+p.id+' Active';
     chip.textContent='ACTIVE';
     main.textContent='✅ Line Clearance Approved — '+f+' · '+pole+' — Approved by '+(p.approved_by||'Operator')+' · '+formatIST(p.approved_at||p.updated_at)+' — Permit state: ACTIVE';
     meta.textContent='Congratulations! Permit #'+p.id+' approved for '+f+' '+pole+' · Requested by '+(p.holder||'Lineman')+' · You may proceed with proper safety precautions.';
     boundary.textContent='Workflow approval recorded. Follow official LC procedure, testing and earthing before work.';
   }else if(st==='REJECTED'){
     tone='tone-danger';
-    sum.textContent='⛔ Permit #'+p.id+' REJECTED · No LC';
+    fullSum='⛔ Permit #'+p.id+' REJECTED · No LC';
+    shortSum='⛔ #'+p.id+' Rejected';
     chip.textContent='REJECTED';
     main.textContent='⛔ Line Clearance Rejected — '+f+' · '+pole+' — Rejected by '+(p.rejected_by||'Operator')+' · '+formatIST(p.rejected_at||p.updated_at)+(p.rejected_reason?' · '+p.rejected_reason:'');
     meta.textContent='Permit #'+p.id+' · Permit state: REJECTED · No clearance granted.';
     boundary.textContent='Request rejected in workflow. Submit a new request if authorized.';
   }else if(st==='MISMATCH'){
     tone='tone-danger';
-    sum.textContent='⚠️ Permit #'+p.id+' MISMATCH · Blocked';
+    fullSum='⚠️ Permit #'+p.id+' MISMATCH · Blocked';
+    shortSum='⚠️ #'+p.id+' Mismatch';
     chip.textContent='MISMATCH';
     main.textContent='⚠️ Read-back Mismatch (Blocked) — '+f+' · '+pole+' — Permit state: MISMATCH';
     meta.textContent='Permit #'+p.id+' · '+formatIST(p.updated_at)+' · No clearance granted.';
     boundary.textContent='Read-back did not match. Permit blocked — start a new clear voice request.';
   }else if(st==='CANCELLED'){
     tone='tone-danger';
-    sum.textContent='⛔ Permit #'+p.id+' CANCELLED';
+    fullSum='⛔ Permit #'+p.id+' CANCELLED';
+    shortSum='⛔ #'+p.id+' Cancelled';
     chip.textContent='CANCELLED';
     main.textContent='⛔ LC Request Cancelled — '+f+' · '+pole+' — Permit state: CANCELLED';
     meta.textContent='Permit #'+p.id+' · '+formatIST(p.updated_at);
     boundary.textContent='Request cancelled in workflow. No clearance is active.';
   }else if(st==='RETURNING'){
     tone='tone-info';
-    sum.textContent='⏳ RETURNING · Crew '+p.crew_confirmed+'/'+p.crew_total+' pending';
+    fullSum='⏳ RETURNING · Crew '+p.crew_confirmed+'/'+p.crew_total+' pending';
+    shortSum='⏳ '+p.crew_confirmed+'/'+p.crew_total+' Crew';
     chip.textContent='RETURNING';
     main.textContent='↩️ LC Return Requested — '+f+' · '+pole+' — Waiting for crew confirmations: '+p.crew_confirmed+'/'+p.crew_total;
     meta.textContent='Permit #'+p.id+' · Return requested '+formatIST(p.return_requested_at||p.updated_at);
     boundary.textContent='Return cannot finish until all '+p.crew_total+' assigned crew confirm individually.';
   }else if(st==='RETURNED'){
     tone='tone-good';
-    sum.textContent='✅ Permit #'+p.id+' RETURNED · Crew '+p.crew_confirmed+'/'+p.crew_total;
+    fullSum='✅ Permit #'+p.id+' RETURNED · Crew '+p.crew_confirmed+'/'+p.crew_total;
+    shortSum='✅ #'+p.id+' Returned';
     chip.textContent='RETURNED';
     main.textContent='🏁 Line Clearance Returned — '+f+' · '+pole+' — All '+p.crew_total+' crew confirmed · Returned '+formatIST(p.returned_at||p.updated_at);
     meta.textContent='Well done! All crew confirmed clear. Thank you for working safe. · Permit #'+p.id;
     boundary.textContent='Workflow return recorded. Official restoration procedure still applies independently.';
   }else{
     tone='tone-idle';
-    sum.textContent='ℹ️ Permit #'+p.id+' · '+st;
+    fullSum='ℹ️ Permit #'+p.id+' · '+st;
+    shortSum='ℹ️ #'+p.id+' '+st;
     chip.textContent=st;
     main.textContent='ℹ️ Permit state: '+st+' — '+f+' · '+pole;
     meta.textContent='Permit #'+p.id;
     boundary.textContent='Workflow status only · not proof of electrical safety.';
   }
+  sum.innerHTML='<span class="notice-full">'+esc(fullSum)+'</span><span class="notice-short">'+esc(shortSum)+'</span>';
   banner.className='slim-bar stage-banner '+tone+(isExpanded?' is-expanded':'');
 }
 function renderFeederBoard(feeders){

@@ -34,9 +34,9 @@ UI screenshots refreshed on **28 December 2026** (Apple-style frosted glassmorph
 
 ### Field dashboard & login (desktop)
 
-![LC Kavach Field Dashboard on desktop showing slim APPROVAL status bar, Temporary cloud storage notice, live permit status card, Telugu voice assistant, and Switch role: Operator header navigation](docs/images/field-dashboard-desktop.png)
+![LC Kavach Field Dashboard on desktop showing slim Temp DB and IDLE Ready notice bars, live permit status card, Telugu voice assistant, Switch role: Operator header navigation, and 3-column synthetic feeder status board](docs/images/field-dashboard-desktop.png)
 
-*Field dashboard — Lineman (`1366×768`, `APPROVAL` permit):* Balanced frosted glass two-column desktop layout with compact expandable status/storage bars, live permit details, Telugu/Hindi/English voice assistant, and **`Switch role: Operator`** header navigation (synthetic Feeder Status board scrolls directly below).
+*Field dashboard — Lineman (`1366×768`, `IDLE`):* Balanced frosted glass two-column desktop layout with side-by-side expandable storage/status bars, live permit details, Telugu/Hindi/English voice assistant, **`Switch role: Operator`** header navigation, and **3-across synthetic Feeder Status board** (`Lotus (Feeder #1)`, `Mango (Feeder #2)`, `Temple (Feeder #3)`).
 
 ![LC Kavach Field sign-in screen showing FIELD ACCESS badge, empty PIN field, judges demo note, and Operator sign in button](docs/images/login-role-switch.png)
 
@@ -57,8 +57,8 @@ UI screenshots refreshed on **28 December 2026** (Apple-style frosted glassmorph
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/images/field-dashboard-mobile.png" width="250" alt="Lineman mobile view at 375x812 showing compact header, slim Temp DB and APPROVAL status bars, Telugu language selector, Tap to talk microphone button, and 5-tab floating frosted bottom navigation bar"><br>
-      <sub><b>Field mobile (`APPROVAL`)</b><br>Compact glass header, slim notice bars, Telugu voice selector, full <b>Tap to talk</b> mic above the fold, and 5-tab floating nav (<b>Voice · Permit · Crew · Feeders · More</b>).</sub>
+      <img src="docs/images/field-dashboard-mobile.png" width="250" alt="Lineman mobile view at 375x812 showing compact top-right Alerts, Switch role, and Log out icon buttons, side-by-side Temp DB and IDLE Ready chips, Telugu language selector, Tap to talk microphone button, and 5-tab floating frosted bottom navigation bar"><br>
+      <sub><b>Field mobile (`IDLE`)</b><br>Top-right <b>Alerts / Switch / Logout</b> icon row matching Operator, side-by-side <b>Temp DB · IDLE Ready</b> chips, full <b>Tap to talk</b> mic above the 5-tab floating nav.</sub>
     </td>
     <td align="center" width="33%">
       <img src="docs/images/operator-mobile-bottom-nav.png" width="250" alt="Operator mobile Overview at 375x812 with compact top-right icon buttons, single-row notice chips, colorful KPI tiles, Approve and Reject actions, Crew confirmations, and floating bottom navigation bar"><br>
