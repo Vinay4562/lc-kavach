@@ -258,6 +258,16 @@ textarea.field-input{height:auto;min-height:120px;padding:12px;resize:vertical;l
 .doc-ai-submit-row .approve{min-height:46px;padding:11px 20px;font-size:14px}
 .doc-ai-verdict{border-radius:14px;padding:16px 18px;border:1px solid var(--line);margin-bottom:14px;display:grid;gap:8px}
 .doc-ai-verdict.is-match{background:var(--green-bg);border-color:#9ed7be;color:#0e4f35}
+/* Dictate shift-log notes */
+.dictate-vocab{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.dictate-chip{display:inline-flex;align-items:center;padding:4px 9px;border-radius:999px;background:#eef4fc;border:1px solid #d3e1f2;color:#27486d;font-size:11.5px;font-weight:700}
+.dictate-record-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0 8px}
+.dictate-record-btn.is-rec{background:var(--red);color:#fff}
+.dictate-notes-list{display:grid;gap:10px;margin-top:12px}
+.dictate-note-card{border:1px solid #dbe5f0;border-radius:12px;padding:12px 14px;background:#fbfdff}
+.dictate-note-meta{font-size:11.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px;font-variant-numeric:tabular-nums}
+.dictate-note-body{font-size:13.5px;line-height:1.55;color:#1b334f;white-space:pre-wrap;overflow-wrap:anywhere}
+.dictate-raw-box{margin-top:12px;border:1px solid #d7e3f0;border-radius:11px;padding:10px 12px;background:#f7f9fc;font-size:12.5px;color:#38526e;line-height:1.5;overflow-wrap:anywhere}
 .doc-ai-verdict.is-blocked{background:var(--red-bg);border-color:#e9b3b8;color:#7f1f28}
 .doc-ai-verdict-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .doc-ai-verdict-title{margin:0;font-size:17px;font-weight:850;letter-spacing:-.2px}
@@ -492,6 +502,7 @@ footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;lin
       <button type="button" role="tab" aria-selected="false" aria-controls="translation-panel" class="section-tab" data-panel="translation-panel" data-label="Mayura translation">Mayura translation</button>
       <button type="button" role="tab" aria-selected="false" aria-controls="ai-summary-panel" class="section-tab" data-panel="ai-summary-panel" data-label="AI summary">AI summary</button>
       <button type="button" role="tab" aria-selected="false" aria-controls="document-ai-panel" class="section-tab" data-panel="document-ai-panel" data-label="Document AI">Document AI</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="dictate-panel" class="section-tab" data-panel="dictate-panel" data-label="Dictate notes">Dictate notes</button>
     </nav>
 
     <section id="overview-panel" role="tabpanel" class="section-panel active">
@@ -724,6 +735,69 @@ footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;lin
       </section>
     </section>
 
+    <section id="dictate-panel" role="tabpanel" class="section-panel" hidden>
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Dictate shift-log notes (advisory)</h2>
+            <div class="card-kicker">Sarvam Dictate (POST /v2/dictate) · operator-only voice notes · never changes permit state</div>
+          </div>
+          <span id="dictate-status" class="pill">Checking configuration</span>
+        </div>
+        <div class="safety" style="margin:0 0 14px"><div><strong>Advisory shift log only:</strong> Record or upload a short synthetic voice note (up to 30 seconds). Audio is processed strictly in memory and never stored. Dictated text is editable before saving and <strong>never</strong> creates, approves, returns, or modifies any LC permit.</div></div>
+        <div class="card-kicker" style="margin-bottom:6px">Domain vocabulary sent with dictation:</div>
+        <div id="dictate-vocab" class="dictate-vocab"></div>
+        <div class="translation-grid">
+          <label>Dictation language
+            <select id="dictate-language">
+              <option value="en-IN">English (India)</option>
+              <option value="te-IN">Telugu</option>
+              <option value="hi-IN">Hindi</option>
+              <option value="auto">Auto detect</option>
+            </select>
+          </label>
+          <label>Output style mode
+            <select id="dictate-mode">
+              <option value="codemix">Code-mix (native + English terms)</option>
+              <option value="transcribe">Native script (clean)</option>
+              <option value="translit">Romanized (Latin letters)</option>
+              <option value="verbatim">Verbatim (no filler removal)</option>
+            </select>
+          </label>
+        </div>
+        <div class="field-label" style="margin-bottom:10px">
+          <label for="dictate-file">Short audio clip (optional upload — or record below)</label>
+          <input id="dictate-file" class="doc-ai-file-input" type="file" accept=".wav,.webm,.ogg,.opus,.mp4,.m4a,.mp3,.flac,audio/*">
+        </div>
+        <div id="dictate-guidance" class="doc-ai-guidance">Accepted: WAV, WebM, OGG, MP4/M4A, MP3, or FLAC · Max 2.0 MB · Max 30 seconds.</div>
+        <div class="dictate-record-row">
+          <button id="dictate-record-btn" class="refresh dictate-record-btn" type="button" onclick="toggleDictateRecord()" disabled>Record voice note</button>
+          <button id="dictate-transcribe-btn" class="approve" type="button" onclick="runDictateTranscribe()" disabled>Transcribe clip</button>
+          <span id="dictate-progress" class="card-kicker" aria-live="polite"></span>
+        </div>
+        <div id="dictate-error" class="error" role="alert"></div>
+        <div id="dictate-raw-box" class="dictate-raw-box" hidden></div>
+        <label class="field-label" style="margin-top:14px">Editable shift-note draft
+          <textarea id="dictate-draft" class="field-input" maxlength="2000" rows="4" placeholder="Dictated text appears here for review and editing before saving…"></textarea>
+        </label>
+        <div class="dictate-record-row">
+          <button id="dictate-save-btn" class="approve" type="button" onclick="saveDictateNote()">Save note</button>
+          <button id="dictate-discard-btn" class="reject" type="button" onclick="discardDictateDraft()">Discard draft</button>
+          <span id="dictate-save-msg" class="status-ok" aria-live="polite" style="margin:0"></span>
+        </div>
+      </section>
+      <section class="card" style="margin-top:14px">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Saved shift notes (append-only)</h2>
+            <div class="card-kicker">Saved text only — audio is never stored · audit log records category only</div>
+          </div>
+          <button class="refresh" type="button" onclick="loadDictateNotes()">Refresh notes</button>
+        </div>
+        <div id="dictate-notes-list" class="dictate-notes-list"><div class="audit-empty">Loading saved shift notes…</div></div>
+      </section>
+    </section>
+
     <section id="translation-panel" role="tabpanel" class="section-panel" hidden>
       <section class="card">
         <div class="card-head">
@@ -837,6 +911,11 @@ footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;lin
       <span class="more-item-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/></svg></span>
       <span class="more-item-text"><span class="more-item-title">Document AI</span><span class="more-item-desc">Sarvam Vision permit-form cross-check.</span></span>
       <span class="more-item-badge">Active</span>
+    </button>
+    <button type="button" class="more-item" data-panel="dictate-panel">
+      <span class="more-item-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8"/></svg></span>
+      <span class="more-item-text"><span class="more-item-title">Dictate notes</span><span class="more-item-desc">Sarvam Dictate advisory shift-log voice notes.</span></span>
+      <span class="more-item-badge">Flag-gated</span>
     </button>
   </div>
 </section>
@@ -965,7 +1044,7 @@ async function act(action){
   finally{$('approve').disabled=false;$('reject').disabled=false}
 }
 
-const MORE_PANELS=new Set(['audit-panel','reports-panel','accounts-panel','translation-panel','ai-summary-panel','document-ai-panel']);
+const MORE_PANELS=new Set(['audit-panel','reports-panel','accounts-panel','translation-panel','ai-summary-panel','document-ai-panel','dictate-panel']);
 let permitRows=[],auditRows=[],activePanelId='overview-panel',lastMoreFocus=null;
 function syncMobileNav(id){
   const inMore=MORE_PANELS.has(id);
@@ -1044,6 +1123,7 @@ function showPanel(id){
   if(id==='translation-panel')loadTranslationConfig();
   if(id==='ai-summary-panel')loadOperatorSummaryConfig();
   if(id==='document-ai-panel')loadDocumentAiConfig();
+  if(id==='dictate-panel'){loadDictateConfig();loadDictateNotes();}
 }
 document.querySelectorAll('.section-tab').forEach(b=>b.addEventListener('click',()=>showPanel(b.dataset.panel)));
 document.querySelectorAll('.mobile-nav-btn[data-panel]').forEach(b=>b.addEventListener('click',()=>showPanel(b.dataset.panel)));
@@ -1507,7 +1587,202 @@ async function downloadPdf(kind){
     const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='lc-kavach-'+kind+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }catch(e){$('report-error').textContent=e.message}
 }
-registerSessionCleanup(()=>{if(dashboardPoll){clearInterval(dashboardPoll);dashboardPoll=null}stopDocAiTimer();closePinModal();closeMoreSheet(false)});
+let dictateConfig={enabled:false,max_bytes:2000000,max_seconds:30,accepted_types:['.wav','.webm','.ogg','.opus','.mp4','.m4a','.mp3','.flac']};
+let dictateBlob=null,dictateBusy=false,dictateRec=null,dictateStream=null,dictateStopTimer=null,dictateModelUsed='';
+function setDictateError(msg,info=false){
+  const el=$('dictate-error');if(!el)return;
+  el.classList.toggle('is-info',Boolean(info&&msg));
+  el.textContent=msg||'';
+}
+function stopDictateRecording(discard=false){
+  if(dictateStopTimer){clearTimeout(dictateStopTimer);dictateStopTimer=null}
+  if(dictateRec&&dictateRec.state==='recording'){
+    dictateRec._discard=discard;
+    try{dictateRec.stop()}catch(_){}
+  }
+  if(dictateStream){dictateStream.getTracks().forEach(t=>t.stop());dictateStream=null}
+  const rb=$('dictate-record-btn');if(rb){rb.classList.remove('is-rec');rb.textContent='Record voice note'}
+}
+function syncDictateControls(){
+  const enabled=Boolean(dictateConfig.enabled);
+  const rb=$('dictate-record-btn'),tb=$('dictate-transcribe-btn'),fi=$('dictate-file');
+  if(rb)rb.disabled=!enabled||dictateBusy;
+  if(fi)fi.disabled=!enabled||dictateBusy;
+  if(tb)tb.disabled=!enabled||dictateBusy||!dictateBlob;
+}
+async function loadDictateConfig(){
+  const status=$('dictate-status');if(!status)return;
+  status.textContent='Checking configuration';status.className='pill';
+  setDictateError('');
+  try{
+    const d=await getJson('/api/operator/dictate/config');
+    dictateConfig=d;
+    const mb=(Number(d.max_bytes||2000000)/1000000).toFixed(1);
+    $('dictate-guidance').textContent='Accepted: WAV, WebM, OGG, MP4/M4A, MP3, or FLAC · Max '+mb+' MB · Max '+Number(d.max_seconds||30)+' seconds.';
+    const vWrap=$('dictate-vocab');vWrap.replaceChildren();
+    for(const term of (d.vocabulary_terms||[])){
+      const s=document.createElement('span');s.className='dictate-chip';s.textContent=term;vWrap.appendChild(s);
+    }
+    status.textContent=d.enabled?'Dictate enabled':'Disabled by configuration';
+    status.className='pill '+(d.enabled?'good':'warn');
+    if(!d.enabled){
+      setDictateError('Sarvam Dictate is safely disabled. Set LC_DICTATE_ENABLED=on on the server after configuring SARVAM_API_KEY. Saved shift notes remain viewable and editable.',true);
+    }
+  }catch(e){
+    dictateConfig={...dictateConfig,enabled:false};
+    status.textContent='Unavailable';status.className='pill danger';
+    setDictateError(e.message||'Configuration could not be loaded.',false);
+  }finally{syncDictateControls()}
+}
+$('dictate-file')?.addEventListener('change',e=>{
+  const f=e.target.files&&e.target.files[0];
+  if(!f){dictateBlob=null;$('dictate-progress').textContent='';syncDictateControls();return}
+  const maxB=Number(dictateConfig.max_bytes)||2000000;
+  if(f.size<=0){dictateBlob=null;e.target.value='';setDictateError('Selected audio file is empty.');syncDictateControls();return}
+  if(f.size>maxB){dictateBlob=null;e.target.value='';setDictateError('Audio file exceeds '+(maxB/1000000).toFixed(1)+' MB limit.');syncDictateControls();return}
+  dictateBlob=f;
+  $('dictate-progress').textContent=f.name+' ('+formatBytes(f.size)+') ready to transcribe';
+  if(dictateConfig.enabled)setDictateError('');
+  syncDictateControls();
+});
+async function toggleDictateRecord(){
+  if(!dictateConfig.enabled||dictateBusy)return;
+  if(dictateRec&&dictateRec.state==='recording'){stopDictateRecording(false);return}
+  if(!navigator.mediaDevices?.getUserMedia){setDictateError('This browser does not support microphone recording. Upload a short audio clip instead.');return}
+  try{
+    setDictateError('');
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    dictateStream=stream;
+    const chunks=[];
+    const mr=new MediaRecorder(stream);
+    mr._discard=false;
+    mr.ondataavailable=ev=>{if(ev.data&&ev.data.size)chunks.push(ev.data)};
+    mr.onstop=async()=>{
+      if(dictateStopTimer){clearTimeout(dictateStopTimer);dictateStopTimer=null}
+      if(dictateStream){dictateStream.getTracks().forEach(t=>t.stop());dictateStream=null}
+      const rb=$('dictate-record-btn');if(rb){rb.classList.remove('is-rec');rb.textContent='Record voice note'}
+      dictateRec=null;
+      if(mr._discard||!chunks.length){return}
+      const mime=(mr.mimeType||'audio/webm').split(';',1)[0];
+      const ext=mime.includes('ogg')?'ogg':mime.includes('mp4')?'m4a':mime.includes('wav')?'wav':'webm';
+      dictateBlob=new File(chunks,'note.'+ext,{type:mime});
+      $('dictate-progress').textContent='Recorded ('+formatBytes(dictateBlob.size)+') — transcribing…';
+      syncDictateControls();
+      await runDictateTranscribe();
+    };
+    dictateRec=mr;
+    mr.start();
+    const rb=$('dictate-record-btn');rb.classList.add('is-rec');rb.textContent='Stop recording';
+    $('dictate-progress').textContent='Recording in memory (max 28s)…';
+    dictateStopTimer=setTimeout(()=>stopDictateRecording(false),28000);
+  }catch(e){
+    stopDictateRecording(true);
+    setDictateError('Microphone unavailable: '+(e?.message||'check permissions or upload a clip.'));
+  }
+}
+async function runDictateTranscribe(){
+  if(!dictateConfig.enabled||!dictateBlob||dictateBusy)return;
+  dictateBusy=true;setDictateError('');$('dictate-save-msg').textContent='';$('dictate-raw-box').hidden=true;
+  $('dictate-progress').textContent='Transcribing via Sarvam Dictate…';
+  syncDictateControls();
+  try{
+    const fd=new FormData();
+    fd.append('audio',dictateBlob,dictateBlob.name||'note.webm');
+    fd.append('language_code',$('dictate-language').value);
+    fd.append('mode',$('dictate-mode').value);
+    const r=await api('/api/operator/dictate',{method:'POST',body:fd});
+    let d={};try{d=await r.json()}catch{}
+    if(!r.ok)throw new Error(d.detail||'Dictation failed.');
+    dictateModelUsed=d.model||'dictate-v1';
+    $('dictate-draft').value=d.text||d.transcript||'';
+    const rawBox=$('dictate-raw-box');rawBox.replaceChildren();
+    const line1=document.createElement('div');
+    const b1=document.createElement('strong');b1.textContent='Raw transcript: ';
+    line1.append(b1,document.createTextNode(d.transcript||'(empty — silence or background noise)'));
+    rawBox.appendChild(line1);
+    if(Array.isArray(d.corrections)&&d.corrections.length){
+      const line2=document.createElement('div');line2.style.marginTop='4px';
+      const b2=document.createElement('strong');b2.textContent='Vocabulary adjustments: ';
+      line2.append(b2,document.createTextNode(d.corrections.map(c=>c.heard+' → '+c.wrote).join(', ')));
+      rawBox.appendChild(line2);
+    }
+    if(d.degraded){
+      const line3=document.createElement('div');line3.style.marginTop='4px';line3.style.color='#8C5B0A';
+      line3.textContent='Note: finishing step degraded ('+d.degraded+') — raw transcript returned.';
+      rawBox.appendChild(line3);
+    }
+    rawBox.hidden=false;
+    $('dictate-progress').textContent='Ready to review/edit · audio not stored · '+dictateModelUsed;
+  }catch(e){
+    setDictateError(e.message||'Dictation failed. No permit data was changed.');
+    $('dictate-progress').textContent='';
+  }finally{
+    dictateBusy=false;
+    syncDictateControls();
+  }
+}
+function discardDictateDraft(){
+  stopDictateRecording(true);
+  dictateBlob=null;dictateModelUsed='';
+  const fi=$('dictate-file');if(fi)fi.value='';
+  $('dictate-draft').value='';
+  $('dictate-raw-box').hidden=true;$('dictate-raw-box').replaceChildren();
+  $('dictate-progress').textContent='';$('dictate-save-msg').textContent='';
+  if(dictateConfig.enabled)setDictateError('');
+  syncDictateControls();
+}
+async function saveDictateNote(){
+  const text=$('dictate-draft').value.trim();
+  if(!text){setDictateError('Enter or dictate a shift note before saving.');return}
+  setDictateError('');$('dictate-save-msg').textContent='';
+  const btn=$('dictate-save-btn');btn.disabled=true;
+  try{
+    const r=await api('/api/operator/dictate/notes',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        note_text:text,
+        language_code:$('dictate-language').value,
+        source_model:dictateModelUsed||'manual-edit',
+      }),
+    });
+    let d={};try{d=await r.json()}catch{}
+    if(!r.ok)throw new Error(d.detail||'Could not save shift note.');
+    $('dictate-save-msg').textContent='Saved note #'+d.id+' (append-only).';
+    $('dictate-draft').value='';dictateBlob=null;dictateModelUsed='';
+    const fi=$('dictate-file');if(fi)fi.value='';
+    $('dictate-raw-box').hidden=true;$('dictate-raw-box').replaceChildren();
+    $('dictate-progress').textContent='';
+    await loadDictateNotes();
+  }catch(e){
+    setDictateError(e.message||'Could not save shift note.');
+  }finally{btn.disabled=false;syncDictateControls()}
+}
+async function loadDictateNotes(){
+  const root=$('dictate-notes-list');if(!root)return;
+  try{
+    const d=await getJson('/api/operator/dictate/notes?limit=50');
+    const items=Array.isArray(d.items)?d.items:[];
+    root.replaceChildren();
+    if(!items.length){
+      const empty=document.createElement('div');empty.className='audit-empty';
+      empty.textContent='No shift notes saved yet.';root.appendChild(empty);return;
+    }
+    for(const n of items){
+      const card=document.createElement('div');card.className='dictate-note-card';
+      const meta=document.createElement('div');meta.className='dictate-note-meta';
+      meta.textContent='#'+n.id+' · '+(n.author_name||'Operator')+' · '+n.language_code+' · '+(n.source_model||'manual-edit')+' · '+dateText(n.created_at);
+      const body=document.createElement('div');body.className='dictate-note-body';
+      body.textContent=n.note_text||'';
+      card.append(meta,body);root.appendChild(card);
+    }
+  }catch(e){
+    root.replaceChildren();
+    const err=document.createElement('div');err.className='audit-empty';err.textContent=e.message||'Could not load shift notes.';
+    root.appendChild(err);
+  }
+}
+registerSessionCleanup(()=>{if(dashboardPoll){clearInterval(dashboardPoll);dashboardPoll=null}stopDocAiTimer();stopDictateRecording(true);closePinModal();closeMoreSheet(false)});
 let auditSearchTimer=null;
 $('permit-search').addEventListener('input',renderPermitTable);
 $('permit-state').addEventListener('change',renderPermitTable);

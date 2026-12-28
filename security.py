@@ -90,6 +90,8 @@ def _rate_bucket(path):
         return ("translation", "RATE_TRANSLATE_PER_MIN", 10)
     if path == "/api/operator/document-check":
         return ("document_ai", "RATE_DOCUMENT_PER_MIN", 10)
+    if path == "/api/operator/dictate":
+        return ("dictate", "RATE_DICTATE_PER_MIN", 10)
     if path in {
         "/api/operator/reports/permits.csv",
         "/api/operator/reports/audit.csv",
@@ -150,6 +152,21 @@ def log_document_ai_error(stage, error):
     allowed = {
         "DISABLED", "NOT_CONFIGURED", "QUOTA_EXHAUSTED",
         "PROVIDER_ERROR", "TIMEOUT", "JOB_REJECTED", "INVALID_RESPONSE",
+    }
+    code = getattr(error, "code", "PROVIDER_ERROR")
+    if not isinstance(code, str) or code not in allowed:
+        code = "PROVIDER_ERROR"
+    cause = error.__cause__
+    error_type = type(cause).__name__ if cause is not None else type(error).__name__
+    log.error("%s failed [%s] (%s)", stage, code, error_type)
+
+
+def log_dictate_error(stage, error):
+    """Log only allowlisted Dictate error code and exception type; never log audio or text."""
+    allowed = {
+        "DISABLED", "NOT_CONFIGURED", "QUOTA_EXHAUSTED",
+        "RATE_LIMITED", "INVALID_AUDIO", "PROVIDER_ERROR",
+        "TIMEOUT", "INVALID_RESPONSE",
     }
     code = getattr(error, "code", "PROVIDER_ERROR")
     if not isinstance(code, str) or code not in allowed:
@@ -252,6 +269,8 @@ class Guard:
             limit = setting("MAX_AUDIO_BYTES", 1_000_000) + 10_000
         elif path == "/api/operator/document-check":
             limit = setting("MAX_DOCUMENT_BYTES", 5_000_000) + 64_000
+        elif path == "/api/operator/dictate":
+            limit = setting("MAX_DICTATE_BYTES", 2_000_000) + 64_000
         else:
             limit = 10_000
         declared = raw_headers.get("content-length")

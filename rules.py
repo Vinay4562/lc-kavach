@@ -18,9 +18,9 @@ NUMBERS = {
 NEGATIONS = {
     "not", "no", "never", "cannot", "can't", "dont", "don't", "isnt", "isn't", "ain't",
     "కాదు", "వద్దు", "వద్దూ", "లేదు", "కాలేదు", "అవ్వలేదు", "లేను",
-    "చేయొద్దు", "చేయవద్దు", "చేయకండి", "ఇవ్వద్దు", "ఇవ్వకండి", "ఇవ్వదు", "కావొద్దు",
+    "చేయొద్దు", "చేయవద్దు", "చేయకండి", "ఇవ్వద్దు", "ఇవ్వకండి", "ఇవ్వదు", "కావొద్దు", "తీసుకోవద్దు", "తీసుకోకండి",
     "vaddu", "vaddhu", "kadu", "kaadu", "ledu", "kaaledu", "kaledu", "avvaledu", "avvadu",
-    "cheyoddu", "ivvadu", "cheyakandi", "ivvakandi",
+    "cheyoddu", "ivvadu", "cheyakandi", "ivvakandi", "teesukovaddu",
     "नहीं", "नही", "मत", "ना", "nahi", "nahin", "nhi", "mat",
 }
 QUESTION_WORDS = {
@@ -217,11 +217,23 @@ _NEW_REQ_TARGETS = {
 _NEW_REQ_ASK_WORDS = {
     "pettoccha", "pettocha", "pettavacha", "pettokovacha", "cheyacha", "cheyoccha", "cheyavacha",
     "adagacha", "adagoccha", "adagavacha", "pettugalana",
+    "teesukovacha", "teesukovaccha", "teeskovaacha", "teeskovacha", "theesukovacha", "theesukovaccha",
+    "teeyacha", "teeyoccha", "teeyavacha",
     "పెట్టొచ్చా", "పెట్టవచ్చా", "పెట్టుకోవచ్చా", "చేయొచ్చా", "చేయవచ్చా", "అడగొచ్చా", "అడగవచ్చా", "తీయొచ్చా", "పెట్టగలనా",
+    "తీసుకోవచ్చా", "తీసుకొవచ్చా", "తీసుకోగలనా",
     "can", "may", "could", "allowed", "possible", "raise",
     "milega", "milegi", "मिलेगा", "मिलेगी",
     "sakta", "sakti", "sakte", "सकता", "सकती", "सकते",
 }
+_NEW_REQ_TAKE_ASK_WORDS = {
+    "teesukovacha", "teesukovaccha", "teeskovaacha", "teeskovacha", "theesukovacha", "theesukovaccha",
+    "teeyacha", "teeyoccha", "teeyavacha",
+    "తీసుకోవచ్చా", "తీసుకొవచ్చా", "తీయొచ్చా", "తీసుకోగలనా",
+}
+_NEW_REQ_EN_TAKE_VERBS = {"take", "get", "request"}
+_NEW_REQ_EN_MODALS = {"can", "may", "could"}
+_NEW_REQ_HI_TAKE_VERBS = {"le", "ले"}
+_NEW_REQ_HI_MODALS = {"sakta", "sakti", "sakte", "सकता", "सकती", "सकते"}
 _NEW_REQ_BARE_PHRASES = (
     ("another", "permit"),
     ("another", "lc"),
@@ -300,13 +312,20 @@ def classify_status_query(heard, state="IDLE", crew_names=None):
         (w & _STATUS_RETURN_POLICY_RUNNING) or (w & _STATUS_RETURN_POLICY_ASK)
     ):
         return "return_policy"
-    # 2. Can I raise a new LC / another permit? (Read-only guidance; never creates a permit.)
+    # 2. Can I raise / take a new LC or another permit? (Read-only guidance; never creates a permit.)
     if (w & _NEW_REQ_NEW_WORDS) and (w & _NEW_REQ_TARGETS) and (w & _NEW_REQ_ASK_WORDS):
         return "new_request_policy"
-    if any(_contains_seq(token_list, p) for p in _NEW_REQ_BARE_PHRASES) and not (
-        w & {"kavali", "కావాలి", "chahiye", "चाहिए"}
-    ):
-        return "new_request_policy"
+    if not (w & {"kavali", "కావాలి", "chahiye", "चाहिए"}):
+        if (w & _NEW_REQ_TARGETS) and (w & _NEW_REQ_TAKE_ASK_WORDS):
+            return "new_request_policy"
+        if (w & _NEW_REQ_TARGETS) and (w & _NEW_REQ_HI_TAKE_VERBS) and (w & _NEW_REQ_HI_MODALS):
+            return "new_request_policy"
+        if (w & _NEW_REQ_TARGETS) and (w & _NEW_REQ_EN_TAKE_VERBS) and (w & _NEW_REQ_EN_MODALS) and (
+            ("?" in (heard or "")) or ("i" in w) or ("we" in w) or ("now" in w)
+        ):
+            return "new_request_policy"
+        if any(_contains_seq(token_list, p) for p in _NEW_REQ_BARE_PHRASES):
+            return "new_request_policy"
     # 2b. Feeder status / permit-on-feeder / line-charge questions (never mutates state).
     # Imperative close/return commands (e.g. 'Feeder 2 pole 5 बंद करो') must NOT match.
     has_feeder_ref = bool((w & _FEEDER_LABEL_WORDS) or (w & _FEEDER_NAME_WORDS) or any(t.startswith(("फी", "फि")) for t in token_list))

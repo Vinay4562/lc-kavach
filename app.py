@@ -17,7 +17,7 @@ import prism_check
 import rules
 import personality
 from auth import AuthError, AuthStore
-from security import Guard, RateLimiter, is_https_request, log_document_ai_error, log_operator_summary_error, log_provider_error, setting, wav_problem
+from security import Guard, RateLimiter, is_https_request, log_dictate_error, log_document_ai_error, log_operator_summary_error, log_provider_error, setting, wav_problem
 
 SESSION_COOKIE = "lc_session"
 CSRF_COOKIE = "lc_csrf"
@@ -509,9 +509,127 @@ def generate_operator_ai_summary(token: str = Depends(require("operator"))):
             "electrical_safety_assessment": False}
 
 
-# Mayura translation is operator-only, advisory text assistance. It never touches permit state.
+# Mayura translation, Document AI cross-check, and Sarvam Dictate shift notes
+# are operator-only advisory tools. None of them touch LC permit state.
+import dictate_notes
 import translation
 import document_ai
+
+
+class DictateNoteRequest(BaseModel):
+    note_text: str = Field(min_length=1, max_length=dictate_notes.MAX_NOTE_CHARS)
+    language_code: str = Field(default="en-IN", max_length=16)
+    permit_id: int | None = Field(default=None, ge=1)
+    source_model: str | None = Field(default=None, max_length=64)
+
+
+@app.get("/api/operator/dictate/config")
+def operator_dictate_config(token: str = Depends(require("operator"))):
+    return {
+        "enabled": dictate_notes.is_enabled(),
+        "model": dictate_notes.pinned_model() or dictate_notes.MODEL_LABEL,
+        "endpoint": dictate_notes.ENDPOINT,
+        "max_bytes": dictate_notes.max_bytes(),
+        "max_seconds": dictate_notes.MAX_SECONDS,
+        "max_note_chars": dictate_notes.MAX_NOTE_CHARS,
+        "languages": dictate_notes.SUPPORTED_LANGUAGES,
+        "modes": dictate_notes.SUPPORTED_MODES,
+        "accepted_types": sorted(dictate_notes.ALLOWED_EXTENSIONS),
+        "vocabulary_terms": dictate_notes.vocabulary_summary(),
+        "scope": "SYNTHETIC_DEMO_ONLY",
+    }
+
+
+@app.post("/api/operator/dictate")
+def operator_dictate(
+    audio: UploadFile = File(...),
+    language_code: str = Form("en-IN"),
+    mode: str = Form("codemix"),
+    token: str = Depends(require("operator")),
+):
+    if not dictate_notes.is_enabled():
+        try:
+            audio.file.close()
+        except Exception:
+            pass
+        raise HTTPException(503, "Sarvam Dictate is disabled by server configuration.")
+    if not limiter.allow(("operator_dictate", token), setting("RATE_DICTATE_PER_MIN", 10)):
+        try:
+            audio.file.close()
+        except Exception:
+            pass
+        raise HTTPException(429, "Too many dictation requests. Wait a minute.")
+    if language_code not in dictate_notes.SUPPORTED_LANGUAGES:
+        try:
+            audio.file.close()
+        except Exception:
+            pass
+        raise HTTPException(422, "Unsupported dictation language.")
+    if mode not in dictate_notes.SUPPORTED_MODES:
+        try:
+            audio.file.close()
+        except Exception:
+            pass
+        raise HTTPException(422, "Unsupported dictation mode.")
+
+    limit = dictate_notes.max_bytes()
+    try:
+        data = audio.file.read(limit + 1)
+    finally:
+        try:
+            audio.file.close()
+        except Exception:
+            pass
+
+    try:
+        meta = dictate_notes.validate_audio_upload(
+            data, audio.filename, audio.content_type, size_limit=limit
+        )
+    except dictate_notes.DictateValidationError as exc:
+        raise HTTPException(exc.status, str(exc)) from None
+
+    try:
+        result = dictate_notes.transcribe_shift_note(
+            data,
+            meta["canonical_filename"],
+            meta["media_type"],
+            language_code=language_code,
+            mode=mode,
+            timeout=dictate_notes.timeout_seconds(),
+        )
+    except dictate_notes.DictateUnavailable as exc:
+        log_dictate_error("dictate", exc)
+        raise HTTPException(exc.status, str(exc)) from None
+
+    # Audit category and metadata only — never store audio, transcript, or dictated text in events.
+    audit_detail = (
+        f"provider={result['model']}; lang={language_code}; mode={mode}; "
+        f"degraded={result['degraded'] or 'none'}; audio=not_stored; content=not_stored"
+    )
+    store.operator_event_as(token, "dictate_transcribed", detail=audit_detail)
+    return result
+
+
+@app.get("/api/operator/dictate/notes")
+def operator_dictate_notes_list(
+    limit: int = Query(default=50, ge=1, le=200),
+    token: str = Depends(require("operator")),
+):
+    return {"items": store.list_operator_notes_as(token, limit), "append_only": True}
+
+
+@app.post("/api/operator/dictate/notes", status_code=201)
+def operator_dictate_notes_save(
+    payload: DictateNoteRequest,
+    token: str = Depends(require("operator")),
+):
+    return store.add_operator_note_as(
+        token,
+        note_text=payload.note_text,
+        language_code=payload.language_code,
+        permit_id=payload.permit_id,
+        source_model=payload.source_model,
+    )
 
 
 def _latest_permit_for_doc_check(db):

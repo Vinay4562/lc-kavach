@@ -55,6 +55,24 @@ class AuthStore(Store):
             """)
             db.execute("CREATE INDEX IF NOT EXISTS notifications_user_created "
                        "ON notifications(user_id, created_at DESC, id DESC)")
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS operator_notes(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    author_id INTEGER NOT NULL REFERENCES users(id),
+                    author_name TEXT NOT NULL,
+                    permit_id INTEGER REFERENCES permits(id),
+                    language_code TEXT NOT NULL,
+                    note_text TEXT NOT NULL,
+                    source_model TEXT,
+                    created_at TEXT NOT NULL
+                )
+            """)
+            db.execute("CREATE TRIGGER IF NOT EXISTS operator_notes_no_update "
+                       "BEFORE UPDATE ON operator_notes "
+                       "BEGIN SELECT RAISE(ABORT, 'operator notes are append-only'); END")
+            db.execute("CREATE TRIGGER IF NOT EXISTS operator_notes_no_delete "
+                       "BEFORE DELETE ON operator_notes "
+                       "BEGIN SELECT RAISE(ABORT, 'operator notes are append-only'); END")
             user_columns = {row[1] for row in db.execute("PRAGMA table_info(users)")}
             if "active" not in user_columns:
                 db.execute("ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1")
@@ -378,16 +396,92 @@ class AuthStore(Store):
 
     def operator_event_as(self, token, action, detail=None):
         """Write a fixed operator audit event without storing user-supplied text or document content."""
-        allowed = {"mayura_translation_completed", "document_ai_check_completed"}
+        allowed = {
+            "mayura_translation_completed",
+            "document_ai_check_completed",
+            "dictate_transcribed",
+            "dictate_note_saved",
+        }
         if action not in allowed:
             raise AuthError(422, "Unsupported operator audit event.")
-        safe_detail = (
-            str(detail)[:300]
-            if (action == "document_ai_check_completed" and detail)
-            else "provider=mayura:v1; content=not_stored"
-        )
+        if action in {"document_ai_check_completed", "dictate_transcribed", "dictate_note_saved"} and detail:
+            safe_detail = str(detail)[:300]
+        elif action == "dictate_transcribed":
+            safe_detail = "provider=dictate-v1; audio=not_stored; content=not_stored"
+        elif action == "dictate_note_saved":
+            safe_detail = "provider=dictate-v1; content=not_stored"
+        else:
+            safe_detail = "provider=mayura:v1; content=not_stored"
         def work(db, uid, actor, role):
             self._log_admin_detail(db, actor, uid, action, safe_detail)
+        return self._run(token, ("operator",), work)
+
+    def add_operator_note_as(self, token, note_text, language_code="en-IN", permit_id=None, source_model=None):
+        """Append an advisory operator shift note without touching permit state or auditing content."""
+        cleaned = note_text.strip() if isinstance(note_text, str) else ""
+        if not cleaned or "\x00" in note_text:
+            raise AuthError(422, "Enter non-empty note text without null characters.")
+        if len(cleaned) > 2000:
+            raise AuthError(422, "Shift note must be 2000 characters or fewer.")
+        lang = str(language_code or "en-IN").strip()[:16]
+        if lang not in {"auto", "en-IN", "te-IN", "hi-IN"}:
+            raise AuthError(422, "Unsupported note language.")
+        safe_model = str(source_model).strip()[:64] if isinstance(source_model, str) and source_model.strip() else "manual-edit"
+
+        def work(db, uid, actor, role):
+            linked_pid = None
+            if permit_id is not None:
+                row = db.execute("SELECT id FROM permits WHERE id=?", (int(permit_id),)).fetchone()
+                if not row:
+                    raise AuthError(404, "Referenced permit not found.")
+                linked_pid = row[0]
+            stamp = utcnow().isoformat()
+            cur = db.execute(
+                "INSERT INTO operator_notes(author_id, author_name, permit_id, language_code, note_text, source_model, created_at) "
+                "VALUES(?,?,?,?,?,?,?)",
+                (uid, actor, linked_pid, lang, cleaned, safe_model, stamp),
+            )
+            # Audit category only — never write note text to the audit log.
+            self._log_admin_detail(
+                db, actor, uid, "dictate_note_saved",
+                f"note_id={cur.lastrowid}; lang={lang}; model={safe_model}; content=not_stored",
+            )
+            return {
+                "id": cur.lastrowid,
+                "author_name": actor,
+                "permit_id": linked_pid,
+                "language_code": lang,
+                "note_text": cleaned,
+                "source_model": safe_model,
+                "created_at": stamp,
+                "append_only": True,
+            }
+
+        return self._run(token, ("operator",), work)
+
+    def list_operator_notes_as(self, token, limit=50):
+        """Read latest append-only advisory operator shift notes (operator-only)."""
+        safe_limit = max(1, min(int(limit), 200))
+
+        def work(db, uid, actor, role):
+            rows = db.execute(
+                "SELECT id, author_name, permit_id, language_code, note_text, source_model, created_at "
+                "FROM operator_notes ORDER BY id DESC LIMIT ?",
+                (safe_limit,),
+            ).fetchall()
+            return [
+                {
+                    "id": r[0],
+                    "author_name": r[1],
+                    "permit_id": r[2],
+                    "language_code": r[3],
+                    "note_text": r[4],
+                    "source_model": r[5],
+                    "created_at": r[6],
+                }
+                for r in rows
+            ]
+
         return self._run(token, ("operator",), work)
 
     def _log(self, db, actor, actor_id, action):

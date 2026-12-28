@@ -5,25 +5,26 @@
 ## Hackathon demo — start here
 
 - **Live demo:** [https://lc-kavach-demo.onrender.com](https://lc-kavach-demo.onrender.com)
-- **Demo video:** [Watch the LC Kavach Sarvam voice demo on YouTube](https://youtu.be/Hg6E7qJm-pw?si=V2sBla6sBfc3jxxP)
+- **Demo video:** [Watch the LC Kavach live demo on YouTube](https://youtu.be/kcvsRS0Ai_Q)
 
 **Cold-start note:** The live demo is hosted on Render's free instance. After a period of inactivity, the service may spin down. The first visit may take about one minute while the instance wakes up. If the page does not load immediately, wait and refresh.
 
 **Demo access:** Demo accounts use synthetic hackathon-only data. When `LC_SHOW_DEMO_PINS=on` is enabled in the demo deployment (default `off` in code; turn off after the hackathon), the sign-in pages display a compact **"Hackathon demo — synthetic data only"** card listing the current demo PINs with one-tap form-fill buttons. Actual PIN values are intentionally not published in this README.
 
-**Sarvam products integrated (7 active products):**
+**Sarvam products integrated (8 products: 7 live-verified, 1 flag-gated pending live verification):**
 
 | # | Sarvam product | Role in LC Kavach | Model / endpoint | Where used |
 | --- | --- | --- | --- | --- |
 | 1 | **Saaras v4** | Speech-to-text for Telugu, Hindi, English & code-mixed speech | `saaras:v4` (`mode=codemix`) | `app.py` (`/voice`) |
-| 2 | **Bulbul v4 Flash** | Text-to-speech replies for Telugu, Hindi & English (`en-IN`, live audio check pending) | `bulbul:v4-flash` | `app.py` (`/voice`) |
+| 2 | **Bulbul v4 Flash** | Text-to-speech replies for Telugu, Hindi & English (`en-IN`, live-verified) | `bulbul:v4-flash` | `app.py` (`/voice`) |
 | 3 | **Sarvam-105B** | Structured LC request extraction (advisory) + optional operator AI summary (disabled by default) | `sarvam-105b` | `extraction.py`, `operator_summary.py`, `check_sarvam.py` |
 | 4 | **Token Factory** | India-hosted inference platform serving Sarvam-105B and Sarvam Prism (same `SARVAM_API_KEY` and credits) | `POST /v2/chat/completions`, `POST /v2/systemone` | `extraction.py`, `operator_summary.py`, `prism_check.py`, `check_sarvam.py` |
 | 5 | **Mayura v1** | Operator-only advisory manual text translation (disabled by default) | `mayura:v1` (`POST /translate`) | `translation.py`, `app.py` (`/api/operator/translate`) |
 | 6 | **Document AI** | Operator-only advisory synthetic permit-form cross-check (disabled by default) | `sarvam-vision-v1` (`/doc-ai/v1/job/*`) | `document_ai.py`, `app.py` (`/api/operator/document-check`) |
 | 7 | **Sarvam Prism** | Advisory ambiguity/negation second-check (`LC_PRISM_ENABLED=off` by default in code; enabled by owner on Render for demo; can only block, never approve) | `sarvam-prism` via Token Factory Decisions API (`POST /v2/systemone`) | `prism_check.py`, `app.py` (`/voice`) |
+| 8 | **Sarvam Dictate** | Operator-only advisory shift-log voice notes (`LC_DICTATE_ENABLED=off` default; **pending live verification**; audio in memory only, never changes permit state) | `dictate-v1` (`POST /v2/dictate`) | `dictate_notes.py`, `app.py` (`/api/operator/dictate`) |
 
-Hindi voice and Mayura translation have both been manually tested live by the project owner and confirmed working. Document AI live verification with generated English synthetic 1-page PDFs completed on 26 December 2026: the matching sample returned `MATCH` at 92%–98% confidence, and the mismatched sample via the operator browser UI returned `BLOCKED` in about 7 seconds with permit state unchanged and audit `content=not_stored`. Scanned photos, handwriting, multi-page PDFs, and Telugu/Hindi/code-mixed documents have not yet been live-tested. Sarvam Prism live verification by the project owner (27 December 2026, `LC_PRISM_ENABLED=on` locally and on Render) passed 4 synthetic voice cases: clear Telugu (`"Feeder 2 pole 5 ki LC kavali"`) completed read-back, approval, and return; Telugu negation (`"Feeder 2 pole 5 ki LC vaddu"`) was blocked (`IDLE`, `"Negation / Cancelled — No permit created"`); ambiguous `"LC kavali"` was blocked (`IDLE`, `"Missing or Ambiguous Feeder/Pole"`); and Hindi negation (`"Feeder 2 pole 5 ke liye LC nahi chahiye"`) was blocked (`IDLE`, negation/cancelled message in Hindi). Audit records store only verdict and coarse probability bands (`content=not_stored`).
+Hindi voice, English (`en-IN`) voice (synthesized voice input fed live to Render during the 28 December 2026 demo video capture: `saaras:v4` + `bulbul:v4-flash` `simran_en_customer`), and Mayura translation have all been live-verified. Document AI live verification with generated English synthetic 1-page PDFs completed on 26 December 2026: the matching sample returned `MATCH` at 92%–98% confidence, and the mismatched sample via the operator browser UI returned `BLOCKED` in about 7 seconds with permit state unchanged and audit `content=not_stored`. Scanned photos, handwriting, multi-page PDFs, and Telugu/Hindi/code-mixed documents have not yet been live-tested. Sarvam Prism live verification by the project owner (27 December 2026, `LC_PRISM_ENABLED=on` locally and on Render) passed 4 synthetic voice cases: clear Telugu (`"Feeder 2 pole 5 ki LC kavali"`) completed read-back, approval, and return; Telugu negation (`"Feeder 2 pole 5 ki LC vaddu"`) was blocked (`IDLE`, `"Negation / Cancelled — No permit created"`); ambiguous `"LC kavali"` was blocked (`IDLE`, `"Missing or Ambiguous Feeder/Pole"`); and Hindi negation (`"Feeder 2 pole 5 ke liye LC nahi chahiye"`) was blocked (`IDLE`, negation/cancelled message in Hindi). Audit records store only verdict and coarse probability bands (`content=not_stored`). Sarvam Dictate (product #8) is implemented and covered by mocked tests only — live verification is pending after enabling `LC_DICTATE_ENABLED=on` on Render.
 
 > **Safety notice:** LC Kavach is a hackathon/research prototype using synthetic feeder, pole and crew data. It is not an electrical safety system and must not replace approved utility procedures. It does not connect to SCADA or utility infrastructure and cannot switch, isolate, test, earth, energize or certify any equipment as safe.
 
@@ -116,6 +117,7 @@ Questions, negations, silence and unclear speech must not be treated as positive
 | Operator workflow summary | Sarvam-105B via Token Factory Chat Completions V2 (`POST /v2/chat/completions`), advisory-only and disabled by default |
 | Operator text translation | Sarvam Mayura v1, advisory-only and disabled by default |
 | Operator document cross-check | Sarvam Document AI (`sarvam-vision-v1`), advisory-only and disabled by default |
+| Operator voice notes (shift log) | Sarvam Dictate (`POST /v2/dictate`, `dictate-v1`), advisory-only, flag-gated (`LC_DICTATE_ENABLED=off`), pending live verification |
 | Text-to-speech | Sarvam Bulbul v4 Flash (Telugu, Hindi, and English `en-IN` voices) |
 | Browser UI | HTML, CSS and JavaScript under `static/` |
 | Tests | pytest, FastAPI TestClient and mocked provider tests |
@@ -125,11 +127,12 @@ Questions, negations, silence and unclear speech must not be treated as positive
 The current defaults documented and exercised by the project are:
 
 - **Speech-to-text:** `saaras:v4`, `mode=codemix`, with `language_code=te-IN`, `hi-IN`, or `en-IN` selected for Telugu, Hindi, or English (India) input.
-- **Text-to-speech:** `bulbul:v4-flash`, with `language_code=te-IN`, `hi-IN`, or `en-IN`. The documented Telugu speaker default is `kavitha_te_conversation`; Hindi is `aparna_hi_customer`; English (`en-IN`) is `simran_en_customer` (mocked-tested; live audio check pending).
+- **Text-to-speech:** `bulbul:v4-flash`, with `language_code=te-IN`, `hi-IN`, or `en-IN`. The documented Telugu speaker default is `kavitha_te_conversation`; Hindi is `aparna_hi_customer`; English (`en-IN`) is `simran_en_customer` (live-verified on Render via synthesized voice input on 28 December 2026; human-mic accent/noise testing pending).
 - **Structured extraction & operator AI summary:** `sarvam-105b` served through **Sarvam Token Factory** Chat Completions V2 (`POST /v2/chat/completions`, SDK `client.chat.completions_v2`). Uses the same `SARVAM_API_KEY` and credits; no separate Token Factory key is needed.
 - **Sarvam Prism advisory ambiguity/negation check:** `sarvam-prism` via Token Factory Decisions API (`POST /v2/systemone`, SDK `client.decisions.create`). Flag-gated with `LC_PRISM_ENABLED=off` by default in code (enabled by the owner on Render for the demo); can only block, never approve/confirm/return.
 - **Translation:** `mayura:v1` through the Sarvam text-translation API, exposed in the authenticated operator dashboard as an advisory translation tool.
 - **Document AI cross-check:** `sarvam-vision-v1` through `client.doc_ai.extract` (`/doc-ai/v1/`), exposed in the operator dashboard **Document AI** tab as an advisory-only cross-check against the active/pending synthetic permit (`LC_DOCUMENT_AI_ENABLED=off` by default).
+- **Dictate shift-log voice notes:** `POST /v2/dictate` through `client.dictate.transcribe` (`dictate-v1`), exposed in the operator dashboard **Dictate notes** tab (and mobile **More** drawer) for advisory, editable, append-only shift notes with substation domain vocabulary (`LC_DICTATE_ENABLED=off` by default; pending live verification). Audio is processed strictly in memory and never stored; notes never modify LC permit state.
 
 The Sarvam API key is read server-side from `SARVAM_API_KEY`. Never put it in browser code, commit it, paste it into an issue, or share it in screenshots. Live provider calls use API credits.
 
@@ -148,6 +151,7 @@ lc-kavach/
 ├── prism_check.py         # Sarvam Prism advisory ambiguity/negation check (LC_PRISM_ENABLED=off default in code; enabled on Render demo)
 ├── translation.py         # Mayura advisory translation wrapper
 ├── document_ai.py         # Sarvam Document AI (sarvam-vision-v1) advisory cross-check
+├── dictate_notes.py       # Sarvam Dictate (POST /v2/dictate) operator-only advisory shift-log notes
 ├── store.py               # SQLite persistence and audit events
 ├── security.py            # Security helpers
 ├── reporting.py           # Operator reporting projections and exports
@@ -288,6 +292,11 @@ Optional settings documented by the application include:
 | `PRISM_THRESHOLD` | Probability cutoff (`0.5`–`0.99`) for blocking ambiguous/negation utterances; defaults to `0.7` |
 | `PRISM_TIMEOUT_SECONDS` | Per-request timeout for Prism Decisions API calls (`2`–`30` s); defaults to `8` |
 | `RATE_PRISM_PER_MIN` | Prism check rate limit per session token; defaults to `20` |
+| `LC_DICTATE_ENABLED` | Set to `on` to enable operator-only Sarvam Dictate (`POST /v2/dictate`) shift-log voice notes; defaults to `off` (pending live verification) |
+| `RATE_DICTATE_PER_MIN` | Dictate transcription requests per minute per client IP/session token; defaults to `10` |
+| `MAX_DICTATE_BYTES` | Maximum uploaded/recorded Dictate audio clip size in bytes; defaults to `2000000` (2 MB; Sarvam API supports up to 10 MB / 30 s) |
+| `DICTATE_TIMEOUT_SECONDS` | Per-request timeout for Sarvam Dictate clip calls (`5`–`45` s); defaults to `20` |
+| `DICTATE_MODEL` | Optional dated Dictate snapshot override (e.g. `dictate-v1-2026-11-05`); leave unset for default |
 
 Do not assume an unset optional variable has a particular value; inspect the application defaults before changing deployment configuration.
 
@@ -334,7 +343,7 @@ Run the complete suite:
 python -m pytest -v
 ```
 
-A Windows run (Python 3.13.5, `.venv`) on **27 December 2026** completed with **`540 passed, 0 failed, 0 skipped, 1 warning`** (`455` existing + `85` new status-query/`en-IN` tests; the single warning is a pre-existing `StarletteDeprecationWarning` for `httpx`/`httpx2`). This is a recorded run, not a guarantee for every machine or later revision. Always rerun the suite after changing code.
+A Windows run (Python 3.13.5, `.venv`) on **28 December 2026** completed with **`748 passed, 0 failed, 0 skipped, 1 warning`** (including `test_dictate_and_fixes.py` for Sarvam Dictate, `teesukovacha` policy questions, and stale banner clearing; the single warning is a pre-existing `StarletteDeprecationWarning` for `httpx`/`httpx2`). This is a recorded run, not a guarantee for every machine or later revision. Always rerun the suite after changing code.
 
 Useful focused commands:
 
@@ -379,7 +388,7 @@ The owner reported **6/6 live cases passed** on 25 December 2026:
 The project owner has manually tested both Telugu and Hindi voice support and confirmed that they work:
 - Saaras v4 speech-to-text is configured for Telugu (`te-IN`), Hindi (`hi-IN`), and English (`en-IN`) in code-mixed mode.
 - Bulbul v4 Flash text-to-speech supports Telugu (`kavitha_te_conversation`), Hindi (`aparna_hi_customer`), and English (`en-IN`, default `simran_en_customer`).
-- **Live verification status by language:** Telugu (`te-IN`) and Hindi (`hi-IN`) voice interactions have been live-tested by the project owner. English (`en-IN`) is fully selectable end-to-end and verified with mocked provider tests, with live English audio verification still pending.
+- **Live verification status by language:** Telugu (`te-IN`) and Hindi (`hi-IN`) voice interactions have been live-tested by the project owner. English (`en-IN`) is selectable end-to-end and **live-verified on Render** (28 December 2026 demo video capture using synthesized `en-IN` voice input — `"Can I start work now?"`, `"LC return."`, `"Ramesh, clear?"`, `"Ramesh clear."`, `"Suresh clear."`, `"Mahesh clear."` — through live `saaras:v4` STT and `bulbul:v4-flash` `simran_en_customer` TTS; human-mic accent/noise testing still pending).
 - All three languages retain the exact same read-back, mismatch handling, operator approval, read-only status-query answers, and individual crew-confirmation gates. Switching language mid-workflow changes reply language only, never permit state.
 
 ### Live Mayura translation check
@@ -453,6 +462,10 @@ Browser sessions use an `HttpOnly; SameSite=Strict` `lc_session` cookie (`Secure
 | GET | `/api/operator/document-ai/config` | Operator | Read Document AI configuration and limits |
 | GET | `/api/operator/document-ai/sample/{kind}` | Operator | Download synthetic matching or mismatched sample PDF |
 | POST | `/api/operator/document-check` | Operator | Advisory cross-check of uploaded synthetic LC form vs latest permit |
+| GET | `/api/operator/dictate/config` | Operator | Read Sarvam Dictate configuration, limits and domain vocabulary |
+| POST | `/api/operator/dictate` | Operator | Advisory in-memory clip dictation (`LC_DICTATE_ENABLED`; pending live verification) |
+| GET | `/api/operator/dictate/notes` | Operator | List append-only saved operator shift notes |
+| POST | `/api/operator/dictate/notes` | Operator | Append an edited shift note (audit records category only, `content=not_stored`) |
 
 See [API details](docs/API.md) and [Phase 11 Authorization Matrix](docs/PHASE_11_AUTHORIZATION_MATRIX.md) for response behavior, limits and error codes.
 
@@ -484,19 +497,20 @@ Known limitations include no HTTPS in the local development setup, in-memory rat
 - Telugu, Hindi and English voice request, read-back and operator approval flow; Hindi voice support manually live-tested and owner-confirmed.
 - Voice waveform/visual feedback (`#audio-visual`, `#waveform`) during listening, processing/elapsed feedback, and microphone lockout during TTS playback (`test_voice_visual.py`).
 - Dedicated centered login screen and premium mobile-first responsive Operator and Lineman/Crew dashboards (`static/index.html`, `static/operator.html`, `static/auth.js`, `test_phase10e_ui.py`), with a fixed desktop operator viewport and contained tab scrolling.
-- Complete Operator Console: Overview, Permit history (with per-permit timelines), Feeder board, Audit log (search, action and date filters), Reports (summary, analytics, operator activity, CSV and PDF exports), Account management (masked PIN reset modal, deactivation safeguards and pre-approval crew assignment), Mayura translation, AI summary, and Document AI.
+- Complete Operator Console: Overview, Permit history (with per-permit timelines), Feeder board, Audit log (search, action and date filters), Reports (summary, analytics, operator activity, CSV and PDF exports), Account management (masked PIN reset modal, deactivation safeguards and pre-approval crew assignment), Mayura translation, AI summary, Document AI, and Dictate notes (flag-gated, pending live verification).
 - Per-user notification persistence, unread badge, mobile bottom-sheet / desktop dropdown UI, and mark-as-read API (`/api/notifications`).
 - Mayura v1 operator-only advisory translation, manually live-tested and owner-confirmed; disabled by default (`LC_MAYURA_ENABLED=off`).
 - Sarvam-105B (via Token Factory Chat Completions V2, `POST /v2/chat/completions`) Operator AI summary with strict JSON schema and deterministic workflow-state classification (`MISMATCH` in human review, `RETURNING` missing confirmations in pending items, false zero-confirmation claims removed); disabled by default (`LC_OPERATOR_AI_SUMMARY_ENABLED=off`). Live synthetic checks passed on 26–27 December 2026.
 - Sarvam Document AI (`sarvam-vision-v1`) operator-only advisory cross-check (`document_ai.py`, `test_document_ai.py`), with synthetic matching/mismatched sample PDFs, `MATCH`/`BLOCKED` verdicts, advisory-only state safety, and `content=not_stored` auditing; disabled by default (`LC_DOCUMENT_AI_ENABLED=off`). Live verification with generated English synthetic 1-page PDFs completed on 26 December 2026 (`MATCH` at 92%–98% confidence; mismatched sample via UI `BLOCKED` in about 7 s, state unchanged). Scanned photos, handwriting, multi-page PDFs, and Telugu/Hindi/code-mixed documents have not yet been live-tested.
 - Individual crew self-confirmation and return workflow.
 - Phase 11 security and reliability hardening (`test_phase11_security.py`, `docs/PHASE_11_*.md`): `HttpOnly; SameSite=Strict` cookies, `X-CSRF-Token` double-submit CSRF, security headers, CSV formula neutralization, PDF escaping, timeouts, and Bandit/Gitleaks reviews.
-- Automated Windows test run (Python 3.13.5, 27 December 2026): **`540 passed, 0 failed, 0 skipped, 1 warning`** (`test_status_queries.py` covers all 6 states × 3 languages, exact owner phrases, crew privacy, and mocked `en-IN` STT/TTS).
+- Automated Windows test run (Python 3.13.5, 28 December 2026): **`748 passed, 0 failed, 0 skipped, 1 warning`** (covers Sarvam Dictate mocked suite, `teesukovacha` / take-LC permission answers, stale banner clearing, status queries, Prism, Document AI, Mayura, security, and UI contracts).
+- Sarvam Dictate (`POST /v2/dictate`, `dictate_notes.py`, `test_dictate_and_fixes.py`) — 8th integrated Sarvam product, operator-only advisory shift-log voice notes (`LC_DICTATE_ENABLED=off` default, **pending live verification**): in-memory audio validation (never persisted), substation domain vocabulary (feeders, crew, LC, earthing, testing, isolation), editable draft with Save/Discard, append-only `operator_notes` SQLite table with update/delete triggers, audit category only (`content=not_stored`), mobile **More** drawer entry, and zero permit-state mutations.
 - Stranger-test voice personality (`personality.py`, `test_personality.py`), informed by first-time usability feedback from **a substation colleague** (27 December 2026): uses **existing models only** (Saaras v4, Sarvam-105B, Bulbul v4 Flash + reviewed deterministic Telugu/Hindi/English templates — zero LLM-generated safety wording, never changes LC state). Includes full/repeat-short identity responses, warm greeting, 6 varied non-repeating LC-only polite refusals with escalation (1–2 full, 3–4 shorter, 5+ firm) and reset on LC action or identity ask, electrical how-to safety redirect, calm abuse/bypass refusal, encouraging read-back / congratulations on approval / well-done on `RETURNED` (with tasteful mute-controlled Web Audio applause & reduced-motion confetti), and varied sorry-with-reason replies for every blocked outcome. Non-LC chatter stores only safe `personality_*` categories (`transcript=None`, `content=not_stored`).
 - Positive-only crew-clear allowlist and Telugu/Hindi script return phrases (`test_crew_clear_negation.py`), ensuring negated or questioned confirmations never count as cleared and Devanagari punctuation (`।`/`॥`) negations fail closed across all states.
 - Sarvam Prism (`sarvam-prism` via Token Factory Decisions API `POST /v2/systemone`, `prism_check.py`, `test_prism_check.py`) advisory ambiguity/negation second-check; `LC_PRISM_ENABLED=off` by default in code and enabled by owner on Render for demo. Can only block (never approve/confirm/return); deterministic rules remain authoritative; audit logs verdict and coarse probability bands (`content=not_stored`). Live-verified by the project owner on 27 December 2026 on 4 synthetic voice cases (clear Telugu issued/returned; Telugu negation, ambiguous `"LC kavali"`, and Hindi negation blocked with accurate reasons, state `IDLE`).
-- Read-only status-query & return-policy answers (`classify_status_query` in `rules.py`, `personality.status_answer` / `return_policy_answer` / `new_request_policy_answer` / `feeder_status_answer`, `test_status_queries.py`, `test_new_request_policy.py`, `test_compact_banners_and_feeder_query.py`): Telugu, Hindi, English, and Saaras code-mix questions (including `"LCI return అయిందా?"`, `"నేను ఇప్పుడు work చేసుకోవచ్చా? LC request approve అయిందా?"`, `"work నడుస్తున్నప్పుడు LC return చేయొచ్చా?"`, `"ఇప్పుడు నేను కొత్త LC request పెట్టొచ్చా?"`, `"ఇప్పుడు feeder 2 status ఏంటి?"`, and `"line charge unda?"`) answer from authoritative permit/synthetic-feeder data without mutating state or counting as small-talk refusals; `"can I work"` answers YES **only** in `ACTIVE` and NO in every other state; `"line charge"` questions explicitly state that workflow records do not prove actual line charge; unknown feeder numbers apologize and list available synthetic feeders; pending crew names are shown to lineman/operator only (never leaked to crew accounts); crew confirmation questions and negations still fail closed. English (`en-IN`) is now selectable alongside Telugu and Hindi in `#voice-language` (persisted per user in `localStorage`, default speaker `simran_en_customer`; live English audio check pending).
-- Compact UI message hierarchy (`static/index.html`, `static/operator.html`): one slim expandable top summary bar (`<= ~60` chars, state chip, chevron, `aria-expanded`, auto-collapse after TTS or `8s`, persistent for `ACTIVE`/`RETURNING`, dismissible for `RETURNED`/`IDLE`/terminal) + one unified slim blocked/status bar (zero reply duplication) + one Heard/Reply detail card below the mic + private per-user **Alerts** history.
+- Read-only status-query & return-policy answers (`classify_status_query` in `rules.py`, `personality.status_answer` / `return_policy_answer` / `new_request_policy_answer` / `feeder_status_answer`, `test_status_queries.py`, `test_new_request_policy.py`, `test_compact_banners_and_feeder_query.py`, `test_dictate_and_fixes.py`): Telugu, Hindi, English, and Saaras code-mix questions (including `"LCI return అయిందా?"`, `"నేను ఇప్పుడు work చేసుకోవచ్చా? LC request approve అయిందా?"`, `"work నడుస్తున్నప్పుడు LC return చేయొచ్చా?"`, `"ఇప్పుడు నేను కొత్త LC request పెట్టొచ్చా?"`, `"Ippudu nenu LC teesukovacha?"`, `"Feeder 2 meeda LC teesukovacha?"`, `"ఇప్పుడు feeder 2 status ఏంటి?"`, and `"line charge unda?"`) answer from authoritative permit/synthetic-feeder data without mutating state or counting as small-talk refusals; `"can I work"` answers YES **only** in `ACTIVE` and NO in every other state; `"line charge"` questions explicitly state that workflow records do not prove actual line charge; unknown feeder numbers apologize and list available synthetic feeders; pending crew names are shown to lineman/operator only (never leaked to crew accounts); crew confirmation questions and negations still fail closed. English (`en-IN`) is selectable alongside Telugu and Hindi in `#voice-language` (persisted per user in `localStorage`, default speaker `simran_en_customer`; live-verified on Render via synthesized voice input on 28 December 2026).
+- Compact UI message hierarchy (`static/index.html`, `static/operator.html`): one slim expandable top summary bar (`<= ~60` chars, state chip, chevron, `aria-expanded`, auto-collapse after TTS or `8s`, persistent for `ACTIVE`/`RETURNING`, dismissible for `RETURNED`/`IDLE`/terminal) + one unified slim blocked/status bar (zero reply duplication) + one Heard/Reply detail card below the mic + private per-user **Alerts** history. Starting a new voice turn automatically clears stale blocked bars and prior terminal `MISMATCH`/`REJECTED`/`CANCELLED` banners so only the latest reason is visible.
 - Limited live Sarvam 105B, STT, TTS, Mayura, AI summary, synthetic Document AI, and Sarvam Prism acceptance checks.
 
 ### Remaining / future work
@@ -505,7 +519,8 @@ Known limitations include no HTTPS in the local development setup, in-memory rat
 2. Live Document AI verification on scanned photos, handwritten forms, multi-page PDFs, and Telugu/Hindi/code-mixed documents.
 3. Multi-permit concurrent workflow handling beyond the single active/latest permit model.
 4. Security follow-ups documented in [Phase 11 Implementation Status](docs/PHASE_11_IMPLEMENTATION_STATUS.md): nonce-based CSP refactor, transcript retention/redaction policy, TLS proxy header verification, and monitoring the unused transitive `pillow 13.0.0` advisory.
-5. **Future roadmap only (not currently integrated):** Exploring Sarvam Voice Agents (Samvaad) for conversational multi-turn orchestration — kept strictly out of the current 7-product deterministic prototype.
+5. **Future roadmap only (not currently integrated):** Exploring Sarvam Voice Agents (Samvaad) for conversational multi-turn orchestration — kept strictly out of the current 8-product deterministic prototype.
+6. Live verification of **Sarvam Dictate** (`LC_DICTATE_ENABLED=on`) with real/synthesized operator shift-log audio clips across Telugu, Hindi, and English.
 
 Historical Phase 4.4–9 notes are in [Phases 4.4–9 status](docs/PHASES_4_4_TO_9_STATUS.md).
 
@@ -537,9 +552,10 @@ Use only synthetic data.
 4. Click **Switch role: Operator** in the header (or **Operator sign in →** on the Field sign-in page) to open the Operator Console (`OPERATOR ACCESS`; demo role switching still requires sign-in), tap **Use this demo account** next to **Demo Operator** on the demo credentials card (when enabled), tap **Sign in**, and explicitly approve the request.
 5. Click **Switch role: Field** in the header (or **Lineman / Crew sign in →** on the Operator sign-in page) to return to the Field dashboard, sign in as **Demo Lineman**, and initiate the LC return workflow.
 6. Sign in separately as each demo crew member on the Field sign-in page and submit their own confirmation.
-7. Click **Switch role: Operator**, sign in as **Demo Operator**, and inspect the final workflow state and audit sequence. On mobile (`<= 768px`), use the bottom navigation bar (**Overview**, **Permits**, **Feeders**, **More**) — **More** opens the drawer for **Audit log**, **Reports**, **Account management**, **Mayura translation**, **AI summary**, and **Document AI**.
+7. Click **Switch role: Operator**, sign in as **Demo Operator**, and inspect the final workflow state and audit sequence. On mobile (`<= 768px`), use the bottom navigation bar (**Overview**, **Permits**, **Feeders**, **More**) — **More** opens the drawer for **Audit log**, **Reports**, **Account management**, **Mayura translation**, **AI summary**, **Document AI**, and **Dictate notes**.
 8. *(Optional, when `LC_DOCUMENT_AI_ENABLED=on`)* Open **Document AI**, download the synthetic matching and mismatched sample PDFs, and run **Check document** to observe advisory `MATCH` and `BLOCKED` verdicts without changing permit state (see [Document AI screenshot](#operator-console--live-sarvam-document-ai-cross-check-desktop)).
 9. *(Optional, when `LC_PRISM_ENABLED=on`)* Speak a Telugu negation (`"Feeder 2 pole 5 ki LC vaddu"`), Hindi negation (`"Feeder 2 pole 5 ke liye LC nahi chahiye"`), or ambiguous phrase (`"LC kavali"`) to observe fail-closed blocking (`IDLE`) with distinct reason messages and `prism_check` audit metadata (`content=not_stored`).
+10. *(Optional, when `LC_DICTATE_ENABLED=on`; pending live verification)* Open **Dictate notes** (under **More** on mobile), record or upload a short synthetic shift note (<= 30 s), review/edit the transcript, and click **Save note** (append-only; audio never stored; permit state unchanged) or **Discard draft**.
 
 Try a wrong feeder, missing pole, ambiguous feeder, question, negation and unclear/silent input. Each must fail closed rather than guess or treat uncertainty as confirmation.
 

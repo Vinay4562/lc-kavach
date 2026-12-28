@@ -1008,6 +1008,19 @@ function setBlockedBar(cfg){
   setBlockedExpanded(false);
   bar.hidden=false;
 }
+function clearStaleBanners({dismissTerminalStage=false}={}){
+  // Clear prior blocked/status bar so only one reason is ever shown for the latest turn.
+  setBlockedBar(null);
+  if(dismissTerminalStage){
+    const p=latestOverview?.latest_permit;
+    if(p&&['MISMATCH','REJECTED','CANCELLED'].includes(p.state)){
+      dismissedStageKey=p.id+':'+p.state;
+      clearStageAutoCollapse();stageAutoExpandedAt=0;
+      setStageExpanded(false);
+      const bar=$('stage-banner');if(bar)bar.hidden=true;
+    }
+  }
+}
 function setBlockedBanner(msg){
   if(!msg){setBlockedBar(null);return}
   setBlockedBar({tone:'tone-danger',chip:'BLOCKED',summary:String(msg).slice(0,60),detail:String(msg)});
@@ -1373,6 +1386,7 @@ async function toWav(blob){
 }
 async function send(chunks){
   stopVisual();
+  clearStaleBanners({dismissTerminalStage:true});
   $('s').textContent='Processing your voice…';
   setVoiceState('processing','Processing your voice recording…');
   $('audio-visual').hidden=false;$('audio-label').textContent='REQUEST';
@@ -1513,7 +1527,7 @@ $('b').onclick=async()=>{
       send(chunks);
     };
     rec.start();$('b').className='on';$('b').textContent='Tap to stop';
-    $('h').textContent=$('r').textContent='';setBlockedBanner('');$('s').textContent='Listening… Tap again when done (max 12s).';
+    $('h').textContent=$('r').textContent='';clearStaleBanners({dismissTerminalStage:true});$('s').textContent='Listening… Tap again when done (max 12s).';
     setVoiceState('recording','Recording — tap to stop');
     timer=setTimeout(()=>{if(rec&&rec.state==='recording')rec.stop()},12000);
   }catch(e){
