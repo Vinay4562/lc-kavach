@@ -4,6 +4,7 @@ import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
 
+import demo_config
 from rules import CREW
 from store import Store
 
@@ -57,6 +58,11 @@ class AuthStore(Store):
             user_columns = {row[1] for row in db.execute("PRAGMA table_info(users)")}
             if "active" not in user_columns:
                 db.execute("ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1")
+            if "is_demo" not in user_columns:
+                db.execute("ALTER TABLE users ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0")
+            # Mark only the canonical synthetic hackathon accounts as is_demo=1.
+            marks = ",".join("?" for _ in demo_config.DEMO_NAMES)
+            db.execute(f"UPDATE users SET is_demo=1 WHERE name IN ({marks})", demo_config.DEMO_NAMES)
 
     def _notify_users(self, db, user_ids, permit_id, kind, title, message):
         """Persist one private notification per recipient in the workflow transaction."""
@@ -175,12 +181,76 @@ class AuthStore(Store):
                               for i, n, r, a in rows]}
         return self._run(token, ("operator",), work)
 
+    def sync_demo_pins(self, pins_by_name):
+        """Ensure canonical is_demo=1 accounts are active and match configured demo PINs."""
+        with self._tx() as db:
+            for name in demo_config.DEMO_NAMES:
+                pin = pins_by_name.get(name)
+                if not pin or not self._valid_pin(pin):
+                    continue
+                row = db.execute(
+                    "SELECT id, pin_hash, salt, active FROM users WHERE name=? AND is_demo=1",
+                    (name,),
+                ).fetchone()
+                if not row:
+                    continue
+                uid, stored_hash, stored_salt, active = row
+                already_matches = (
+                    bool(active)
+                    and stored_hash
+                    and stored_salt
+                    and hmac.compare_digest(pin_hash(pin, stored_salt), stored_hash)
+                )
+                if already_matches:
+                    continue
+                salt = secrets.token_hex(16)
+                db.execute(
+                    "UPDATE users SET active=1, pin_hash=?, salt=?, failed=0, locked_until=NULL "
+                    "WHERE id=? AND is_demo=1",
+                    (pin_hash(pin, salt), salt, uid),
+                )
+                self._log(db, "setup", uid, "demo_pin_synced")
+
+    def demo_accounts_public(self, workspace=None):
+        """Return demo account credentials ONLY when LC_SHOW_DEMO_PINS is enabled."""
+        if not demo_config.show_demo_pins():
+            return {"enabled": False, "notice": "", "accounts": []}
+        pins = demo_config.configured_demo_pins()
+        db = self._connect()
+        try:
+            rows = db.execute(
+                "SELECT name, role FROM users WHERE is_demo=1 AND active=1"
+            ).fetchall()
+        finally:
+            db.close()
+        active_demo = {(n, r) for n, r in rows}
+        items = []
+        for acct in demo_config.DEMO_ACCOUNTS:
+            if (acct["name"], acct["role"]) not in active_demo:
+                continue
+            if workspace and acct["workspace"] != workspace:
+                continue
+            items.append({
+                "name": acct["name"],
+                "role": acct["role"],
+                "role_label": acct["role_label"],
+                "workspace": acct["workspace"],
+                "pin": pins[acct["name"]],
+            })
+        return {"enabled": True, "notice": demo_config.DEMO_NOTICE, "accounts": items}
+
     def deactivate_account_as(self, token, account_id):
         def work(db, uid, actor, actor_role):
-            row = db.execute("SELECT id, name, role, active FROM users WHERE id=?", (account_id,)).fetchone()
+            row = db.execute("SELECT id, name, role, active, is_demo FROM users WHERE id=?", (account_id,)).fetchone()
             if not row:
                 raise AuthError(404, "Account not found.")
-            target_id, target_name, target_role, active = row
+            target_id, target_name, target_role, active, is_demo = row
+            if demo_config.show_demo_pins() and is_demo:
+                self._log_admin_detail(
+                    db, actor, uid, "account_demo_protected",
+                    f"target_account_id={target_id}; reason=demo_pin_display_enabled",
+                )
+                return {"blocked": "Seeded demo accounts cannot be deactivated while LC_SHOW_DEMO_PINS is enabled."}
             if not active:
                 return {"id": target_id, "active": False}
             if target_role == "operator":
@@ -282,9 +352,15 @@ class AuthStore(Store):
             raise AuthError(422, "PIN must contain 6–12 digits.")
         salt = secrets.token_hex(16)
         def work(db, uid, actor, actor_role):
-            row = db.execute("SELECT id, active FROM users WHERE id=?", (account_id,)).fetchone()
+            row = db.execute("SELECT id, active, is_demo FROM users WHERE id=?", (account_id,)).fetchone()
             if not row:
                 raise AuthError(404, "Account not found.")
+            if demo_config.show_demo_pins() and row[2]:
+                self._log_admin_detail(
+                    db, actor, uid, "account_demo_protected",
+                    f"target_account_id={account_id}; reason=demo_pin_display_enabled",
+                )
+                return {"blocked": "Seeded demo account PINs cannot be changed while LC_SHOW_DEMO_PINS is enabled."}
             if not row[1]:
                 raise AuthError(409, "Cannot reset the PIN of a deactivated account.")
             db.execute(
@@ -295,7 +371,10 @@ class AuthStore(Store):
             self._log_admin_detail(db, actor, uid, "account_pin_reset",
                                    f"target_account_id={account_id}")
             return {"id": account_id, "pin_reset": True, "sessions_invalidated": True}
-        return self._run(token, ("operator",), work)
+        result = self._run(token, ("operator",), work)
+        if "blocked" in result:
+            raise AuthError(409, result["blocked"])
+        return result
 
     def operator_event_as(self, token, action, detail=None):
         """Write a fixed operator audit event without storing user-supplied text or document content."""

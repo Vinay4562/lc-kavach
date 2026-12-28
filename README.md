@@ -9,7 +9,7 @@
 
 **Cold-start note:** The live demo is hosted on Render's free instance. After a period of inactivity, the service may spin down. The first visit may take about one minute while the instance wakes up. If the page does not load immediately, wait and refresh.
 
-**Demo access:** Demo PINs are shared privately with judges and are intentionally not published in this repository.
+**Demo access:** Demo accounts use synthetic hackathon-only data. When `LC_SHOW_DEMO_PINS=on` is enabled in the demo deployment (default `off` in code; turn off after the hackathon), the sign-in pages display a compact **"Hackathon demo — synthetic data only"** card listing the current demo PINs with one-tap form-fill buttons. Actual PIN values are intentionally not published in this README.
 
 **Sarvam products integrated (7 active products):**
 
@@ -259,6 +259,7 @@ Optional settings documented by the application include:
 | --- | --- |
 | `LC_DB` | SQLite database path; defaults to `lc_kavach.db` |
 | `LC_COOKIE_SECURE` | Set to `on`/`true` to force `Secure` cookies behind local TLS |
+| `LC_SHOW_DEMO_PINS` | Set to `on` during the hackathon to display the synthetic demo credentials card on sign-in pages and protect seeded demo accounts from PIN change/deactivation; defaults to `off` (turn off after the hackathon). Uses single-source `DEMO_PIN_*` env vars (see `.env.example`). |
 | `SARVAM_TIMEOUT_SECONDS` | Per-request timeout for Sarvam SDK calls; defaults to `15` |
 | `MAX_AUDIO_BYTES` | Maximum accepted audio upload size; defaults to `1000000` |
 | `RATE_LOGIN_PER_MIN` | Login rate limit; defaults to `10` |
@@ -530,10 +531,10 @@ Historical Phase 4.4–9 notes are in [Phases 4.4–9 status](docs/PHASES_4_4_TO
 
 Use only synthetic data.
 
-1. Open the app (live demo or local server) — no URL typing is needed to switch between roles (see [Screenshots](#screenshots)). Sign in as **Demo Lineman** on the Field sign-in page (`FIELD ACCESS`; click **Operator sign in →** at any time to reach Operator sign-in).
+1. Open the app ([live demo](https://lc-kavach-demo.onrender.com) or local server) — no URL typing is needed to switch between roles (see [Screenshots](#screenshots)). When `LC_SHOW_DEMO_PINS=on`, the **Field** and **Operator** sign-in pages display the current synthetic demo accounts and PINs directly in a compact **"Hackathon demo — synthetic data only"** card (turn `LC_SHOW_DEMO_PINS=off` after the hackathon). Tap **Use this demo account** next to **Demo Lineman**, then tap **Sign in**.
 2. Say a request such as `Feeder number 2 pole 5 ki LC kavali`.
 3. Read back the exact feeder and pole/section requested by the application.
-4. Click **Switch role: Operator** in the header (or **Operator sign in →** on the Field sign-in page) to open the Operator Console (`OPERATOR ACCESS`; demo role switching still requires sign-in), sign in as **Demo Operator**, and explicitly approve the request.
+4. Click **Switch role: Operator** in the header (or **Operator sign in →** on the Field sign-in page) to open the Operator Console (`OPERATOR ACCESS`; demo role switching still requires sign-in), tap **Use this demo account** next to **Demo Operator** on the demo credentials card (when enabled), tap **Sign in**, and explicitly approve the request.
 5. Click **Switch role: Field** in the header (or **Lineman / Crew sign in →** on the Operator sign-in page) to return to the Field dashboard, sign in as **Demo Lineman**, and initiate the LC return workflow.
 6. Sign in separately as each demo crew member on the Field sign-in page and submit their own confirmation.
 7. Click **Switch role: Operator**, sign in as **Demo Operator**, and inspect the final workflow state and audit sequence. On mobile (`<= 768px`), use the bottom navigation bar (**Overview**, **Permits**, **Feeders**, **More**) — **More** opens the drawer for **Audit log**, **Reports**, **Account management**, **Mayura translation**, **AI summary**, and **Document AI**.

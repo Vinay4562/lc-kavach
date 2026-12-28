@@ -88,7 +88,26 @@ body.auth-screen .login-heading{display:grid;gap:6px;margin-bottom:20px;}
 body.auth-screen .login-eyebrow{display:inline-flex;align-items:center;width:fit-content;padding:4px 10px;border-radius:999px;background:#e8f0fc;border:1px solid #cdddf3;font-size:10.5px!important;letter-spacing:1.1px;color:#1d4e97!important;font-weight:850;}
 body.auth-screen .login-heading strong{font-size:24px!important;letter-spacing:-.45px;color:#0B2038!important;}
 body.auth-screen .login-help{font-size:13px!important;color:#5b6e84!important;line-height:1.45;}
-body.auth-screen .login-demo-note{margin-top:12px;padding:10px 12px;border-radius:10px;background:#f4f8fe;border:1px solid #d9e6f6;color:#274463;font-size:12px;line-height:1.45;}
+body.auth-screen .login-demo-note{margin-top:10px;padding:8px 11px;border-radius:10px;background:#f4f8fe;border:1px solid #d9e6f6;color:#274463;font-size:11.5px;line-height:1.4;}
+body.auth-screen .demo-creds-card{margin-top:10px;border:1px solid #f0d9a3;border-left:4px solid #c98f22;border-radius:12px;background:#fffaf0;padding:9px 10px;display:grid;gap:7px;}
+body.auth-screen .demo-creds-card[hidden]{display:none!important;}
+body.auth-screen .demo-creds-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+body.auth-screen .demo-creds-title{font-size:12px;font-weight:850;color:#4e360d;line-height:1.25;}
+body.auth-screen .demo-creds-chip{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;background:#fff;border:1px solid #e7cd8a;color:#664916;font-size:9.5px;font-weight:850;letter-spacing:.45px;text-transform:uppercase;}
+body.auth-screen .demo-creds-notice{font-size:11px;color:#664916;line-height:1.35;}
+body.auth-screen .demo-creds-list{display:grid;gap:5px;}
+body.auth-screen .demo-creds-row{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border:1px solid #eedcb0;border-radius:9px;background:#fff;flex-wrap:wrap;}
+body.auth-screen .demo-creds-meta{min-width:0;flex:1 1 140px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+body.auth-screen .demo-role-pill{font-size:9.5px;font-weight:850;text-transform:uppercase;letter-spacing:.35px;padding:2px 6px;border-radius:999px;background:#e8f0fc;color:#1d4e97;}
+body.auth-screen .demo-acct-name{font-size:12px;font-weight:750;color:#132b46;}
+body.auth-screen .demo-acct-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;font-weight:800;color:#0B2038;background:#f3f6fb;border:1px solid #dce5ef;border-radius:6px;padding:1px 6px;letter-spacing:.6px;}
+body.auth-screen .demo-creds-actions{display:flex;align-items:center;gap:5px;flex:0 0 auto;}
+body.auth-screen .demo-use-btn,body.auth-screen .demo-copy-btn{min-height:34px;padding:4px 9px;border-radius:8px;font:inherit;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;}
+body.auth-screen .demo-use-btn{border:1px solid #bdd5f8;background:#edf4ff;color:#174ba8;}
+body.auth-screen .demo-use-btn:hover{background:#dceaff;}
+body.auth-screen .demo-copy-btn{border:1px solid #d7e2ee;background:#f7faff;color:#274463;}
+body.auth-screen .demo-copy-btn:hover{background:#ebf2fa;}
+body.auth-screen .demo-use-btn:focus-visible,body.auth-screen .demo-copy-btn:focus-visible{outline:3px solid #276BD7;outline-offset:2px;}
 body.auth-screen .role-switch-btn{margin-top:10px;width:100%;min-height:44px;padding:10px 14px;border-radius:11px;border:1px solid #c9d7e6;background:#fff;color:#143861;font:inherit;font-size:13.5px;font-weight:750;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .15s,border-color .15s,color .15s;}
 body.auth-screen .role-switch-btn:hover{background:#f2f7ff;border-color:#93b6e6;color:#0B2038;}
 body.auth-screen .role-switch-btn:focus-visible{outline:3px solid #276BD7;outline-offset:2px;}
@@ -304,10 +323,60 @@ function showLogin(roles,ready,msg=''){
         <button id="go" class="login-submit" type="submit">Sign in <span aria-hidden="true">→</span></button>
         <p id="m" class="login-message" role="alert" aria-live="polite">${safeText(msg)}</p>
       </form>
-      <div class="login-demo-note">Judges: demo PINs are in the final submission. Demo role switching — sign-in still required.</div>
+      <div id="login-demo-note" class="login-demo-note">Judges: demo PINs are in the final submission. Demo role switching — sign-in still required.</div>
+      <section id="demo-creds-card" class="demo-creds-card" aria-label="Hackathon demo credentials" hidden>
+        <div class="demo-creds-head">
+          <span class="demo-creds-title">Hackathon demo — synthetic data only</span>
+          <span class="demo-creds-chip">Demo only</span>
+        </div>
+        <div id="demo-creds-notice" class="demo-creds-notice"></div>
+        <div id="demo-creds-list" class="demo-creds-list"></div>
+      </section>
       <a class="role-switch-btn" href="${switchHref}" aria-label="${safeText(switchAria)}">${safeText(switchText)} <span aria-hidden="true">→</span></a>
       <div class="login-foot"><span class="login-lock" aria-hidden="true">●</span><span>Protected demo session · 15-minute expiry · Synthetic data only</span></div>
     </section>`;
+  const workspaceKey=isOp?'operator':'field';
+  fetch('/api/demo-accounts?workspace='+workspaceKey,{credentials:'same-origin'})
+    .then(r=>r.ok?r.json():null)
+    .then(data=>{
+      const card=el('demo-creds-card'),list=el('demo-creds-list'),notice=el('demo-creds-notice'),note=el('login-demo-note');
+      if(!card||!list||!data||!data.enabled||!Array.isArray(data.accounts)||!data.accounts.length)return;
+      if(note)note.textContent='Demo role switching — sign-in still required. Display flag turns off after the hackathon.';
+      if(notice)notice.textContent=data.notice||'Synthetic demo data only. Not for real Line Clear operations. AI advises, deterministic rules decide.';
+      list.replaceChildren();
+      data.accounts.forEach(acct=>{
+        const row=document.createElement('div');row.className='demo-creds-row';
+        const meta=document.createElement('div');meta.className='demo-creds-meta';
+        const rolePill=document.createElement('span');rolePill.className='demo-role-pill';rolePill.textContent=acct.role_label||acct.role;
+        const nameEl=document.createElement('span');nameEl.className='demo-acct-name';nameEl.textContent=acct.name;
+        const codeEl=document.createElement('span');codeEl.className='demo-acct-code';codeEl.textContent=acct.pin;
+        meta.append(rolePill,nameEl,codeEl);
+        const actions=document.createElement('div');actions.className='demo-creds-actions';
+        const useBtn=document.createElement('button');useBtn.type='button';useBtn.className='demo-use-btn';
+        useBtn.textContent='Use this demo account';
+        useBtn.setAttribute('aria-label','Use demo account '+acct.name);
+        useBtn.onclick=()=>{
+          const sel=el('n'),inp=el('p'),go=el('go');
+          if(sel)sel.value=acct.name;
+          if(inp)inp.value=acct.pin;
+          if(go)go.focus();
+        };
+        const copyBtn=document.createElement('button');copyBtn.type='button';copyBtn.className='demo-copy-btn';
+        copyBtn.textContent='Copy';
+        copyBtn.setAttribute('aria-label','Copy PIN for '+acct.name);
+        copyBtn.onclick=async()=>{
+          try{
+            if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(acct.pin);
+            copyBtn.textContent='Copied';
+            setTimeout(()=>{copyBtn.textContent='Copy'},1200);
+          }catch(_){}
+        };
+        actions.append(useBtn,copyBtn);
+        row.append(meta,actions);
+        list.appendChild(row);
+      });
+      card.hidden=false;
+    }).catch(()=>{});
   const form=el('login-form'),submit=el('go');
   form.onsubmit=async e=>{
     e.preventDefault();submit.disabled=true;submit.textContent='Signing in…';el('m').textContent='';

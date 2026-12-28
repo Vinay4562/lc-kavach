@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from sarvamai import SarvamAI
 import json
+import demo_config
 import extraction
 import prism_check
 import rules
@@ -35,6 +36,8 @@ limiter = RateLimiter()
 app.add_middleware(Guard, limiter=limiter)
 SPEECH_DOWN = "Speech service is unavailable. Nothing was changed. Follow the manual procedure."
 store = AuthStore(os.getenv("LC_DB", "lc_kavach.db"))
+if demo_config.show_demo_pins():
+    store.sync_demo_pins(demo_config.configured_demo_pins())
 
 
 @app.exception_handler(sqlite3.Error)
@@ -108,6 +111,14 @@ def login(request: Request, response: Response,
         httponly=False, samesite="strict", secure=secure,
     )
     return {**result, "csrf_token": csrf_token}
+
+
+@app.get("/api/demo-accounts")
+def demo_accounts(workspace: str | None = Query(default=None)):
+    """Public demo credentials card source. Returns empty/disabled unless LC_SHOW_DEMO_PINS=on."""
+    if workspace not in (None, "field", "operator"):
+        raise HTTPException(422, "Invalid workspace filter.")
+    return store.demo_accounts_public(workspace)
 
 
 @app.get("/api/session")
