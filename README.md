@@ -30,43 +30,43 @@ Hindi voice, English (`en-IN`) voice (synthesized voice input fed live to Render
 
 ## Screenshots
 
-Captured on **27 December 2026** from the current local build against an isolated synthetic SQLite database (no real utility data, credentials, PINs, or browser chrome). Optional feature flags were enabled locally for the Document AI capture (`LC_DOCUMENT_AI_ENABLED=on`, `LC_PRISM_ENABLED=on`); optional flags default to `off` in code.
+UI screenshots refreshed on **28 December 2026** (Apple-style frosted glassmorphism, compact operator icon header, single-row collapsible notice chips, and floating mobile bottom navigation) from the local build against an isolated synthetic SQLite database (`RENDER=true` to demonstrate the honest `EPHEMERAL` storage notice; no real utility data, credentials, PINs, or browser chrome). Optional feature flags (`LC_DOCUMENT_AI_ENABLED=on`, `LC_PRISM_ENABLED=on`, `LC_DICTATE_ENABLED=on`) were enabled locally for capture; optional flags default to `off` in code. `login-role-switch.png` and `document-ai-cross-check.png` remain from the 27 December 2026 live/local captures.
 
 ### Field dashboard & login (desktop)
 
-![LC Kavach Field Dashboard on desktop showing operator approval banner, live ACTIVE permit status, crew confirmations, Telugu voice assistant, and 3-column synthetic feeder status board](docs/images/field-dashboard-desktop.png)
+![LC Kavach Field Dashboard on desktop showing slim APPROVAL status bar, Temporary cloud storage notice, live permit status card, Telugu voice assistant, and Switch role: Operator header navigation](docs/images/field-dashboard-desktop.png)
 
-*Field dashboard — Lineman (`1366×1046`, `ACTIVE` permit):* Persistent operator approval confirmation with safety boundary line, live permit details, individual crew confirmation chips, Telugu/Hindi voice assistant, **3-across synthetic Feeder Status board**, and **`Switch role: Operator`** header navigation.
+*Field dashboard — Lineman (`1366×768`, `APPROVAL` permit):* Balanced frosted glass two-column desktop layout with compact expandable status/storage bars, live permit details, Telugu/Hindi/English voice assistant, and **`Switch role: Operator`** header navigation (synthetic Feeder Status board scrolls directly below).
 
 ![LC Kavach Field sign-in screen showing FIELD ACCESS badge, empty PIN field, judges demo note, and Operator sign in button](docs/images/login-role-switch.png)
 
-*Role sign-in (`1280×720`, signed out):* Consistent **`FIELD ACCESS`** branding, empty PIN field, private-PIN judges note, and clickable **`Operator sign in →`** button (demo role switching still requires sign-in — no URL typing needed).
+*Role sign-in (`1280×720`, signed out, 27 Dec capture):* Consistent **`FIELD ACCESS`** branding, empty PIN field, private-PIN judges note, and clickable **`Operator sign in →`** button (demo role switching still requires sign-in — no URL typing needed).
 
 ### Operator Console & live Sarvam Document AI cross-check (desktop)
 
-![LC Kavach Operator Permit command center showing 9 horizontal tabs, Switch role: Field link, metric cards, ACTIVE latest permit with Prism check enabled, and pending crew confirmations](docs/images/operator-console-desktop.png)
+![LC Kavach Operator Permit command center showing 10 horizontal tabs including Dictate notes, Switch role: Field link, single-row notice chips, colorful KPI cards, APPROVAL latest permit with Prism check enabled, and pending crew confirmations](docs/images/operator-console-desktop.png)
 
-*Operator Console — Overview (`1366×768`, `ACTIVE` permit):* **`Switch role: Field`** button, all 9 horizontal operator tabs, summary metrics, `Latest permit` card (with advisory Prism status enabled), and per-crew confirmation tracker.
+*Operator Console — Overview (`1366×768`, `APPROVAL` permit):* **`Switch role: Field`** button, single-row full-text notice strip (`SYNTHETIC` · `EPHEMERAL` · `APPROVAL`), all **10 horizontal operator tabs** (including **`Dictate notes`**), colorful accent KPI cards, `Latest permit` card (with advisory Prism status enabled), and all 3 crew confirmations.
 
 ![LC Kavach Document AI cross-check showing a live sarvam-vision-v1 BLOCKED verdict comparing a synthetic mismatched PDF against Permit #1 Mango Feeder #2 Pole 5](docs/images/document-ai-cross-check.png)
 
-*Document AI cross-check (`1366×960`, live `sarvam-vision-v1`):* Uploading the built-in synthetic mismatched 1-page English PDF against `Permit #1` (`Mango #2, Pole 5, ACTIVE`) produced **`Verdict: BLOCKED`** with field-level `MISMATCH` (`97%` Feeder, `98%` Pole/Section), `MATCH` (`98%` Date), and `ADVISORY` results — without changing permit state or storing uploaded document content.
+*Document AI cross-check (`1366×960`, live `sarvam-vision-v1`, 27 Dec capture):* Uploading the built-in synthetic mismatched 1-page English PDF against `Permit #1` (`Mango #2, Pole 5, ACTIVE`) produced **`Verdict: BLOCKED`** with field-level `MISMATCH` (`97%` Feeder, `98%` Pole/Section), `MATCH` (`98%` Date), and `ADVISORY` results — without changing permit state or storing uploaded document content.
 
 ### Compact mobile experience (`375×812`)
 
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/images/field-dashboard-mobile.png" width="250" alt="Lineman mobile view at 375x812 showing compact header, ACTIVE approval banner, language selector, and full Tap to talk microphone button above the fold"><br>
-      <sub><b>Field mobile (`ACTIVE`)</b><br>Compact single-row controls, approval banner with safety line, language selector, and full <b>Tap to talk</b> mic above the fold.</sub>
+      <img src="docs/images/field-dashboard-mobile.png" width="250" alt="Lineman mobile view at 375x812 showing compact header, slim Temp DB and APPROVAL status bars, Telugu language selector, Tap to talk microphone button, and 5-tab floating frosted bottom navigation bar"><br>
+      <sub><b>Field mobile (`APPROVAL`)</b><br>Compact glass header, slim notice bars, Telugu voice selector, full <b>Tap to talk</b> mic above the fold, and 5-tab floating nav (<b>Voice · Permit · Crew · Feeders · More</b>).</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/images/operator-mobile-bottom-nav.png" width="250" alt="Operator mobile Overview at 375x812 with fixed bottom navigation bar showing Overview, Permits, Feeders, and More"><br>
-      <sub><b>Operator mobile — Overview</b><br><b>Switch role: Field</b> header button plus fixed bottom nav (<b>Overview · Permits · Feeders · More</b>).</sub>
+      <img src="docs/images/operator-mobile-bottom-nav.png" width="250" alt="Operator mobile Overview at 375x812 with compact top-right icon buttons, single-row notice chips, colorful KPI tiles, Approve and Reject actions, Crew confirmations, and floating bottom navigation bar"><br>
+      <sub><b>Operator mobile — Overview</b><br>Top-right <b>Alerts / Switch / Logout</b> icon row, corner refresh icon, single-row chips (<b>Synthetic · Temp DB · #1 Review</b>), <b>Approve/Reject</b> + crew visible above floating nav.</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/images/operator-mobile-more-sheet.png" width="250" alt="Operator mobile More bottom drawer listing Audit log, Reports, Account management, Mayura translation, AI summary, and Document AI with descriptions"><br>
-      <sub><b>Operator mobile — More drawer</b><br>One-tap access to <b>Audit log</b>, <b>Reports</b>, <b>Account management</b>, <b>Mayura</b>, <b>AI summary</b>, and <b>Document AI</b>.</sub>
+      <img src="docs/images/operator-mobile-more-sheet.png" width="250" alt="Operator mobile More bottom drawer listing Audit log, Reports, Account management, Mayura translation, AI summary, Document AI, and Dictate notes with descriptions"><br>
+      <sub><b>Operator mobile — More drawer</b><br>One-tap access to <b>Audit log</b>, <b>Reports</b>, <b>Account management</b>, <b>Mayura</b>, <b>AI summary</b>, <b>Document AI</b>, and <b>Dictate notes</b>.</sub>
     </td>
   </tr>
 </table>
