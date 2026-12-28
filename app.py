@@ -333,6 +333,19 @@ def dashboard(token: str = Depends(require("operator"))):
     return store.dashboard_as(token)
 
 
+@app.get("/api/operator/storage")
+def operator_storage_status(token: str = Depends(require("operator"))):
+    """Safe storage persistence metadata and demo-reset flag status (no filesystem paths)."""
+    reset_enabled = os.getenv("LC_ALLOW_DEMO_RESET", "off").strip().lower() in {"1", "true", "on", "yes"}
+    return {**store.storage_status(), "demo_reset_enabled": reset_enabled}
+
+
+@app.post("/api/operator/demo-reset")
+def operator_demo_reset(token: str = Depends(require("operator"))):
+    """Flag-gated operator reset: cancels open synthetic permits while preserving all rows & audit."""
+    return store.demo_reset_as(token)
+
+
 @app.post("/decide/{action}")
 def decision(action: str, token: str = Depends(require("operator"))):
     if not store.decide_as(token, action):

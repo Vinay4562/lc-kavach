@@ -491,6 +491,21 @@ footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;lin
     </div>
   </section>
 
+  <section id="op-storage-bar" class="slim-bar tone-warn" role="status" aria-live="polite" hidden>
+    <div class="slim-bar-row">
+      <button id="op-storage-toggle" class="slim-bar-toggle" type="button" aria-expanded="false" aria-controls="op-storage-detail">
+        <span id="op-storage-summary" class="slim-bar-summary">⚠️ Temporary cloud storage</span>
+        <span id="op-storage-chip" class="slim-bar-chip">EPHEMERAL</span>
+        <svg class="slim-bar-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+    </div>
+    <div class="slim-bar-collapse">
+      <div id="op-storage-detail" class="slim-bar-detail">
+        <div id="op-storage-text" class="slim-bar-detail-inner"></div>
+      </div>
+    </div>
+  </section>
+
   <div id="app" hidden>
     <nav class="section-nav" role="tablist" aria-label="Operator sections">
       <button type="button" role="tab" aria-selected="true" aria-controls="overview-panel" class="section-tab active" data-panel="overview-panel" data-label="Overview">Overview</button>
@@ -977,6 +992,7 @@ async function load(){
   try{
     const r=await api('/dashboard');if(!r.ok)throw new Error((await r.json()).detail||'Unable to load dashboard');
     const d=await r.json(),p=d.permit,crew=d.crew||[],events=d.audit||[];
+    checkOpStorageStatus(d.storage,p);
     const prismNote=$('prism-status-note');
     if(prismNote){
       if(!d.prism_enabled){
@@ -1034,7 +1050,40 @@ function toggleOpBar(barId,btnId){
   bar.classList.toggle('is-expanded',open);
   btn.setAttribute('aria-expanded',String(open));
 }
+const OP_LAST_PERMIT_KEY='lc_last_permit_seen';
+function checkOpStorageStatus(storage,permit){
+  const bar=$('op-storage-bar'),sum=$('op-storage-summary'),chip=$('op-storage-chip'),txt=$('op-storage-text');
+  if(!bar||!sum||!chip||!txt||!storage)return;
+  const initAt=storage.initialized_at||'';
+  let prev=null;
+  try{prev=JSON.parse(localStorage.getItem(OP_LAST_PERMIT_KEY)||'null')}catch(_){}
+  const resetDetected=Boolean(
+    prev&&['ACTIVE','RETURNING'].includes(prev.state)&&prev.initialized_at&&
+    (!permit||prev.initialized_at!==initAt)
+  );
+  if(resetDetected){
+    bar.className='slim-bar tone-danger';
+    sum.textContent='⚠️ Demo storage reset — prior Permit #'+prev.id+' missing';
+    chip.textContent='RESET';
+    txt.textContent='A restart or redeploy reset temporary demo storage. Prior Permit #'+prev.id+' ('+prev.state+') is no longer present. Confirm actual status before taking action.';
+    bar.hidden=false;
+    return;
+  }
+  if(permit&&initAt){
+    try{localStorage.setItem(OP_LAST_PERMIT_KEY,JSON.stringify({id:permit.id,state:permit.state,initialized_at:initAt}))}catch(_){}
+  }
+  if(storage.ephemeral){
+    bar.className='slim-bar tone-warn';
+    sum.textContent='⚠️ Temporary cloud storage — resets on restart';
+    chip.textContent='EPHEMERAL';
+    txt.textContent=storage.warning||'Free-tier cloud storage resets local demo permits and alerts on restart or redeploy. Mount a Render Persistent Disk and set LC_DB=/var/data/lc_kavach.db + LC_PERSISTENT_DB=on for durable storage.';
+    bar.hidden=false;
+  }else{
+    bar.hidden=true;
+  }
+}
 $('op-safety-toggle')?.addEventListener('click',()=>toggleOpBar('op-safety-bar','op-safety-toggle'));
+$('op-storage-toggle')?.addEventListener('click',()=>toggleOpBar('op-storage-bar','op-storage-toggle'));
 $('op-status-toggle')?.addEventListener('click',()=>toggleOpBar('op-status-bar','op-status-toggle'));
 async function act(action){
   if(!confirm(action==='approve'?'Confirm this explicit prototype approval? This does not establish field safety.':'Reject this LC request?'))return;

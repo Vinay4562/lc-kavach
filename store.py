@@ -1,7 +1,10 @@
 """SQLite state and append-only audit log. rules.py still makes every decision."""
+import logging
+import os
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from rules import (
     CANCEL, CREW, FEEDERS, blocked_reason_code, classify_personality,
@@ -24,6 +27,7 @@ CREATE TABLE IF NOT EXISTS permit_crew(permit_id INTEGER NOT NULL REFERENCES per
 CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT, permit_id INTEGER REFERENCES permits(id),
   actor TEXT NOT NULL, action TEXT NOT NULL, transcript TEXT, from_state TEXT NOT NULL,
   to_state TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS app_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events
   BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events
@@ -38,6 +42,9 @@ def now():
 class Store:
     def __init__(self, path):
         self.path = str(path)
+        parent = Path(self.path).parent
+        if str(parent) not in ("", "."):
+            parent.mkdir(parents=True, exist_ok=True)
         self.personality = personality.PersonalityTracker()
         db = self._connect()
         try:
@@ -50,12 +57,60 @@ class Store:
                     db.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
         finally:
             db.close()
-        with self._tx() as db:  # synthetic data only
+        with self._tx() as db:  # synthetic data only; never wipes permits or audit history
+            stamp = now()
+            db.execute("INSERT OR IGNORE INTO app_meta(key, value) VALUES('first_initialized_at', ?)", (stamp,))
+            cur_boots = db.execute("SELECT value FROM app_meta WHERE key='boot_count'").fetchone()
+            next_boots = int(cur_boots[0]) + 1 if cur_boots and cur_boots[0].isdigit() else 1
+            db.execute("INSERT OR REPLACE INTO app_meta(key, value) VALUES('boot_count', ?)", (str(next_boots),))
+            db.execute("INSERT OR REPLACE INTO app_meta(key, value) VALUES('last_boot_at', ?)", (stamp,))
             db.executemany("INSERT OR IGNORE INTO feeders VALUES(?,?)",
                            [(i, names[0]) for i, names in FEEDERS.items()])
             people = [("Demo Lineman", "lineman"), ("Demo Operator", "operator")]
             people += [(name, "crew") for name in CREW]
             db.executemany("INSERT OR IGNORE INTO users(name, role) VALUES(?,?)", people)
+        st = self.storage_status()
+        if st["ephemeral"]:
+            logging.getLogger("lckavach").warning(
+                "Ephemeral cloud SQLite storage active: permits/alerts reset on restart or redeploy unless LC_DB points to persistent disk."
+            )
+
+    def storage_status(self, db=None):
+        """Return safe persistence metadata (never exposes server filesystem paths)."""
+        persistent_flag = os.getenv("LC_PERSISTENT_DB", "").strip().lower() in {"1", "true", "on", "yes"}
+        norm_path = self.path.replace("\\", "/")
+        looks_mounted = norm_path.startswith(("/var/data/", "/data/", "/mnt/"))
+        on_render = os.getenv("RENDER", "").strip().lower() in {"1", "true", "on", "yes"}
+        if persistent_flag or looks_mounted:
+            mode = "persistent"
+        elif on_render:
+            mode = "ephemeral_cloud"
+        else:
+            mode = "local_disk"
+        close_after = db is None
+        conn = db or self._connect()
+        try:
+            rows = dict(conn.execute(
+                "SELECT key, value FROM app_meta WHERE key IN ('first_initialized_at','boot_count','last_boot_at','last_demo_reset_at')"
+            ).fetchall())
+        except sqlite3.Error:
+            rows = {}
+        finally:
+            if close_after:
+                conn.close()
+        ephemeral = mode == "ephemeral_cloud"
+        return {
+            "mode": mode,
+            "ephemeral": ephemeral,
+            "initialized_at": rows.get("first_initialized_at"),
+            "boot_count": int(rows["boot_count"]) if rows.get("boot_count", "").isdigit() else 1,
+            "last_boot_at": rows.get("last_boot_at"),
+            "last_demo_reset_at": rows.get("last_demo_reset_at"),
+            "warning": (
+                "Cloud free-tier storage is temporary — demo permits and alerts reset on restart or redeploy. Confirm status with the operator and follow official procedure."
+                if ephemeral else None
+            ),
+        }
 
     def _connect(self):
         db = sqlite3.connect(self.path, timeout=5, isolation_level=None)

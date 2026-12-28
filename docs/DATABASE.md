@@ -19,3 +19,10 @@ The `users.active` column is added through an idempotent SQLite schema upgrade w
 ## Dynamic crew assignment (Phase 6C)
 
 The existing `permit_crew` table is the authoritative roster for each permit. Operator roster replacement is permitted only in READBACK or APPROVAL, validates unique active crew-role accounts, and preserves per-member `cleared_at` records for retained members. Added and removed members are recorded in an append-only audit event and receive private notifications. Historical permits and their roster records are not rewritten. Confirmation rules use the latest permit's assigned names rather than treating the global demo roster as authoritative.
+
+## Shift notes & persistence metadata (`operator_notes`, `app_meta`)
+
+- `operator_notes` stores operator-only append-only advisory shift notes (text only — audio is never stored). `BEFORE UPDATE` and `BEFORE DELETE` triggers reject edits and deletions.
+- `app_meta` stores `first_initialized_at`, `boot_count`, `last_boot_at`, and optional `last_demo_reset_at`. Startup creates missing parent directories for `LC_DB` and **never** drops or clears `permits`, `permit_crew`, `events`, `notifications`, or `operator_notes`.
+- **Render hosting note:** Render's **free** web service tier has an ephemeral container filesystem — every deploy or restart resets a relative `lc_kavach.db` back to empty. When `RENDER=true` and no persistent mount is active (`LC_PERSISTENT_DB=off`), LC Kavach surfaces an honest `EPHEMERAL` warning banner and detects vanished `ACTIVE`/`RETURNING` permits across restarts via `first_initialized_at` (`RESET` warning banner). For durable storage across redeploys on Render Starter+ with a Persistent Disk mounted at `/var/data`, set `LC_DB=/var/data/lc_kavach.db` and `LC_PERSISTENT_DB=on`.
+- **Flag-gated demo reset (`LC_ALLOW_DEMO_RESET=off` default):** `POST /api/operator/demo-reset` (operator-only) marks open synthetic permits (`READBACK`/`APPROVAL`/`ACTIVE`/`RETURNING`) as `CANCELLED` while preserving every permit, crew, and append-only audit row and recording a `demo_reset` audit event.

@@ -688,6 +688,38 @@ class AuthStore(Store):
             return ok
         return self._run(token, ("operator",), work)
 
+    def demo_reset_as(self, token):
+        """Flag-gated operator reset: closes open synthetic permits without deleting permits or audit."""
+        import os as _os
+        if _os.getenv("LC_ALLOW_DEMO_RESET", "off").strip().lower() not in {"1", "true", "on", "yes"}:
+            raise AuthError(503, "Demo reset is disabled by server configuration (LC_ALLOW_DEMO_RESET=off).")
+
+        def work(db, uid, actor, role):
+            stamp = utcnow().isoformat()
+            open_rows = db.execute(
+                "SELECT id, state FROM permits WHERE state IN ('READBACK','APPROVAL','ACTIVE','RETURNING') ORDER BY id"
+            ).fetchall()
+            for pid, prior_state in open_rows:
+                db.execute("UPDATE permits SET state='CANCELLED', updated_at=? WHERE id=?", (stamp, pid))
+                self._event(
+                    db, pid, actor, "demo_reset", None, prior_state, "CANCELLED", uid,
+                    detail="reason=operator_demo_reset; rows_preserved=true",
+                )
+            if not open_rows:
+                self._log_admin_detail(
+                    db, actor, uid, "demo_reset",
+                    "reason=operator_demo_reset; closed=0; rows_preserved=true",
+                )
+            db.execute("INSERT OR REPLACE INTO app_meta(key, value) VALUES('last_demo_reset_at', ?)", (stamp,))
+            return {
+                "ok": True,
+                "closed_count": len(open_rows),
+                "rows_preserved": True,
+                "last_demo_reset_at": stamp,
+            }
+
+        return self._run(token, ("operator",), work)
+
     def field_overview_as(self, token):
         """Read-only workflow confirmation and feeder overview for lineman, crew, and operator.
 
@@ -839,6 +871,7 @@ class AuthStore(Store):
                 "viewer": name,
                 "latest_permit": latest_permit,
                 "feeders": feeders,
+                "storage": self.storage_status(db),
                 "scope": "SYNTHETIC_DEMO_ONLY",
                 "electrical_safety_assessment": False,
             }
@@ -873,12 +906,14 @@ class AuthStore(Store):
             ).fetchone()
             if not permit:
                 return {"permit": None, "crew": [], "audit": [],
-                        "prism_enabled": prism_enabled, "latest_prism": latest_prism}
+                        "prism_enabled": prism_enabled, "latest_prism": latest_prism,
+                        "storage": self.storage_status(db)}
             pid, feeder_id, feeder_name, section, state, holder, created, updated = permit
             crew_rows = db.execute("SELECT u.name, c.cleared_at FROM permit_crew c JOIN users u ON u.id=c.user_id WHERE c.permit_id=? ORDER BY u.name", (pid,)).fetchall()
             audit_rows = db.execute("SELECT actor, action, from_state, to_state, created_at FROM events WHERE permit_id=? ORDER BY id DESC LIMIT 20", (pid,)).fetchall()
             return {"permit": {"id": pid, "feeder_id": feeder_id, "feeder_name": feeder_name, "section": section, "state": state, "holder": holder, "created_at": created, "updated_at": updated},
                     "crew": [{"name": n, "cleared": stamp is not None, "cleared_at": stamp} for n, stamp in crew_rows],
                     "audit": [{"actor": actor, "action": action, "from_state": before, "to_state": after, "created_at": stamp} for actor, action, before, after, stamp in audit_rows],
-                    "prism_enabled": prism_enabled, "latest_prism": latest_prism}
+                    "prism_enabled": prism_enabled, "latest_prism": latest_prism,
+                    "storage": self.storage_status(db)}
         return self._run(token, ("operator",), work)

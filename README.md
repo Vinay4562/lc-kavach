@@ -261,7 +261,9 @@ Optional settings documented by the application include:
 
 | Variable | Purpose |
 | --- | --- |
-| `LC_DB` | SQLite database path; defaults to `lc_kavach.db` |
+| `LC_DB` | SQLite database path; defaults to `lc_kavach.db` (set `/var/data/lc_kavach.db` on a Render Starter+ Persistent Disk; parent dirs auto-created) |
+| `LC_PERSISTENT_DB` | Set to `on` when `LC_DB` points to durable mounted storage; defaults to `off` (Render free tier shows an honest `EPHEMERAL` warning banner and detects restarts) |
+| `LC_ALLOW_DEMO_RESET` | Set to `on` to enable operator-only `POST /api/operator/demo-reset` (marks open synthetic permits `CANCELLED` while preserving all permit and audit rows); defaults to `off` |
 | `LC_COOKIE_SECURE` | Set to `on`/`true` to force `Secure` cookies behind local TLS |
 | `LC_SHOW_DEMO_PINS` | Set to `on` during the hackathon to display the synthetic demo credentials card on sign-in pages and protect seeded demo accounts from PIN change/deactivation; defaults to `off` (turn off after the hackathon). Uses single-source `DEMO_PIN_*` env vars (see `.env.example`). |
 | `SARVAM_TIMEOUT_SECONDS` | Per-request timeout for Sarvam SDK calls; defaults to `15` |
@@ -343,7 +345,7 @@ Run the complete suite:
 python -m pytest -v
 ```
 
-A Windows run (Python 3.13.5, `.venv`) on **28 December 2026** completed with **`748 passed, 0 failed, 0 skipped, 1 warning`** (including `test_dictate_and_fixes.py` for Sarvam Dictate, `teesukovacha` policy questions, and stale banner clearing; the single warning is a pre-existing `StarletteDeprecationWarning` for `httpx`/`httpx2`). This is a recorded run, not a guarantee for every machine or later revision. Always rerun the suite after changing code.
+A Windows run (Python 3.13.5, `.venv`) on **28 December 2026** completed with **`777 passed, 0 failed, 0 skipped, 1 warning`** (including `test_dictate_and_fixes.py` and `test_checkpoint4_fixes.py` for Sarvam Dictate, `teesukovacha` policy questions, stale banner clearing, persistence/restart recovery, return-waiting wording, Skip audio, and safety-before-YES replies; the single warning is a pre-existing `StarletteDeprecationWarning` for `httpx`/`httpx2`). This is a recorded run, not a guarantee for every machine or later revision. Always rerun the suite after changing code.
 
 Useful focused commands:
 
@@ -466,6 +468,8 @@ Browser sessions use an `HttpOnly; SameSite=Strict` `lc_session` cookie (`Secure
 | POST | `/api/operator/dictate` | Operator | Advisory in-memory clip dictation (`LC_DICTATE_ENABLED`; pending live verification) |
 | GET | `/api/operator/dictate/notes` | Operator | List append-only saved operator shift notes |
 | POST | `/api/operator/dictate/notes` | Operator | Append an edited shift note (audit records category only, `content=not_stored`) |
+| GET | `/api/operator/storage` | Operator | Safe persistence metadata and `LC_ALLOW_DEMO_RESET` flag status (no file paths) |
+| POST | `/api/operator/demo-reset` | Operator | Flag-gated reset closing open synthetic permits as `CANCELLED` (preserves all rows & audit) |
 
 See [API details](docs/API.md) and [Phase 11 Authorization Matrix](docs/PHASE_11_AUTHORIZATION_MATRIX.md) for response behavior, limits and error codes.
 
@@ -504,7 +508,8 @@ Known limitations include no HTTPS in the local development setup, in-memory rat
 - Sarvam Document AI (`sarvam-vision-v1`) operator-only advisory cross-check (`document_ai.py`, `test_document_ai.py`), with synthetic matching/mismatched sample PDFs, `MATCH`/`BLOCKED` verdicts, advisory-only state safety, and `content=not_stored` auditing; disabled by default (`LC_DOCUMENT_AI_ENABLED=off`). Live verification with generated English synthetic 1-page PDFs completed on 26 December 2026 (`MATCH` at 92%–98% confidence; mismatched sample via UI `BLOCKED` in about 7 s, state unchanged). Scanned photos, handwriting, multi-page PDFs, and Telugu/Hindi/code-mixed documents have not yet been live-tested.
 - Individual crew self-confirmation and return workflow.
 - Phase 11 security and reliability hardening (`test_phase11_security.py`, `docs/PHASE_11_*.md`): `HttpOnly; SameSite=Strict` cookies, `X-CSRF-Token` double-submit CSRF, security headers, CSV formula neutralization, PDF escaping, timeouts, and Bandit/Gitleaks reviews.
-- Automated Windows test run (Python 3.13.5, 28 December 2026): **`748 passed, 0 failed, 0 skipped, 1 warning`** (covers Sarvam Dictate mocked suite, `teesukovacha` / take-LC permission answers, stale banner clearing, status queries, Prism, Document AI, Mayura, security, and UI contracts).
+- Automated Windows test run (Python 3.13.5, 28 December 2026): **`777 passed, 0 failed, 0 skipped, 1 warning`** (covers Checkpoint 4 swap feedback fixes, Sarvam Dictate mocked suite, `teesukovacha` / take-LC permission answers, stale banner clearing, status queries, Prism, Document AI, Mayura, security, and UI contracts).
+- Checkpoint 4 swap feedback fixes (`test_checkpoint4_fixes.py`): startup never wipes permits/audit and tracks `app_meta.first_initialized_at` + `boot_count`; honest `EPHEMERAL` / `RESET` recovery banners detect cloud restarts/redeploys so `ACTIVE`/`RETURNING` permits never vanish silently; flag-gated `POST /api/operator/demo-reset` (`LC_ALLOW_DEMO_RESET=off`) preserves all rows and audit; return-initiated replies in Telugu/Hindi/English clearly announce waiting for crew confirmations with `0/3 → 1/3 → 2/3` counts and pending names; visible **Skip audio** button stops TTS playback without changing permit state; and `ACTIVE` *"Can I start work?"* replies place testing, earthing, and official utility procedure strictly before *"yes"*.
 - Sarvam Dictate (`POST /v2/dictate`, `dictate_notes.py`, `test_dictate_and_fixes.py`) — 8th integrated Sarvam product, operator-only advisory shift-log voice notes (`LC_DICTATE_ENABLED=off` default, **pending live verification**): in-memory audio validation (never persisted), substation domain vocabulary (feeders, crew, LC, earthing, testing, isolation), editable draft with Save/Discard, append-only `operator_notes` SQLite table with update/delete triggers, audit category only (`content=not_stored`), mobile **More** drawer entry, and zero permit-state mutations.
 - Stranger-test voice personality (`personality.py`, `test_personality.py`), informed by first-time usability feedback from **a substation colleague** (27 December 2026): uses **existing models only** (Saaras v4, Sarvam-105B, Bulbul v4 Flash + reviewed deterministic Telugu/Hindi/English templates — zero LLM-generated safety wording, never changes LC state). Includes full/repeat-short identity responses, warm greeting, 6 varied non-repeating LC-only polite refusals with escalation (1–2 full, 3–4 shorter, 5+ firm) and reset on LC action or identity ask, electrical how-to safety redirect, calm abuse/bypass refusal, encouraging read-back / congratulations on approval / well-done on `RETURNED` (with tasteful mute-controlled Web Audio applause & reduced-motion confetti), and varied sorry-with-reason replies for every blocked outcome. Non-LC chatter stores only safe `personality_*` categories (`transcript=None`, `content=not_stored`).
 - Positive-only crew-clear allowlist and Telugu/Hindi script return phrases (`test_crew_clear_negation.py`), ensuring negated or questioned confirmations never count as cleared and Devanagari punctuation (`।`/`॥`) negations fail closed across all states.

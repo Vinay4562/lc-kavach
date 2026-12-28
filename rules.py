@@ -71,11 +71,11 @@ CONFIRM_WORDS = {
 HI = {
     "question": personality.sorry_reply("question", "hi-IN", 0),
     "active": personality.sorry_reply("active", "hi-IN", 0),
-    "return_started": "LC वापसी रोककर रखी गई है। हर कर्मचारी अपना नाम बोलकर क्लियर की पुष्टि करे।",
+    "return_started": "LC वापसी शुरू हो गई है — क्रू पुष्टि की प्रतीक्षा है ({cleared}/{total})। अभी बाकी: {left}। हर कर्मचारी अपना नाम बोलकर क्लियर कहें।",
     "crew_unclear": personality.sorry_reply("crew_unclear", "hi-IN", 0),
     "crew_negation": personality.sorry_reply("crew_negation", "hi-IN", 0),
     "crew_duplicate": personality.sorry_reply("crew_duplicate", "hi-IN", 0, left="{left}"),
-    "crew_left": "{name} की पुष्टि दर्ज हुई। अभी बाकी: {left}। LC वापस नहीं हुई है।",
+    "crew_left": "{name} की पुष्टि दर्ज हुई ({cleared}/{total})। अभी बाकी: {left}। LC वापस नहीं हुई है।",
     "all_clear": personality.returned_well_done("hi-IN"),
     "cancel": "अनुरोध रद्द किया गया। नया अनुरोध स्पष्ट रूप से बताएं।",
     "approval": personality.sorry_reply("approval", "hi-IN", 0),
@@ -93,11 +93,11 @@ HI = {
 TE = {
     "question": personality.sorry_reply("question", "te-IN", 0),
     "active": personality.sorry_reply("active", "te-IN", 0),
-    "return_started": "రిటర్న్ ఆపి ఉంచాను. ప్రతి సిబ్బంది పేరు చెప్పి clear అనండి.",
+    "return_started": "LC రిటర్న్ ప్రారంభమైంది — సిబ్బంది నిర్ధారణ కోసం వేచి ఉన్నాం ({cleared}/{total}). ఇంకా పెండింగ్: {left}. ప్రతి సిబ్బంది పేరు చెప్పి clear అనండి.",
     "crew_unclear": personality.sorry_reply("crew_unclear", "te-IN", 0),
     "crew_negation": personality.sorry_reply("crew_negation", "te-IN", 0),
     "crew_duplicate": personality.sorry_reply("crew_duplicate", "te-IN", 0, left="{left}"),
-    "crew_left": "{name} క్లియర్. ఇంకా మిగిలారు: {left}. LC రిటర్న్ కాలేదు.",
+    "crew_left": "{name} క్లియర్ ({cleared}/{total}). ఇంకా మిగిలారు: {left}. LC రిటర్న్ కాలేదు.",
     "all_clear": personality.returned_well_done("te-IN"),
     "cancel": "రద్దు చేశాను. కొత్తగా చెప్పండి.",
     "approval": personality.sorry_reply("approval", "te-IN", 0),
@@ -115,11 +115,11 @@ TE = {
 EN = {
     "question": personality.sorry_reply("question", "en-IN", 0),
     "active": personality.sorry_reply("active", "en-IN", 0),
-    "return_started": "LC return requested. Every crew member must say their own name followed by clear.",
+    "return_started": "LC return requested — waiting for crew confirmations ({cleared}/{total}). Still pending: {left}. Each crew member must say their own name followed by clear.",
     "crew_unclear": personality.sorry_reply("crew_unclear", "en-IN", 0),
     "crew_negation": personality.sorry_reply("crew_negation", "en-IN", 0),
     "crew_duplicate": personality.sorry_reply("crew_duplicate", "en-IN", 0, left="{left}"),
-    "crew_left": "{name} confirmed clear. Still pending: {left}. LC is not returned yet.",
+    "crew_left": "{name} confirmed clear ({cleared}/{total}). Still pending: {left}. LC is not returned yet.",
     "all_clear": personality.returned_well_done("en-IN"),
     "cancel": "Request cancelled. Please state a new request clearly.",
     "approval": personality.sorry_reply("approval", "en-IN", 0),
@@ -480,7 +480,12 @@ def handle(session, heard, crew_names=None, language_code="te-IN", tracker=None,
     if state == "ACTIVE":
         if is_return_phrase(w) and not w & (NEGATIONS | CANCEL):
             session.update(state="RETURNING", cleared=[])
-            return say("return_started")
+            pending_list = list(roster)
+            display_left = (
+                ", ".join({"Ramesh": "रमेश", "Suresh": "सुरेश", "Mahesh": "महेश"}.get(n, n) for n in pending_list)
+                if language_code == "hi-IN" else ", ".join(pending_list)
+            ) or "—"
+            return say("return_started", cleared=0, total=len(roster), left=display_left)
         return sorry("active")
     if state == "RETURNING":
         named = [n for n, aliases in roster.items() if any(x in w for x in aliases)]
@@ -498,7 +503,8 @@ def handle(session, heard, crew_names=None, language_code="te-IN", tracker=None,
         if left:
             display_name = {"Ramesh": "रमेश", "Suresh": "सुरेश", "Mahesh": "महेश"}.get(named[0], named[0]) if language_code == "hi-IN" else named[0]
             display_left = ", ".join({"Ramesh": "रमेश", "Suresh": "सुरेश", "Mahesh": "महेश"}.get(n, n) for n in left) if language_code == "hi-IN" else ", ".join(left)
-            return say("crew_left", name=display_name, left=display_left)
+            return say("crew_left", name=display_name, left=display_left,
+                       cleared=len(session["cleared"]), total=len(roster))
         session["state"] = "RETURNED"
         return say("all_clear")
     if state == "RETURNED":

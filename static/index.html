@@ -207,6 +207,10 @@ body.auth-screen .slim-bar{display:none!important}
 #audio-stage{font-variant-numeric:tabular-nums;color:var(--blue)}
 #waveform{display:block;width:100%;height:48px;margin-top:6px;background:#fff;border-radius:9px;border:1px solid #e6eef7}
 .audio-visual-note{font-size:11px;color:var(--muted);text-align:center;margin-top:5px;line-height:1.38}
+.skip-audio-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin-top:8px;padding:8px 14px;border-radius:10px;border:1px solid #b6cbe6;background:#fff;color:#143d7a;font:inherit;font-size:13px;font-weight:750;cursor:pointer;touch-action:manipulation}
+.skip-audio-btn:hover{background:#edf4ff;border-color:var(--blue)}
+.skip-audio-btn:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.skip-audio-btn[hidden]{display:none!important}
 
 #c{min-height:46px;padding:12px 18px;border-radius:11px;background:var(--green-bg);color:var(--green);font:inherit;font-size:13px;font-weight:800;border:1px solid var(--green-line);cursor:pointer}
 #c[hidden]{display:none!important}
@@ -455,6 +459,24 @@ body.auth-screen .slim-bar{display:none!important}
       </div>
     </section>
 
+    <section id="storage-banner" class="slim-bar tone-warn" role="status" aria-live="polite" hidden>
+      <div class="slim-bar-row">
+        <button id="storage-banner-toggle" class="slim-bar-toggle" type="button" aria-expanded="false" aria-controls="storage-banner-detail">
+          <span id="storage-banner-summary" class="slim-bar-summary">⚠️ Temporary cloud storage</span>
+          <span id="storage-banner-chip" class="slim-bar-chip">STORAGE</span>
+          <svg class="slim-bar-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <button id="storage-banner-dismiss" class="slim-bar-dismiss" type="button" aria-label="Dismiss storage notice">×</button>
+      </div>
+      <div class="slim-bar-collapse">
+        <div id="storage-banner-detail" class="slim-bar-detail">
+          <div class="slim-bar-detail-inner">
+            <div id="storage-banner-detail-text"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <div class="left-col">
       <section id="permit-card" class="status-card" aria-labelledby="permit-card-title" hidden>
         <div class="status-head">
@@ -556,6 +578,7 @@ body.auth-screen .slim-bar{display:none!important}
             <span id="audio-stage">Ready</span>
           </div>
           <canvas id="waveform" width="640" height="108" aria-label="Live audio level visualisation"></canvas>
+          <button id="skip-audio-btn" class="skip-audio-btn" type="button" aria-label="Skip spoken audio reply" hidden>Skip audio</button>
           <div id="audio-note" class="audio-visual-note">Visual level indicator only; it does not assess speech meaning.</div>
         </div>
 
@@ -674,7 +697,7 @@ $('voice-language')?.addEventListener('change',()=>{
   const v=$('voice-language').value;
   if(LANG_OPTIONS.includes(v)){try{localStorage.setItem(langStorageKey(),v)}catch(_){}}
 });
-let audioContext=null,analyser=null,visualSource=null,visualFrame=0,elapsedTimer=null,voiceStartedAt=0,ttsPlaying=false;
+let audioContext=null,analyser=null,visualSource=null,visualFrame=0,elapsedTimer=null,voiceStartedAt=0,ttsPlaying=false,activeReplyAudio=null,resolveReplyAudio=null,storageNoticeDismissed=false;
 const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||false;
 
 function setVoiceState(state,caption=''){
@@ -714,21 +737,45 @@ function startVisual(stream,label){
 }
 function updateElapsed(){const seconds=Math.max(0,Math.floor((Date.now()-voiceStartedAt)/1000));$('audio-stage').textContent=(ttsPlaying?'Speaking · ':'Listening · ')+seconds+'s'}
 function startElapsed(){voiceStartedAt=Date.now();clearInterval(elapsedTimer);elapsedTimer=setInterval(updateElapsed,250);updateElapsed()}
+function stopReplyAudio(){
+  // Playback-only stop: never calls an API or modifies permit state.
+  if(activeReplyAudio){
+    try{activeReplyAudio.pause();activeReplyAudio.currentTime=0;activeReplyAudio.src=''}catch(_){}
+    activeReplyAudio=null;
+  }
+  const done=resolveReplyAudio;resolveReplyAudio=null;
+  const skipBtn=$('skip-audio-btn');if(skipBtn)skipBtn.hidden=true;
+  if(done)done();
+}
+$('skip-audio-btn')?.addEventListener('click',stopReplyAudio);
 async function playReply(base64){
+  stopReplyAudio();
   const audio=new Audio('data:audio/wav;base64,'+base64);
+  activeReplyAudio=audio;
+  let skipped=false;
+  const skipBtn=$('skip-audio-btn');
   ttsPlaying=true;$('b').disabled=true;$('b').textContent='Voice reply playing';
-  setVoiceState('playing','Playing read-back confirmation…');
+  if(skipBtn)skipBtn.hidden=false;
+  setVoiceState('playing','Playing voice reply…');
   startVisual(null,'ASSISTANT AUDIO');startElapsed();
   try{
     if(audioContext&&analyser){const source=audioContext.createMediaElementSource(audio);source.connect(analyser);source.connect(audioContext.destination);visualSource=source}
-    await audio.play();await new Promise(resolve=>{audio.onended=resolve;audio.onerror=resolve});
+    await audio.play();
+    await new Promise(resolve=>{
+      resolveReplyAudio=()=>{skipped=true;resolve()};
+      audio.onended=()=>{resolveReplyAudio=null;resolve()};
+      audio.onerror=()=>{resolveReplyAudio=null;resolve()};
+    });
   }catch(_){}
   finally{
+    if(activeReplyAudio===audio)activeReplyAudio=null;
+    resolveReplyAudio=null;
+    if(skipBtn)skipBtn.hidden=true;
     ttsPlaying=false;stopVisual();ttsFinishedAt=Date.now();maybeCollapseStageAfterTts();
     $('b').textContent=roleNow==='crew'?'Tap to speak':'Tap to talk';
     const disabled=roleNow==='crew'&&(!crewStatus?.confirmation_required||crewStatus?.confirmed);
     $('b').disabled=disabled;
-    setVoiceState('idle',disabled?'Voice confirmation not currently required':'Ready for voice input');
+    setVoiceState('idle',disabled?'Voice confirmation not currently required':skipped?'Audio skipped — ready for voice input':'Ready for voice input');
   }
 }
 
@@ -737,7 +784,7 @@ function stopPolling(){
   if(statusPoll){clearInterval(statusPoll);statusPoll=null}
 }
 registerSessionCleanup(()=>{
-  discardRecording=true;clearTimeout(timer);clearStageAutoCollapse();stopPolling();stopFieldMetaSync();closeFieldMoreSheet(false);
+  discardRecording=true;clearTimeout(timer);clearStageAutoCollapse();stopPolling();stopFieldMetaSync();closeFieldMoreSheet(false);stopReplyAudio();
   if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null}
   if(rec&&rec.state==='recording'){try{rec.stop()}catch(_){}}
   stopVisual();$('b').disabled=true;$('b').textContent='Recording discarded — sign in again';
@@ -745,6 +792,7 @@ registerSessionCleanup(()=>{
   $('permit-card').hidden=true;
   $('feeder-board-wrap').hidden=true;
   $('stage-banner').hidden=true;
+  if($('storage-banner'))$('storage-banner').hidden=true;
   setBlockedBar(null);
   if($('field-bottom-nav'))$('field-bottom-nav').hidden=true;
   delete document.body.dataset.fieldTab;
@@ -991,6 +1039,51 @@ $('blocked-banner-dismiss')?.addEventListener('click',()=>{
   setBlockedExpanded(false);
   $('blocked-banner').hidden=true;
 });
+$('storage-banner-toggle')?.addEventListener('click',()=>{
+  const bar=$('storage-banner'),btn=$('storage-banner-toggle');
+  if(!bar||!btn)return;
+  const open=!bar.classList.contains('is-expanded');
+  bar.classList.toggle('is-expanded',open);
+  btn.setAttribute('aria-expanded',String(open));
+});
+$('storage-banner-dismiss')?.addEventListener('click',()=>{
+  storageNoticeDismissed=true;
+  const bar=$('storage-banner');if(bar){bar.classList.remove('is-expanded');bar.hidden=true}
+  try{localStorage.removeItem('lc_last_permit_seen')}catch(_){}
+});
+const LAST_PERMIT_KEY='lc_last_permit_seen';
+function checkStorageStatus(storage,permit){
+  const bar=$('storage-banner'),sum=$('storage-banner-summary'),chip=$('storage-banner-chip'),det=$('storage-banner-detail-text');
+  if(!bar||!sum||!chip||!det||!storage)return;
+  const initAt=storage.initialized_at||'';
+  let prev=null;
+  try{prev=JSON.parse(localStorage.getItem(LAST_PERMIT_KEY)||'null')}catch(_){}
+  const resetDetected=Boolean(
+    prev&&['ACTIVE','RETURNING'].includes(prev.state)&&prev.initialized_at&&
+    (!permit||prev.initialized_at!==initAt)
+  );
+  if(resetDetected){
+    storageNoticeDismissed=false;
+    bar.className='slim-bar tone-danger';
+    sum.textContent='⚠️ Demo storage reset — prior Permit #'+prev.id+' missing';
+    chip.textContent='RESET';
+    det.textContent='A restart or redeploy reset temporary demo storage. Prior Permit #'+prev.id+' ('+prev.state+') is no longer present. Confirm actual status with the operator and follow official utility procedure.';
+    bar.hidden=false;
+    return;
+  }
+  if(permit&&initAt){
+    try{localStorage.setItem(LAST_PERMIT_KEY,JSON.stringify({id:permit.id,state:permit.state,initialized_at:initAt}))}catch(_){}
+  }
+  if(storage.ephemeral&&!storageNoticeDismissed){
+    bar.className='slim-bar tone-warn';
+    sum.textContent='⚠️ Temporary cloud storage — resets on restart';
+    chip.textContent='EPHEMERAL';
+    det.textContent=storage.warning||'Free-tier cloud storage resets local demo permits and alerts on restart or redeploy.';
+    bar.hidden=false;
+  }else if(!resetDetected){
+    bar.hidden=true;
+  }
+}
 function setBlockedBar(cfg){
   const bar=$('blocked-banner'),sum=$('blocked-banner-summary'),chip=$('blocked-banner-chip'),det=$('blocked-banner-detail-text');
   if(!bar)return;
@@ -1215,6 +1308,7 @@ function feederLabel(feederId){
 function renderFieldOverview(overview){
   if(!overview||authExpired)return;
   latestOverview=overview;
+  checkStorageStatus(overview.storage,overview.latest_permit);
   renderStageBanner(overview);
   renderFeederBoard(overview.feeders||[]);
   const card=$('permit-card');card.hidden=false;

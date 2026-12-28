@@ -190,7 +190,9 @@ def test_can_i_work_yes_only_in_active(env, state, lang):
     assert after == state
     assert s.status() == before_status
     if state == "ACTIVE":
-        assert YES_PREFIX[lang] in reply
+        # Checkpoint 4 safety-before-YES wording places testing/earthing/official procedure
+        # before "then yes," so match case-insensitively while preserving NO exclusion.
+        assert YES_PREFIX[lang].lower() in reply.lower()
         assert NO_PREFIX[lang] not in reply
     else:
         assert NO_PREFIX[lang] in reply

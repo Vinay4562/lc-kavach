@@ -734,21 +734,36 @@ def status_answer(
         time_note_hi = f" ({approved_at})" if approved_at else ""
         time_note_te = f" ({approved_at})" if approved_at else ""
         if lang == "hi-IN":
-            lead = "हाँ सर, " if is_work_q else ""
+            if is_work_q:
+                return (
+                    f"पहले आधिकारिक प्रक्रिया के अनुसार टेस्टिंग और अर्थिंग पूरी करें — "
+                    f"उसके बाद हाँ सर, परमिट #{pid} स्वीकृत (ACTIVE) है — {feeder}, पोल {pole}{time_note_hi}। "
+                    f"उचित सुरक्षा सावधानियों के साथ काम आगे बढ़ाएं।"
+                )
             return (
-                f"{lead}परमिट #{pid} स्वीकृत (ACTIVE) है — {feeder}, पोल {pole}{time_note_hi}। "
-                f"आधिकारिक प्रक्रिया के अनुसार टेस्टिंग और अर्थिंग पूरी करके, उचित सुरक्षा सावधानियों के साथ काम आगे बढ़ा सकते हैं।"
+                f"आधिकारिक प्रक्रिया के अनुसार टेस्टिंग और अर्थिंग पूरी करने के बाद ही काम करें। "
+                f"परमिट #{pid} स्वीकृत (ACTIVE) है — {feeder}, पोल {pole}{time_note_hi}।"
             )
         if lang == "en-IN":
-            lead = "Yes, " if is_work_q else ""
+            if is_work_q:
+                return (
+                    f"First complete testing and earthing as per official utility procedure — "
+                    f"then yes, Permit #{pid} is approved (ACTIVE) for {feeder}, {pole_txt}{time_note_en}. "
+                    f"Proceed with proper safety precautions."
+                )
             return (
-                f"{lead}Permit #{pid} is approved (ACTIVE) for {feeder}, {pole_txt}{time_note_en}. "
-                f"Proceed only with proper safety precautions — testing and earthing as per official utility procedure."
+                f"Complete testing and earthing as per official utility procedure before starting work. "
+                f"Permit #{pid} is approved (ACTIVE) for {feeder}, {pole_txt}{time_note_en}."
             )
-        lead = "అవును సార్, " if is_work_q else ""
+        if is_work_q:
+            return (
+                f"ముందుగా అధికారిక విధానం ప్రకారం టెస్టింగ్ మరియు ఎర్తింగ్ పూర్తి చేయండి — "
+                f"తర్వాతే అవును సార్, పర్మిట్ #{pid} ఆమోదించబడింది (ACTIVE) — {feeder}, పోల్ {pole}{time_note_te}. "
+                f"సరైన భద్రతా జాగ్రత్తలతో పని ప్రారంభించండి."
+            )
         return (
-            f"{lead}పర్మిట్ #{pid} ఆమోదించబడింది (ACTIVE) — {feeder}, పోల్ {pole}{time_note_te}. "
-            f"అధికారిక విధానం ప్రకారం టెస్టింగ్ మరియు ఎర్తింగ్ పూర్తి చేసి, సరైన భద్రతా జాగ్రత్తలతో పని ప్రారంభించవచ్చు."
+            f"అధికారిక విధానం ప్రకారం టెస్టింగ్ మరియు ఎర్తింగ్ పూర్తి చేసిన తర్వాతే పని ప్రారంభించండి. "
+            f"పర్మిట్ #{pid} ఆమోదించబడింది (ACTIVE) — {feeder}, పోల్ {pole}{time_note_te}."
         )
 
     if state == "RETURNING":
