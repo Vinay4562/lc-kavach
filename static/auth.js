@@ -134,15 +134,15 @@ body.auth-screen .shield,body.auth-screen .mark{width:46px!important;height:46px
 .session-controls{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;}
 .session-countdown{display:inline-flex;align-items:center;justify-content:center;padding:7px 10px;border-radius:9px;background:#07172880;border:1px solid #ffffff1c;font-size:11.5px;font-weight:650;color:#d0e0f0;font-variant-numeric:tabular-nums;white-space:nowrap;min-height:36px;}
 .session-countdown.urgent{background:#5f3b07cc;border-color:#f0b94c80;color:#ffe2a1;font-weight:800;}
-.notification-trigger{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 12px;border:1px solid #ffffff30;border-radius:10px;background:#1e456a;color:#fff;font:inherit;font-size:12px;font-weight:750;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s;}
-.notification-trigger:hover{background:#265480;border-color:#ffffff52;}
-.notification-trigger svg{width:15px;height:15px;flex:0 0 auto;}
-.notification-trigger .notification-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#f0b94c;color:#0B2038;font-size:11px;font-weight:850;line-height:1;}
+.notification-trigger{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 12px;border:1px solid #ffffff38;border-radius:12px;background:rgba(255,255,255,.14);backdrop-filter:blur(12px);color:#fff;font:inherit;font-size:12px;font-weight:750;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,transform .15s;position:relative;}
+.notification-trigger:hover{background:rgba(255,255,255,.22);border-color:#ffffff5c;}
+.notification-trigger svg,.role-switch-link svg,.logout-link svg{width:17px;height:17px;flex:0 0 auto;}
+.notification-trigger .notification-count{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#ff8a00;color:#0b1a2e;font-size:10.5px;font-weight:850;line-height:1;box-shadow:0 2px 6px rgba(251,100,27,.45);}
 .notification-trigger .notification-count[hidden]{display:none;}
-.logout-link{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 13px;border:1px solid #ffffff35;border-radius:10px;background:#ffffff12;color:#fff;font:inherit;font-size:12px;font-weight:750;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s;}
-.logout-link:hover{background:#ffffff24;border-color:#ffffff5c;}
-.role-switch-link{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:40px;padding:8px 13px;border:1px solid #8cb7f566;border-radius:10px;background:#276BD738;color:#fff;font:inherit;font-size:12px;font-weight:750;text-decoration:none;white-space:nowrap;transition:background .15s,border-color .15s;}
-.role-switch-link:hover{background:#276BD766;border-color:#b8d4fb99;}
+.logout-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 13px;border:1px solid #ffffff35;border-radius:12px;background:rgba(255,255,255,.12);backdrop-filter:blur(12px);color:#fff;font:inherit;font-size:12px;font-weight:750;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s;}
+.logout-link:hover{background:rgba(255,86,102,.28);border-color:#ff9aa588;}
+.role-switch-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 13px;border:1px solid rgba(140,183,245,.5);border-radius:12px;background:rgba(40,116,240,.34);backdrop-filter:blur(12px);color:#fff;font:inherit;font-size:12px;font-weight:750;text-decoration:none;white-space:nowrap;transition:background .15s,border-color .15s;}
+.role-switch-link:hover{background:rgba(40,116,240,.52);border-color:#b8d4fb99;}
 .role-switch-short{display:none;}
 .role-switch-link:focus-visible,.notification-trigger:focus-visible,.logout-link:focus-visible,.notification-close:focus-visible,.notification-read:focus-visible{outline:3px solid #f0b94c;outline-offset:2px;}
 
@@ -170,27 +170,29 @@ body.auth-screen .shield,body.auth-screen .mark{width:46px!important;height:46px
   body.auth-screen .shell{padding:22px 16px 32px!important;gap:20px!important;}
   body.auth-screen>.nav,body.auth-screen>header>.nav{padding:22px 16px 32px!important;gap:20px!important;}
   body.auth-screen .login-panel{padding:24px 20px!important;border-radius:18px!important;}
-  .session-badge{flex-direction:column;align-items:stretch;gap:6px;padding:6px 8px;border-radius:11px;background:#ffffff0d;border:1px solid #ffffff1a;}
-  .session-identity{justify-content:flex-start;width:100%;gap:6px;min-height:22px;}
-  .session-user{max-width:none;flex:1 1 auto;font-size:12.5px;}
-  .session-role-chip{font-size:9.5px;padding:2px 6px;}
-  .session-countdown-inline{margin-left:auto;min-height:22px;padding:2px 7px;border-radius:7px;font-size:10.5px;}
-  .session-controls{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;width:100%;align-items:stretch;}
-  .notification-trigger,.logout-link,.role-switch-link{min-height:44px;padding:0 10px;font-size:12px;width:100%;}
-  .notification-trigger svg{width:14px;height:14px;}
-  .notification-trigger .notification-count{min-width:18px;height:18px;padding:0 5px;font-size:10.5px;}
-  .notification-panel{top:auto;bottom:0;left:0;right:0;width:100%;max-height:78dvh;border-radius:20px 20px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom,0px);}
+  .session-badge{flex-direction:column;align-items:stretch;gap:4px;padding:0;border:0;background:transparent;}
+  .session-identity{justify-content:flex-start;width:100%;gap:6px;min-height:24px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(10px);}
+  .session-user{max-width:none;flex:1 1 auto;font-size:12px;font-weight:750;}
+  .session-role-chip{font-size:9px;padding:2px 6px;}
+  .session-countdown-inline{margin-left:auto;min-height:20px;padding:1px 6px;border-radius:999px;font-size:10px;border:0;background:rgba(5,18,36,.42);}
+  .session-controls{display:flex;align-items:center;justify-content:flex-end;gap:6px;width:auto;}
+  body.operator-workspace .nav{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:6px;padding:8px 12px;}
+  body.operator-workspace .nav>.brand{grid-column:1;grid-row:1;}
+  body.operator-workspace .nav>#who{grid-column:1/-1;grid-row:2;display:contents;}
+  body.operator-workspace .session-badge{display:contents;}
+  body.operator-workspace .session-controls{grid-column:2;grid-row:1;}
+  body.operator-workspace .session-identity{grid-column:1/-1;grid-row:2;}
+  .notification-trigger,.logout-link,.role-switch-link{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border-radius:14px;}
+  .notification-trigger .btn-label,.role-switch-link .btn-label,.logout-link .btn-label{display:none!important;}
+  .notification-trigger svg,.role-switch-link svg,.logout-link svg{width:19px;height:19px;}
+  .notification-trigger .notification-count{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 4px;font-size:10px;border:2px solid #0e2a4b;}
+  .notification-panel{top:auto;bottom:0;left:0;right:0;width:100%;max-height:78dvh;border-radius:22px 22px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom,0px);}
   .notification-close,.notification-read{min-height:44px;}
 }
 @media(max-width:359px){
   body.auth-screen .login-panel{padding:20px 16px!important;}
-  .session-badge{gap:5px;padding:6px 7px;}
-  .session-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px;}
-  .notification-trigger{order:1;}
-  .logout-link{order:2;}
-  .role-switch-link{order:3;grid-column:1/-1;min-height:44px;padding:0 10px;font-size:12.5px;}
-  .notification-trigger,.logout-link{min-height:44px;padding:0 9px;font-size:12px;}
-  .session-countdown-inline{font-size:10px;padding:2px 6px;}
+  .notification-trigger,.logout-link,.role-switch-link{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;}
+  .session-countdown-inline{font-size:9.5px;padding:1px 5px;}
 }
 @media(max-height:620px){
   body.auth-screen .shell,body.auth-screen>header>.nav{justify-content:flex-start!important;padding-top:16px!important;padding-bottom:24px!important;gap:14px!important;}
@@ -284,7 +286,9 @@ function startNotifications(container){
   const badge=document.createElement('button');
   badge.type='button';badge.id='notification-trigger';badge.className='notification-trigger';
   badge.setAttribute('aria-controls','notification-panel');badge.setAttribute('aria-expanded','false');
-  badge.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span>Alerts</span><span id="notification-count" class="notification-count" hidden>0</span>';
+  badge.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span class="btn-label">Alerts</span><span id="notification-count" class="notification-count" hidden>0</span>';
+  badge.setAttribute('aria-label','Alerts and notifications');
+  badge.title='Alerts';
   badge.onclick=()=>{
     const panel=el('notification-panel');
     if(!panel)return;
@@ -417,11 +421,14 @@ function enter(roles,ready){
   const controls=document.createElement('div');controls.className='session-controls';
   const roleSwitch=document.createElement('a');roleSwitch.className='role-switch-link';
   roleSwitch.href=isOp?'/':'/operator';
-  roleSwitch.textContent=isOp?'Switch role: Field':'Switch role: Operator';
+  roleSwitch.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg><span class="btn-label">'+(isOp?'Switch role: Field':'Switch role: Operator')+'</span>';
   roleSwitch.setAttribute('aria-label',isOp?'Switch role to Field sign-in':'Switch role to Operator sign-in');
   roleSwitch.title='Demo role switching — sign-in still required.';
   const clock=document.createElement('span');clock.id='session-countdown';clock.className='session-countdown';clock.setAttribute('aria-live','polite');
-  const out=document.createElement('button');out.type='button';out.className='logout-link';out.textContent='Log out';
+  const out=document.createElement('button');out.type='button';out.className='logout-link';
+  out.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span class="btn-label">Log out</span>';
+  out.setAttribute('aria-label','Log out');
+  out.title='Log out';
   out.onclick=async()=>{
     try{
       const headers={};

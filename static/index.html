@@ -33,9 +33,9 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;min-height:100%;overflow-x:hidden}
-body{min-height:100dvh;background:var(--bg);color:var(--ink)}
+body{min-height:100dvh;background:radial-gradient(ellipse at 10% -4%,rgba(40,116,240,.2) 0,transparent 46%),radial-gradient(ellipse at 92% 6%,rgba(251,100,27,.13) 0,transparent 42%),radial-gradient(ellipse at 65% 96%,rgba(14,158,110,.13) 0,transparent 44%),linear-gradient(155deg,#eef4ff 0%,#f6f3ff 48%,#edf9f5 100%);color:var(--ink)}
 .shell{min-height:100dvh;display:flex;flex-direction:column}
-.topbar{background:linear-gradient(112deg,var(--navy) 0%,var(--navy-2) 60%,var(--navy-3) 100%);border-bottom:1px solid #ffffff1a;box-shadow:0 10px 28px rgba(11,32,56,.14)}
+.topbar{background:linear-gradient(112deg,rgba(11,32,56,.94) 0%,rgba(20,62,110,.92) 56%,rgba(31,102,229,.88) 100%);backdrop-filter:blur(18px) saturate(160%);border-bottom:1px solid rgba(255,255,255,.18);box-shadow:0 10px 28px rgba(11,32,56,.18)}
 .topbar-inner{max-width:1320px;width:100%;margin:0 auto;padding:13px 28px;display:flex;align-items:center;justify-content:space-between;gap:18px}
 .identity{display:flex;align-items:center;gap:12px;min-width:0}
 .shield{width:42px;height:42px;flex:0 0 auto;border-radius:13px;background:linear-gradient(145deg,#4b91ff,#1b58c4);display:grid;place-items:center;color:#fff;font-size:0;box-shadow:0 8px 20px rgba(2,13,29,.35)}
@@ -91,6 +91,9 @@ body{min-height:100dvh;background:var(--bg);color:var(--ink)}
 .slim-bar.is-expanded .slim-bar-collapse{grid-template-rows:1fr}
 .slim-bar-detail{overflow:hidden;min-height:0}
 .slim-bar-detail-inner{padding:8px 12px 10px;border-top:1px solid rgba(11,32,56,.11);display:grid;gap:4px;font-size:12px;line-height:1.42;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.slim-bar.is-expanded .slim-bar-summary{white-space:normal;overflow:visible;text-overflow:clip}
+.notice-short{display:none}
+.notice-full{display:inline}
 .stage-banner-main{font-weight:800}
 .stage-banner-meta{font-weight:600;opacity:.92}
 .stage-banner-boundary{font-weight:650;padding-top:4px;border-top:1px solid rgba(11,32,56,.1)}
@@ -160,7 +163,7 @@ body.auth-screen .slim-bar{display:none!important}
 #app{min-width:0;text-align:center}
 #app[hidden]{display:none!important}
 .voice-card{position:relative;overflow:hidden;background:linear-gradient(160deg,#fff 0%,#f9fbff 100%);border:1px solid #d7e2ee;border-radius:17px;padding:20px 22px 18px;box-shadow:0 10px 28px rgba(11,32,56,.07);display:grid;gap:11px;justify-items:center}
-.voice-card:before{content:"";position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,var(--blue),#4d9cf6,#65b9e7)}
+.voice-card:before{content:"";position:absolute;top:-1px;left:-1px;right:-1px;height:4px;background:linear-gradient(90deg,var(--blue),#4d9cf6,#65b9e7)}
 .voice-card[data-state="recording"]:before{background:linear-gradient(90deg,#c93645,#ef5d68,#c93645)}
 .voice-card[data-state="playing"]:before{background:linear-gradient(90deg,#15734E,#28a974,#15734E)}
 .crew-mark{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#e8f1ff;color:#1b539f;font-size:10.5px;letter-spacing:.85px;font-weight:850}
@@ -283,9 +286,13 @@ body.auth-screen .slim-bar{display:none!important}
   .slim-bar-row{min-height:44px;padding:2px 4px 2px 9px}
   .slim-bar-toggle{min-height:40px;gap:6px}
   .slim-bar-summary{font-size:12.5px}
+  .notice-short{display:inline}
+  .notice-full{display:none}
+  .slim-bar.is-expanded .notice-short{display:none}
+  .slim-bar.is-expanded .notice-full{display:inline}
   .slim-bar-chip{font-size:9.5px;padding:2px 6px}
   .slim-bar-dismiss{min-width:44px;min-height:44px}
-  .voice-card{padding:10px 12px 10px;border-radius:15px;gap:6px}
+  .voice-card{padding:10px 12px 10px;border-radius:20px;gap:6px;background:rgba(255,255,255,.82);backdrop-filter:blur(18px) saturate(165%);border-color:rgba(255,255,255,.92);box-shadow:0 12px 30px rgba(15,40,80,.09),inset 0 1px 0 rgba(255,255,255,.95)}
   .voice-card h2{font-size:16px;line-height:1.18}
   .voice-card .hint{font-size:11.5px;line-height:1.22}
   .crew-mark{font-size:9.5px;padding:2px 8px}
@@ -300,12 +307,12 @@ body.auth-screen .slim-bar{display:none!important}
   .result{padding:9px 10px;gap:6px}
   .result-placeholder{font-size:12px;padding:1px 4px}
   #s,#h,#r{font-size:12.5px;line-height:1.38;padding:7px 9px}
-  .status-card,.feeder-board{padding:14px 13px;border-radius:14px;gap:10px}
+  .status-card,.feeder-board{padding:14px 13px;border-radius:20px;gap:10px;background:rgba(255,255,255,.8);backdrop-filter:blur(18px) saturate(165%);border-color:rgba(255,255,255,.9);box-shadow:0 12px 30px rgba(15,40,80,.08),inset 0 1px 0 rgba(255,255,255,.92)}
   .status-title,.feeder-board-title{font-size:16px}
   .permit-headline{font-size:14px}
   .permit-field-value,.feeder-row-name,.crew-chip{font-size:13px}
   .feeder-row-meta,.status-note,.field-safety{font-size:12.5px}
-  .status-refresh{min-height:44px;width:100%;justify-content:center}
+  .status-refresh{min-height:40px;width:auto;padding:7px 12px;border-radius:12px;justify-content:center}
   .permit-grid{grid-template-columns:1fr;gap:7px}
   .feeder-list{grid-template-columns:minmax(0,1fr);gap:8px}
 
@@ -333,12 +340,12 @@ body.auth-screen .slim-bar{display:none!important}
   body.lineman-workspace[data-field-tab="feeders"] .feeder-section{display:block}
 
   /* Match operator mobile bottom navigation & More sheet design system */
-  .mobile-bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:850;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));background:rgba(255,255,255,.97);backdrop-filter:blur(10px);border-top:1px solid #cfdbe9;box-shadow:0 -8px 26px rgba(11,32,56,.1)}
+  .mobile-bottom-nav{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:850;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:5px 4px;border-radius:22px;background:rgba(255,255,255,.84);backdrop-filter:blur(22px) saturate(185%);border:1px solid rgba(255,255,255,.92);box-shadow:0 12px 32px rgba(15,40,80,.16),inset 0 1px 0 rgba(255,255,255,.95)}
   .mobile-bottom-nav[hidden]{display:none!important}
-  .mobile-nav-btn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;padding:6px 2px;border:0;border-radius:11px;background:transparent;color:#425870;font:inherit;font-size:11px;font-weight:750;line-height:1.1;cursor:pointer;touch-action:manipulation;box-shadow:none}
-  .mobile-nav-btn:hover:not(:disabled){transform:none;background:#f0f5fc}
+  .mobile-nav-btn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;padding:6px 2px;border:0;border-radius:16px;background:transparent;color:#425870;font:inherit;font-size:10.5px;font-weight:750;line-height:1.1;cursor:pointer;touch-action:manipulation;box-shadow:none}
+  .mobile-nav-btn:hover:not(:disabled){transform:none;background:rgba(40,116,240,.08)}
   .mobile-nav-btn svg{width:20px;height:20px;flex:0 0 auto}
-  .mobile-nav-btn.active{color:var(--blue-dark);background:#eaf2ff}
+  .mobile-nav-btn.active{color:var(--blue-dark);background:linear-gradient(145deg,rgba(40,116,240,.16),rgba(99,160,255,.22))}
   .mobile-nav-btn.active:before{content:"";position:absolute;top:0;left:20%;right:20%;height:3px;border-radius:0 0 3px 3px;background:var(--blue)}
   .mobile-nav-btn:focus-visible{outline:3px solid var(--blue);outline-offset:-2px}
   .mobile-nav-badge{position:absolute;top:4px;right:calc(50% - 22px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#b42e3a;color:#fff;font-size:10px;font-weight:850;line-height:18px;text-align:center;font-variant-numeric:tabular-nums;border:1.5px solid #fff}
@@ -387,6 +394,20 @@ body.auth-screen .slim-bar{display:none!important}
   .voice-card{padding:9px 10px 9px}
   #b{width:112px;height:112px;border-width:5px;font-size:12px}
   .mobile-nav-btn{font-size:10px}
+}
+@media(prefers-color-scheme:dark){
+  :root{--bg:#0b1627;--surface:rgba(20,34,54,.8);--ink:#edf3fc;--muted:#9fb4cf;--line:rgba(130,162,205,.24);--shadow:0 12px 32px rgba(2,8,18,.42)}
+  body{background:radial-gradient(ellipse at 10% -4%,rgba(40,116,240,.22) 0,transparent 46%),radial-gradient(ellipse at 92% 6%,rgba(251,100,27,.14) 0,transparent 42%),linear-gradient(160deg,#091322 0%,#101f35 55%,#0b1a28 100%);color:var(--ink)}
+  .status-card,.voice-card,.feeder-board{background:rgba(20,34,54,.78)!important;border-color:rgba(148,182,226,.22)!important;color:#edf3fc}
+  .field-head h1,.status-title,.voice-card h2,.feeder-board-title,.permit-headline,.permit-field-value,.feeder-row-name{color:#f0f6ff}
+  .permit-field,.feeder-row,.result,.crew-own-row,.voice-instruction,.audio-visual{background:rgba(16,29,48,.78);border-color:rgba(148,182,226,.2)}
+  #voice-language,.status-refresh,.skip-audio-btn{background:rgba(24,42,68,.85);color:#f0f6ff;border-color:rgba(148,182,226,.28)}
+  .mobile-bottom-nav,.more-sheet{background:rgba(17,30,49,.88);border-color:rgba(148,182,226,.22);color:#eef4fc}
+  .mobile-nav-btn{color:#a8bdd9}
+  .mobile-nav-btn.active{color:#7cb2ff;background:rgba(40,116,240,.22)}
+  .more-item{background:rgba(25,43,68,.8);border-color:rgba(148,182,226,.2);color:#eef4fc}
+  .more-item-label{color:#f0f6ff}
+  .more-item-desc{color:#a8bdd9}
 }
 @media(prefers-reduced-motion:reduce){
   #b,#b.on,.mobile-nav-badge.is-urgent,.slim-bar-collapse,.slim-bar-chevron{transition:none!important;animation:none!important}
@@ -1065,7 +1086,7 @@ function checkStorageStatus(storage,permit){
   if(resetDetected){
     storageNoticeDismissed=false;
     bar.className='slim-bar tone-danger';
-    sum.textContent='⚠️ Demo storage reset — prior Permit #'+prev.id+' missing';
+    sum.innerHTML='<span class="notice-full">⚠️ Demo storage reset — prior Permit #'+esc(prev.id)+' missing</span><span class="notice-short">⚠️ Storage reset · #'+esc(prev.id)+'</span>';
     chip.textContent='RESET';
     det.textContent='A restart or redeploy reset temporary demo storage. Prior Permit #'+prev.id+' ('+prev.state+') is no longer present. Confirm actual status with the operator and follow official utility procedure.';
     bar.hidden=false;
@@ -1076,7 +1097,7 @@ function checkStorageStatus(storage,permit){
   }
   if(storage.ephemeral&&!storageNoticeDismissed){
     bar.className='slim-bar tone-warn';
-    sum.textContent='⚠️ Temporary cloud storage — resets on restart';
+    sum.innerHTML='<span class="notice-full">⚠️ Temporary cloud storage — resets on restart</span><span class="notice-short">⚠️ Temp DB (resets)</span>';
     chip.textContent='EPHEMERAL';
     det.textContent=storage.warning||'Free-tier cloud storage resets local demo permits and alerts on restart or redeploy.';
     bar.hidden=false;

@@ -7,32 +7,36 @@
 <title>LC Kavach | Operations Console</title>
 <style>
 :root{
-  color-scheme:light;
+  color-scheme:light dark;
   --navy:#0B2038;
   --navy2:#123451;
   --navy3:#19476b;
-  --blue:#276BD7;
-  --ink:#17283d;
-  --muted:#5b6e84;
-  --line:#dde6f0;
-  --paper:#F3F6FB;
+  --blue:#1F66E5;
+  --blue-bright:#2874F0;
+  --orange:#FB641B;
+  --orange-bg:#fff1e7;
+  --orange-ink:#9E3905;
+  --ink:#13243b;
+  --muted:#51657e;
+  --line:rgba(205,220,242,.72);
+  --paper:#eef4ff;
   --white:#FFFFFF;
-  --green:#15734E;
-  --green-bg:#e6f6ee;
+  --glass:rgba(255,255,255,.78);
+  --glass-border:rgba(255,255,255,.88);
+  --green:#0E7A56;
+  --green-bg:#e5f8f0;
   --red:#B42E3A;
-  --red-bg:#ffebec;
-  --amber:#8C5B0A;
-  --amber-bg:#fff3d8;
-  --shadow:0 12px 34px rgba(11,32,56,.07);
-  font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --red-bg:#ffecee;
+  --amber:#7A4B00;
+  --amber-bg:#fff4dd;
+  --shadow:0 12px 34px rgba(15,40,80,.08),inset 0 1px 0 rgba(255,255,255,.92);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,ui-sans-serif,system-ui,"Segoe UI",sans-serif;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;padding:0;overflow-x:hidden}
-body{background:radial-gradient(ellipse at 12% 0%,#e7effb 0,transparent 38%),var(--paper);color:var(--ink);min-height:100dvh;display:flex;flex-direction:column}
-
-/* Header */
-header{flex:0 0 auto;background:linear-gradient(112deg,var(--navy) 0%,var(--navy2) 58%,var(--navy3) 100%);color:#fff;border-bottom:1px solid #ffffff1a;box-shadow:0 10px 28px rgba(11,32,56,.15)}
+body{background:radial-gradient(ellipse at 10% -4%,rgba(40,116,240,.2) 0,transparent 44%),radial-gradient(ellipse at 92% 6%,rgba(251,100,27,.13) 0,transparent 40%),radial-gradient(ellipse at 65% 96%,rgba(14,158,110,.13) 0,transparent 44%),linear-gradient(155deg,#eef4ff 0%,#f6f3ff 48%,#edf9f5 100%);color:var(--ink);min-height:100dvh;display:flex;flex-direction:column}
+header{flex:0 0 auto;background:linear-gradient(112deg,rgba(11,32,56,.94) 0%,rgba(20,62,110,.92) 56%,rgba(31,102,229,.88) 100%);backdrop-filter:blur(18px) saturate(160%);color:#fff;border-bottom:1px solid rgba(255,255,255,.18);box-shadow:0 10px 28px rgba(11,32,56,.18)}
 .nav{max-width:1320px;width:100%;margin:0 auto;padding:13px 28px;display:flex;align-items:center;justify-content:space-between;gap:18px}
 .brand{display:flex;align-items:center;gap:12px;min-width:0}
 .mark{width:42px;height:42px;flex:0 0 auto;border-radius:13px;background:linear-gradient(145deg,#4f91ff,var(--blue));display:grid;place-items:center;box-shadow:0 6px 18px rgba(2,13,29,.35)}
@@ -53,21 +57,30 @@ button:hover:not(:disabled){transform:translateY(-1px)}
 button:active:not(:disabled){transform:translateY(0)}
 button:disabled{opacity:.52;cursor:not-allowed}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-.refresh{background:#fff;color:#1f3b5b;border:1px solid var(--line);box-shadow:0 2px 5px rgba(16,36,58,.05);display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
-.refresh:hover:not(:disabled){background:#f5f9ff;border-color:#c4d6ec}
-.approve{background:var(--green);color:#fff;box-shadow:0 4px 12px rgba(21,115,78,.22);display:inline-flex;align-items:center;justify-content:center;gap:7px}
-.approve:hover:not(:disabled){background:#116141}
-.reject{background:#fff;color:var(--red);border:1px solid #ecc0c5;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.refresh{background:var(--glass);backdrop-filter:blur(14px);color:#173d72;border:1px solid var(--glass-border);box-shadow:0 4px 14px rgba(16,44,88,.08),inset 0 1px 0 rgba(255,255,255,.95);display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;border-radius:14px}
+.refresh:hover:not(:disabled){background:rgba(255,255,255,.94);border-color:#b8d1f7}
+.refresh.is-spinning svg{animation:lcSpin .75s linear infinite}
+@keyframes lcSpin{to{transform:rotate(360deg)}}
+.approve{background:linear-gradient(135deg,#0f9968,#0c7550);color:#fff;border-radius:14px;box-shadow:0 6px 18px rgba(14,122,86,.28);display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.approve:hover:not(:disabled){background:linear-gradient(135deg,#0c855a,#096042)}
+.reject{background:rgba(255,244,245,.9);color:var(--red);border:1px solid #f0b8be;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;gap:7px}
 .reject:hover:not(:disabled){background:var(--red-bg);border-color:#df9ea5}
 
-/* Compact expandable status bars (matches Field slim-bar system) */
-.slim-bar{flex:0 0 auto;border-radius:12px;border:1px solid var(--line);border-left:4px solid #64809e;background:#fff;margin-bottom:10px;overflow:hidden;box-shadow:0 3px 10px rgba(11,32,56,.04)}
+/* Compact expandable frosted status bars + notice strip */
+.op-notice-strip{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:flex-start}
+.op-notice-strip>.slim-bar{flex:1 1 0;min-width:220px;max-width:100%}
+.op-notice-strip>.slim-bar.is-expanded{flex:1 0 100%;order:10}
+.op-notice-strip .slim-bar-summary{font-size:11.6px}
+.op-notice-strip .slim-bar-chip{font-size:9px;padding:2px 6px}
+.op-notice-strip>.slim-bar.is-expanded .slim-bar-summary{font-size:13px;white-space:normal;overflow:visible;text-overflow:clip}
+.slim-bar{flex:0 0 auto;border-radius:16px;border:1px solid var(--glass-border);border-left:4px solid #64809e;background:var(--glass);backdrop-filter:blur(16px) saturate(160%);margin-bottom:0;overflow:hidden;box-shadow:0 6px 18px rgba(15,40,80,.06),inset 0 1px 0 rgba(255,255,255,.9)}
+.slim-bar:not(.is-expanded) .slim-bar-collapse{display:none}
 .slim-bar[hidden]{display:none!important}
-.slim-bar.tone-idle{background:#f5f8fc;border-color:#d7e3f0;border-left-color:#64809e;color:#1f3854}
-.slim-bar.tone-warn{background:var(--amber-bg);border-color:#f0dfb5;border-left-color:#c98f22;color:#5a3e0d}
-.slim-bar.tone-good{background:var(--green-bg);border-color:#9ed7be;border-left-color:var(--green);color:#0f4f35}
-.slim-bar.tone-danger{background:var(--red-bg);border-color:#f3c4c9;border-left-color:var(--red);color:#7b1d26}
-.slim-bar.tone-info{background:#edf4ff;border-color:#bdd5f8;border-left-color:var(--blue);color:#143d7a}
+.slim-bar.tone-idle{background:rgba(245,249,255,.8);border-color:#d2e2f7;border-left-color:#5a7da8;color:#1b3859}
+.slim-bar.tone-warn{background:rgba(255,244,220,.84);border-color:rgba(240,210,145,.85);border-left-color:#fb641b;color:#5a3704}
+.slim-bar.tone-good{background:rgba(229,248,240,.84);border-color:rgba(152,218,189,.85);border-left-color:var(--green);color:#0a4c35}
+.slim-bar.tone-danger{background:rgba(255,236,238,.88);border-color:rgba(240,185,192,.88);border-left-color:var(--red);color:#7b1d26}
+.slim-bar.tone-info{background:rgba(235,243,255,.86);border-color:rgba(176,207,250,.88);border-left-color:var(--blue);color:#123b7a}
 .slim-bar-row{display:flex;align-items:center;gap:6px;min-height:44px;padding:3px 8px 3px 12px}
 .slim-bar-toggle{flex:1 1 auto;min-width:0;min-height:38px;padding:4px;border:0;background:transparent;color:inherit;font:inherit;display:flex;align-items:center;gap:8px;text-align:left;cursor:pointer;touch-action:manipulation;box-shadow:none}
 .slim-bar-toggle:hover:not(:disabled){transform:none}
@@ -115,19 +128,22 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .section-panel.active::-webkit-scrollbar-thumb,.section-nav::-webkit-scrollbar-thumb,.table-wrap::-webkit-scrollbar-thumb{background:#a9b9cc;border:2px solid #edf2f7;border-radius:99px}
 .section-panel.active::-webkit-scrollbar-thumb:hover,.section-nav::-webkit-scrollbar-thumb:hover,.table-wrap::-webkit-scrollbar-thumb:hover{background:#7f96b1}
 
-/* Cards */
-.card{background:var(--white);border:1px solid var(--line);border-radius:17px;padding:22px;box-shadow:var(--shadow);min-width:0;margin-bottom:14px}
+/* Glass Cards */
+.card{background:var(--glass);backdrop-filter:blur(18px) saturate(165%);border:1px solid var(--glass-border);border-radius:20px;padding:20px;box-shadow:var(--shadow);min-width:0;margin-bottom:14px}
 .card:last-child{margin-bottom:0}
-.card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
-.card-title{font-size:15px;font-weight:800;color:#142d4a;margin:0;letter-spacing:-.15px}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.card-title{font-size:15px;font-weight:800;color:#122b4d;margin:0;letter-spacing:-.15px}
 .card-kicker{font-size:12px;color:var(--muted);line-height:1.4}
 
 /* Overview metrics & layout */
-.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:16px}
-.metric{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:0 3px 10px rgba(11,32,56,.04);min-width:0}
-.metric-label{font-size:11px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.75px}
-.metric-value{font-size:23px;font-weight:850;letter-spacing:-.4px;margin-top:8px;color:#112944;overflow-wrap:anywhere}
-.metric-note{font-size:12px;color:#62758a;margin-top:4px;line-height:1.35}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.metric{background:var(--glass);backdrop-filter:blur(18px) saturate(165%);border:1px solid var(--glass-border);border-radius:20px;padding:15px 17px;box-shadow:var(--shadow);min-width:0;position:relative;overflow:hidden}
+.metric:nth-child(1){border-top:3px solid #2874F0}
+.metric:nth-child(2){border-top:3px solid #FB641B}
+.metric:nth-child(3){border-top:3px solid #0E7A56}
+.metric-label{font-size:10.5px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.7px}
+.metric-value{font-size:22px;font-weight:850;letter-spacing:-.45px;margin-top:6px;color:#0e2545;overflow-wrap:anywhere}
+.metric-note{font-size:11.5px;color:var(--muted);margin-top:3px;line-height:1.3}
 .layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(290px,.9fr);gap:16px;margin-bottom:16px}
 .layout>.card{margin-bottom:0}
 
@@ -315,26 +331,70 @@ footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;lin
 .more-sheet{display:none}
 
 @media(max-width:768px){
-  .nav{padding:9px 12px;gap:7px}
-  .mark{width:34px;height:34px;border-radius:10px}
-  .brand-name{font-size:16px}
+  .nav{padding:8px 12px;gap:6px}
+  .mark{width:34px;height:34px;border-radius:11px;box-shadow:0 4px 12px rgba(40,116,240,.35)}
+  .brand-name{font-size:16.5px}
   .brand-sub{display:none}
-  main{padding:10px 12px calc(86px + env(safe-area-inset-bottom,0px))}
-  .page-head{gap:8px;margin-bottom:9px}
-  .eyebrow{font-size:10px;margin-bottom:2px}
-  h1{font-size:20px;line-height:1.18}
-  .subtitle{font-size:12.5px;margin-top:2px;line-height:1.3}
+  main{padding:9px 11px calc(82px + env(safe-area-inset-bottom,0px))}
+  .page-head{flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+  .page-head>div{min-width:0}
+  .eyebrow{font-size:9.5px;margin-bottom:1px;letter-spacing:.95px}
+  h1{font-size:19.5px;line-height:1.14;letter-spacing:-.45px}
+  .subtitle{display:none}
+  .page-head .refresh{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border-radius:14px;flex:0 0 auto}
+  .page-head .refresh .btn-label{display:none}
+  .page-head .refresh svg{width:18px;height:18px}
+
+  /* Compact single-row notice chip strip — expands full-width on tap! */
+  .op-notice-strip{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:flex-start}
+  .op-notice-strip>.slim-bar{flex:1 1 0;min-width:0;max-width:100%;border-radius:999px;border-left-width:3px;box-shadow:0 3px 10px rgba(15,40,80,.06)}
+  .op-notice-strip>.slim-bar.is-expanded{flex:1 0 100%;order:10;border-radius:16px}
+  .op-notice-strip .slim-bar-row{min-height:36px;padding:0 7px 0 8px;gap:2px}
+  .op-notice-strip .slim-bar-toggle{min-height:36px;padding:2px 1px;gap:3px}
+  .op-notice-strip .slim-bar-summary{font-size:10.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.1px}
+  .op-notice-strip>.slim-bar.is-expanded .slim-bar-summary{font-size:12px;white-space:normal;overflow:visible;text-overflow:clip}
+  .op-notice-strip .slim-bar-chip{display:none}
+  .op-notice-strip>.slim-bar.is-expanded .slim-bar-chip{display:inline-flex}
+  .op-notice-strip .slim-bar-chevron{width:12px;height:12px}
+  .op-notice-short{display:inline!important}
+  .op-notice-full{display:none!important}
+  .slim-bar.is-expanded .op-notice-short{display:none!important}
+  .slim-bar.is-expanded .op-notice-full{display:inline!important}
+  .metric-label-short{display:inline!important}
+  .metric-label-full{display:none!important}
+
+  /* Compact 3-up colorful KPI row + tight card spacing so Permit + Crew sit above fold on 375x812 */
+  .metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:9px}
+  .metric{padding:9px 9px;border-radius:16px}
+  .metric-label{font-size:9px;letter-spacing:.45px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .metric-value{font-size:14px;margin-top:3px;letter-spacing:-.25px;line-height:1.15}
+  .metric-note{display:none}
+  .layout{gap:9px;margin-bottom:9px}
+  .card{padding:13px 13px;border-radius:20px;margin-bottom:9px}
+  .card-head{margin-bottom:8px;gap:6px}
+  .card-title{font-size:14px}
+  .state{font-size:16px;margin-bottom:8px}
+  .detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}
+  .detail{padding:8px 9px;border-radius:12px}
+  .detail-label{font-size:9.5px}
+  .detail-value{font-size:12.5px;margin-top:2px}
+  .actions{margin-top:10px;padding-top:10px;gap:8px;display:grid;grid-template-columns:1fr 1fr}
+  .actions button{min-height:44px;padding:8px 12px;font-size:13px;width:100%}
+  .crew-row{padding:7px 0;font-size:12.5px}
+  .avatar{width:28px;height:28px;border-radius:9px;font-size:10px}
+  .crew-foot{margin-top:5px;font-size:11px}
+
   .safety{padding:9px 11px;font-size:12px;line-height:1.38;margin-bottom:10px}
   .section-nav{display:none}
-  footer{padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+  footer{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
 
-  .mobile-bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:850;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));background:rgba(255,255,255,.97);backdrop-filter:blur(10px);border-top:1px solid #cfdbe9;box-shadow:0 -8px 26px rgba(11,32,56,.1)}
+  .mobile-bottom-nav{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:850;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:5px;border-radius:22px;background:rgba(255,255,255,.84);backdrop-filter:blur(22px) saturate(185%);border:1px solid rgba(255,255,255,.92);box-shadow:0 12px 32px rgba(15,40,80,.16),inset 0 1px 0 rgba(255,255,255,.95)}
   .mobile-bottom-nav[hidden]{display:none!important}
-  .mobile-nav-btn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;padding:6px 4px;border:0;border-radius:11px;background:transparent;color:#4a6078;font:inherit;font-size:11px;font-weight:750;line-height:1.1;cursor:pointer;touch-action:manipulation;box-shadow:none}
-  .mobile-nav-btn:hover:not(:disabled){transform:none;background:#f0f5fc}
+  .mobile-nav-btn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:50px;padding:5px 4px;border:0;border-radius:16px;background:transparent;color:#4a6078;font:inherit;font-size:10.5px;font-weight:750;line-height:1.1;cursor:pointer;touch-action:manipulation;box-shadow:none}
+  .mobile-nav-btn:hover:not(:disabled){transform:none;background:rgba(40,116,240,.08)}
   .mobile-nav-btn svg{width:20px;height:20px;flex:0 0 auto}
-  .mobile-nav-btn.active,.mobile-nav-btn.has-active{color:var(--blue);background:#eaf2ff}
-  .mobile-nav-btn.active:before,.mobile-nav-btn.has-active:before{content:"";position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--blue)}
+  .mobile-nav-btn.active,.mobile-nav-btn.has-active{color:#1558c9;background:linear-gradient(145deg,rgba(40,116,240,.16),rgba(99,160,255,.22))}
+  .mobile-nav-btn.active:before,.mobile-nav-btn.has-active:before{content:"";position:absolute;top:0;left:28%;right:28%;height:3px;border-radius:0 0 3px 3px;background:#2874F0}
   .mobile-nav-more-dot{position:absolute;top:7px;right:calc(50% - 14px);width:7px;height:7px;border-radius:50%;background:var(--blue);border:1.5px solid #fff;display:none}
   .mobile-nav-btn.has-active .mobile-nav-more-dot{display:block}
   .mobile-nav-btn:focus-visible{outline:3px solid var(--blue);outline-offset:-2px}
@@ -389,21 +449,21 @@ footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;lin
 }
 
 @media(max-width:600px){
-  .nav{padding:12px 14px;gap:9px}
-  .mark{width:38px;height:38px;border-radius:11px}
-  .brand-name{font-size:17px}
+  .nav{padding:10px 12px;gap:8px}
+  .mark{width:34px;height:34px;border-radius:11px}
+  .brand-name{font-size:16.5px}
   .brand-sub{font-size:9.5px;letter-spacing:.55px}
-  main{padding:14px 14px 24px}
-  .section-nav{margin:0 -14px 12px;padding:9px 14px}
-  .page-head{align-items:stretch;gap:10px;margin-bottom:12px}
-  .page-head .refresh{width:100%;min-height:44px}
-  h1{font-size:23px}
-  .subtitle{font-size:13px}
-  .card{padding:16px 15px;border-radius:15px}
+  main{padding:9px 11px calc(82px + env(safe-area-inset-bottom,0px))}
+  .section-nav{margin:0 -11px 10px;padding:8px 11px}
+  .page-head{flex-direction:row;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+  .page-head .refresh{width:44px;min-width:44px;height:44px;min-height:44px;padding:0}
+  h1{font-size:19.5px}
+  .subtitle{display:none}
+  .card{padding:13px 13px;border-radius:20px}
   .card-head>.refresh{min-height:44px}
-  .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .metric:last-child{grid-column:1/-1}
-  .metric-value{font-size:20px}
+  .metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .metric:last-child{grid-column:auto}
+  .metric-value{font-size:14px}
   .event{grid-template-columns:28px minmax(0,1fr)}
   .event-time{grid-column:2;text-align:left;white-space:normal}
   .actions button{flex:1 1 140px}
@@ -416,8 +476,42 @@ footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;lin
 }
 
 @media(max-width:480px){
-  .metrics,.detail-grid{grid-template-columns:1fr}
+  .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .metric:last-child{grid-column:auto}
+}
+
+@media(max-width:359px){
+  .metrics{gap:5px}
+  .metric{padding:8px 6px;border-radius:14px}
+  .metric-label{font-size:8.2px;letter-spacing:.25px}
+  .metric-value{font-size:11.5px;overflow-wrap:anywhere}
+}
+
+.op-notice-short{display:none}
+.op-notice-full{display:inline}
+.metric-label-short{display:none}
+.metric-label-full{display:inline}
+
+@media(prefers-color-scheme:dark){
+  :root{--ink:#edf3fc;--muted:#9fb4cf;--line:rgba(130,162,205,.24);--paper:#0b1627;--white:#132338;--glass:rgba(20,34,54,.78);--glass-border:rgba(148,182,226,.22);--shadow:0 12px 32px rgba(2,8,18,.42),inset 0 1px 0 rgba(255,255,255,.07)}
+  body{background:radial-gradient(ellipse at 10% -4%,rgba(40,116,240,.22) 0,transparent 46%),radial-gradient(ellipse at 92% 6%,rgba(251,100,27,.14) 0,transparent 42%),linear-gradient(160deg,#091322 0%,#101f35 55%,#0b1a28 100%);color:var(--ink)}
+  h1,.card-title,.metric-value,.state,.detail-value,.feeder-title,.feeder-count strong,.report-value,.event-name,.person,.empty-title,.more-sheet-title{color:#f0f6ff}
+  .eyebrow{color:#7cb2ff}
+  .detail,.feeder-card,.feeder-count,.report-tile,.dictate-note-card,.dictate-raw-box,.crew-empty,.audit-empty,.translation-result-box,.ai-summary-card{background:rgba(16,29,48,.76);border-color:rgba(148,182,226,.2)}
+  .refresh{color:#e6f0ff;background:rgba(24,42,68,.82);border-color:rgba(148,182,226,.28)}
+  .slim-bar.tone-warn{background:rgba(82,50,12,.76);border-color:rgba(251,150,70,.35);color:#ffe4b8}
+  .slim-bar.tone-good{background:rgba(12,68,49,.78);border-color:rgba(70,210,160,.34);color:#c8f9e6}
+  .slim-bar.tone-info{background:rgba(18,52,102,.78);border-color:rgba(110,168,255,.35);color:#d7e8ff}
+  .slim-bar.tone-danger{background:rgba(92,24,33,.8);border-color:rgba(255,120,136,.36);color:#ffd7dc}
+  .slim-bar.tone-idle{background:rgba(28,44,68,.78);border-color:rgba(148,182,226,.26);color:#d6e4f7}
+  .mobile-bottom-nav,.more-sheet{background:rgba(17,30,49,.88);border-color:rgba(148,182,226,.22);color:#eef4fc}
+  .mobile-nav-btn{color:#a8bdd9}
+  .mobile-nav-btn.active,.mobile-nav-btn.has-active{color:#7cb2ff;background:rgba(40,116,240,.22)}
+  .more-item{background:rgba(25,43,68,.8);border-color:rgba(148,182,226,.2);color:#eef4fc}
+  .filters input,.filters select,.translation-grid select,.field-input{background:rgba(14,25,42,.9);color:#f0f6ff;border-color:rgba(148,182,226,.28)}
+  .data-table th{background:rgba(24,42,68,.9);color:#b9cde6}
+  .data-table td{color:#e2ecf9;border-top-color:rgba(148,182,226,.16)}
 }
 
 @media(max-width:349px){
@@ -468,43 +562,60 @@ footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;lin
       <h1>Permit command center</h1>
       <div class="subtitle">A clear operational view of permit status, crew confirmations and recorded decisions.</div>
     </div>
-    <button class="refresh" id="refresh" type="button" onclick="load()">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M20 7v5h-5M4 17v-5h5M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <button class="refresh" id="refresh" type="button" onclick="load()" aria-label="Refresh data" title="Refresh data">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M20 7v5h-5M4 17v-5h5M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-      Refresh data
+      <span class="btn-label">Refresh data</span>
     </button>
   </div>
 
-  <section id="op-safety-bar" class="slim-bar tone-warn" aria-label="Safety boundary">
-    <div class="slim-bar-row">
-      <button id="op-safety-toggle" class="slim-bar-toggle" type="button" aria-expanded="false" aria-controls="op-safety-detail">
-        <span class="slim-bar-summary">⚠️ Prototype only · Not proof of electrical safety</span>
-        <span class="slim-bar-chip">SYNTHETIC</span>
-        <svg class="slim-bar-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-      </button>
-    </div>
-    <div class="slim-bar-collapse">
-      <div id="op-safety-detail" class="slim-bar-detail">
-        <div class="slim-bar-detail-inner"><strong>Safety boundary:</strong> LC Kavach is a hackathon prototype. It does not perform switching, isolation, testing, earthing or energization. Dashboard status is not proof of field safety. Always follow the authorized utility procedure and independent field verification.</div>
+  <div class="op-notice-strip" aria-label="Status and safety notices">
+    <section id="op-safety-bar" class="slim-bar tone-warn" aria-label="Safety boundary">
+      <div class="slim-bar-row">
+        <button id="op-safety-toggle" class="slim-bar-toggle" type="button" aria-expanded="false" aria-controls="op-safety-detail">
+          <span class="slim-bar-summary"><span class="op-notice-full">⚠️ Prototype only · Not proof of electrical safety</span><span class="op-notice-short">⚠️ Synthetic</span></span>
+          <span class="slim-bar-chip">SYNTHETIC</span>
+          <svg class="slim-bar-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
       </div>
-    </div>
-  </section>
+      <div class="slim-bar-collapse">
+        <div id="op-safety-detail" class="slim-bar-detail">
+          <div class="slim-bar-detail-inner"><strong>Safety boundary:</strong> LC Kavach is a hackathon prototype. It does not perform switching, isolation, testing, earthing or energization. Dashboard status is not proof of field safety. Always follow the authorized utility procedure and independent field verification.</div>
+        </div>
+      </div>
+    </section>
 
-  <section id="op-storage-bar" class="slim-bar tone-warn" role="status" aria-live="polite" hidden>
-    <div class="slim-bar-row">
-      <button id="op-storage-toggle" class="slim-bar-toggle" type="button" aria-expanded="false" aria-controls="op-storage-detail">
-        <span id="op-storage-summary" class="slim-bar-summary">⚠️ Temporary cloud storage</span>
-        <span id="op-storage-chip" class="slim-bar-chip">EPHEMERAL</span>
-        <svg class="slim-bar-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-      </button>
-    </div>
-    <div class="slim-bar-collapse">
-      <div id="op-storage-detail" class="slim-bar-detail">
-        <div id="op-storage-text" class="slim-bar-detail-inner"></div>
+    <section id="op-storage-bar" class="slim-bar tone-warn" role="status" aria-live="polite" hidden>
+      <div class="slim-bar-row">
+        <button id="op-storage-toggle" class="slim-bar-toggle" type="button" aria-expanded="false" aria-controls="op-storage-detail">
+          <span id="op-storage-summary" class="slim-bar-summary">⚠️ Temporary cloud storage</span>
+          <span id="op-storage-chip" class="slim-bar-chip">EPHEMERAL</span>
+          <svg class="slim-bar-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
       </div>
-    </div>
-  </section>
+      <div class="slim-bar-collapse">
+        <div id="op-storage-detail" class="slim-bar-detail">
+          <div id="op-storage-text" class="slim-bar-detail-inner"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="op-status-bar" class="slim-bar tone-idle" aria-live="polite" hidden>
+      <div class="slim-bar-row">
+        <button id="op-status-toggle" class="slim-bar-toggle" type="button" aria-expanded="false" aria-controls="op-status-detail">
+          <span id="op-status-summary" class="slim-bar-summary"></span>
+          <span id="op-status-chip" class="slim-bar-chip">IDLE</span>
+          <svg class="slim-bar-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+      </div>
+      <div class="slim-bar-collapse">
+        <div id="op-status-detail" class="slim-bar-detail">
+          <div id="op-well-done" class="slim-bar-detail-inner"></div>
+        </div>
+      </div>
+    </section>
+  </div>
 
   <div id="app" hidden>
     <nav class="section-nav" role="tablist" aria-label="Operator sections">
@@ -521,20 +632,6 @@ footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;lin
     </nav>
 
     <section id="overview-panel" role="tabpanel" class="section-panel active">
-      <section id="op-status-bar" class="slim-bar tone-idle" aria-live="polite" hidden>
-        <div class="slim-bar-row">
-          <button id="op-status-toggle" class="slim-bar-toggle" type="button" aria-expanded="false" aria-controls="op-status-detail">
-            <span id="op-status-summary" class="slim-bar-summary"></span>
-            <span id="op-status-chip" class="slim-bar-chip">IDLE</span>
-            <svg class="slim-bar-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-          </button>
-        </div>
-        <div class="slim-bar-collapse">
-          <div id="op-status-detail" class="slim-bar-detail">
-            <div id="op-well-done" class="slim-bar-detail-inner"></div>
-          </div>
-        </div>
-      </section>
       <section class="metrics" aria-label="Permit summary">
         <div class="metric">
           <div class="metric-label">Latest permit</div>
@@ -542,7 +639,7 @@ footer{margin-top:18px;text-align:center;color:var(--muted);font-size:11.5px;lin
           <div class="metric-note">Current prototype workflow state</div>
         </div>
         <div class="metric">
-          <div class="metric-label">Crew confirmations</div>
+          <div class="metric-label"><span class="metric-label-full">Crew confirmations</span><span class="metric-label-short">Crew status</span></div>
           <div class="metric-value" id="metric-crew">—</div>
           <div class="metric-note" id="metric-crew-note">No active crew assignment</div>
         </div>
@@ -988,7 +1085,7 @@ function renderEmpty(){
 async function load(){
   if(authExpired||!hasSession||dashboardBusy)return;
   dashboardBusy=true;
-  $('refresh').disabled=true;$('error').textContent='';
+  $('refresh').disabled=true;$('refresh').classList.add('is-spinning');$('error').textContent='';
   try{
     const r=await api('/dashboard');if(!r.ok)throw new Error((await r.json()).detail||'Unable to load dashboard');
     const d=await r.json(),p=d.permit,crew=d.crew||[],events=d.audit||[];
@@ -1011,25 +1108,25 @@ async function load(){
     if(statusBar&&statusSum&&statusChip&&wellDone){
       const shortF=p.feeder_name?(String(p.feeder_name).charAt(0).toUpperCase()+String(p.feeder_name).slice(1)):('F#'+p.feeder_id);
       const isExp=statusBar.classList.contains('is-expanded');
-      let tone='tone-idle',sum='ℹ️ Permit #'+p.id+' · '+st,det='Permit #'+p.id+' · '+shortF+' Pole '+p.section+' · '+dateText(p.updated_at);
+      let tone='tone-idle',sum='ℹ️ Permit #'+p.id+' · '+st,shortSum='ℹ️ #'+p.id+' '+st,det='Permit #'+p.id+' · '+shortF+' Pole '+p.section+' · '+dateText(p.updated_at);
       if(st==='RETURNED'){
-        tone='tone-good';sum='✅ Permit #'+p.id+' RETURNED · Crew '+count+'/'+crew.length;
+        tone='tone-good';sum='✅ Permit #'+p.id+' RETURNED · Crew '+count+'/'+crew.length;shortSum='✅ #'+p.id+' Returned';
         det='Well done! All '+crew.length+' crew confirmed clear for Permit #'+p.id+'. Workflow return recorded — official restoration procedure still applies independently.';
       }else if(st==='ACTIVE'){
-        tone='tone-good';sum='🟢 Permit #'+p.id+' ACTIVE · '+shortF+' Pole '+p.section;
+        tone='tone-good';sum='🟢 Permit #'+p.id+' ACTIVE · '+shortF+' Pole '+p.section;shortSum='🟢 #'+p.id+' Active';
         det='Permit #'+p.id+' is ACTIVE on '+shortF+' Pole '+p.section+' · Crew confirmations: '+count+'/'+crew.length+' · Updated '+dateText(p.updated_at);
       }else if(st==='RETURNING'){
-        tone='tone-info';sum='⏳ RETURNING · Crew '+count+'/'+crew.length+' pending';
+        tone='tone-info';sum='⏳ RETURNING · Crew '+count+'/'+crew.length+' pending';shortSum='⏳ #'+p.id+' '+count+'/'+crew.length;
         det='Return requested for Permit #'+p.id+' ('+shortF+' Pole '+p.section+'). Waiting for all '+crew.length+' assigned crew to confirm individually.';
       }else if(st==='APPROVAL'){
-        tone='tone-warn';sum='⏳ Permit #'+p.id+' · Review request';
+        tone='tone-warn';sum='⏳ Permit #'+p.id+' · Review request';shortSum='⏳ #'+p.id+' Review';
         det='Read-back confirmed for Permit #'+p.id+' ('+shortF+' Pole '+p.section+'). Explicit operator approval or rejection required.';
       }else if(st==='REJECTED'||st==='MISMATCH'||st==='CANCELLED'){
-        tone='tone-danger';sum='⛔ Permit #'+p.id+' '+st;
+        tone='tone-danger';sum='⛔ Permit #'+p.id+' '+st;shortSum='⛔ #'+p.id+' '+st;
         det='Permit #'+p.id+' ('+shortF+' Pole '+p.section+') ended in '+st+' · No active clearance.';
       }
       statusBar.className='slim-bar '+tone+(isExp?' is-expanded':'');
-      statusSum.textContent=sum;statusChip.textContent=st;wellDone.textContent=det;
+      statusSum.innerHTML='<span class="op-notice-full">'+esc(sum)+'</span><span class="op-notice-short">'+esc(shortSum)+'</span>';statusChip.textContent=st;wellDone.textContent=det;
       statusBar.hidden=false;
     }
     $('metric-state').textContent=st;$('metric-crew').textContent=`${count}/${crew.length}`;$('metric-crew-note').textContent='Individual confirmations recorded';$('metric-audit').textContent=String(events.length);
@@ -1042,7 +1139,7 @@ async function load(){
   }catch(e){
     if(authExpired)return;
     $('metric-state').textContent='Unavailable';$('permit-content').innerHTML='<div class="permit-empty"><div><div class="empty-title">Dashboard data unavailable</div><div class="empty-copy">The protected service could not be reached. Please retry.</div></div></div>';$('actions').hidden=true;$('error').textContent=e.message||'Unable to load dashboard.';
-  }finally{dashboardBusy=false;$('refresh').disabled=false}
+  }finally{dashboardBusy=false;$('refresh').disabled=false;$('refresh').classList.remove('is-spinning')}
 }
 function toggleOpBar(barId,btnId){
   const bar=$(barId),btn=$(btnId);if(!bar||!btn)return;
@@ -1063,7 +1160,7 @@ function checkOpStorageStatus(storage,permit){
   );
   if(resetDetected){
     bar.className='slim-bar tone-danger';
-    sum.textContent='⚠️ Demo storage reset — prior Permit #'+prev.id+' missing';
+    sum.innerHTML='<span class="op-notice-full">⚠️ Demo storage reset — prior Permit #'+esc(prev.id)+' missing</span><span class="op-notice-short">⚠️ #'+esc(prev.id)+' Reset</span>';
     chip.textContent='RESET';
     txt.textContent='A restart or redeploy reset temporary demo storage. Prior Permit #'+prev.id+' ('+prev.state+') is no longer present. Confirm actual status before taking action.';
     bar.hidden=false;
@@ -1074,7 +1171,7 @@ function checkOpStorageStatus(storage,permit){
   }
   if(storage.ephemeral){
     bar.className='slim-bar tone-warn';
-    sum.textContent='⚠️ Temporary cloud storage — resets on restart';
+    sum.innerHTML='<span class="op-notice-full">⚠️ Temporary cloud storage — resets on restart</span><span class="op-notice-short">⚠️ Temp DB</span>';
     chip.textContent='EPHEMERAL';
     txt.textContent=storage.warning||'Free-tier cloud storage resets local demo permits and alerts on restart or redeploy. Mount a Render Persistent Disk and set LC_DB=/var/data/lc_kavach.db + LC_PERSISTENT_DB=on for durable storage.';
     bar.hidden=false;
