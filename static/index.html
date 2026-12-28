@@ -218,6 +218,10 @@ body.auth-screen .slim-bar{display:none!important}
 .skip-audio-btn:hover{background:#edf4ff;border-color:var(--blue)}
 .skip-audio-btn:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .skip-audio-btn[hidden]{display:none!important}
+.cancel-rec-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin-top:8px;padding:8px 14px;border-radius:10px;border:1px solid #f0b8be;background:#fff4f5;color:#9d2430;font:inherit;font-size:13px;font-weight:750;cursor:pointer;touch-action:manipulation}
+.cancel-rec-btn:hover{background:var(--red-bg);border-color:#df9ea5}
+.cancel-rec-btn:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.cancel-rec-btn[hidden]{display:none!important}
 
 #c{min-height:46px;padding:12px 18px;border-radius:11px;background:var(--green-bg);color:var(--green);font:inherit;font-size:13px;font-weight:800;border:1px solid var(--green-line);cursor:pointer}
 #c[hidden]{display:none!important}
@@ -436,6 +440,10 @@ body.auth-screen .slim-bar{display:none!important}
   #h{background:rgba(18,32,52,.9);color:#e8f1ff;border-color:rgba(148,182,226,.24)}
   #r{background:rgba(14,62,45,.82);color:#c9f7e4;border-color:rgba(70,210,160,.34)}
   .crew-empty-state,.crew-voice-jump{background:rgba(20,34,54,.84);color:#e6f0ff;border-color:rgba(148,182,226,.24)}
+  .cancel-rec-btn{background:rgba(92,24,33,.78);color:#ffd7dc;border-color:rgba(255,120,136,.38)}
+  .audio-visual{background:rgba(16,29,48,.78);border-color:rgba(148,182,226,.22)}
+  .audio-visual-head{color:#c9dcf5}
+  #waveform{background:rgba(10,20,36,.88);border-color:rgba(148,182,226,.2)}
   body.lineman-workspace[data-field-tab="crew"] #permit-cleared-wrap,
   body.lineman-workspace[data-field-tab="crew"] #permit-crew-own-wrap,
   body.lineman-workspace[data-field-tab="crew"] #crew-empty-state{background:rgba(20,34,54,.84);border-color:rgba(148,182,226,.24)}
@@ -632,6 +640,7 @@ body.auth-screen .slim-bar{display:none!important}
             <span id="audio-stage">Ready</span>
           </div>
           <canvas id="waveform" width="640" height="108" aria-label="Live audio level visualisation"></canvas>
+          <button id="cancel-rec-btn" class="cancel-rec-btn" type="button" aria-label="Cancel and discard voice recording" hidden>Cancel recording</button>
           <button id="skip-audio-btn" class="skip-audio-btn" type="button" aria-label="Skip spoken audio reply" hidden>Skip audio</button>
           <div id="audio-note" class="audio-visual-note">Visual level indicator only; it does not assess speech meaning.</div>
         </div>
@@ -725,6 +734,7 @@ body.auth-screen .slim-bar{display:none!important}
 </nav>
 
 <script src="/auth.js"></script>
+<script src="/vad.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 let rec,timer,crewPoll,statusPoll,statusBusy=false,roleNow='lineman',crewStatus=null,latestOverview=null,activeStream=null,discardRecording=false;
@@ -743,7 +753,25 @@ $('voice-language')?.addEventListener('change',()=>{
   const v=$('voice-language').value;
   if(LANG_OPTIONS.includes(v)){try{localStorage.setItem(langStorageKey(),v)}catch(_){}}
 });
-let audioContext=null,analyser=null,visualSource=null,visualFrame=0,elapsedTimer=null,voiceStartedAt=0,ttsPlaying=false,activeReplyAudio=null,resolveReplyAudio=null,storageNoticeDismissed=false;
+let audioContext=null,analyser=null,visualSource=null,visualFrame=0,elapsedTimer=null,voiceStartedAt=0,ttsPlaying=false,activeReplyAudio=null,resolveReplyAudio=null,storageNoticeDismissed=false,vadTracker=null,vadTimer=null,vadModeActive=false,stopReason='manual';
+const NO_SPEECH_PROMPTS={
+  'en-IN':'No speech heard — tap the mic and speak clearly when ready. No permit change.',
+  'hi-IN':'कोई आवाज़ नहीं सुनी गई — माइक दबाकर साफ़ बोलें। परमिट में कोई बदलाव नहीं हुआ।',
+  'te-IN':'మాట వినిపించలేదు — మైక్ నొక్కి స్పష్టంగా చెప్పండి. పర్మిట్‌లో ఎలాంటి మార్పు లేదు.',
+};
+const MAX_REC_MS=(window.LCVad&&window.LCVad.DEFAULTS&&window.LCVad.DEFAULTS.maxDurationMs)||15000;
+function stopVadLoop(){
+  if(vadTimer){clearInterval(vadTimer);vadTimer=null}
+  if(vadTracker){vadTracker.stop('cleanup');vadTracker=null}
+  vadModeActive=false;
+  const cancelBtn=$('cancel-rec-btn');if(cancelBtn)cancelBtn.hidden=true;
+}
+function resetMicButtonIdle(){
+  const btn=$('b');if(!btn)return;
+  btn.className='';
+  btn.textContent=roleNow==='crew'?'Tap to speak':'Tap to talk';
+  btn.setAttribute('aria-label','Tap to talk — start voice recording');
+}
 const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||false;
 
 function setVoiceState(state,caption=''){
@@ -766,6 +794,7 @@ function stopVisual(){
   if(analyser){try{analyser.disconnect()}catch(_){}analyser=null}
   if(audioContext){const old=audioContext;audioContext=null;old.close().catch(()=>{})}
   clearInterval(elapsedTimer);elapsedTimer=null;$('audio-visual').hidden=true;
+  const cancelBtn=$('cancel-rec-btn');if(cancelBtn&&(!rec||rec.state!=='recording'))cancelBtn.hidden=true;
 }
 function startVisual(stream,label){
   stopVisual();$('audio-visual').hidden=false;$('audio-label').textContent=label;$('audio-stage').textContent='Starting…';
@@ -777,11 +806,22 @@ function startVisual(stream,label){
     audioContext.resume().catch(()=>{});
     const data=new Uint8Array(analyser.frequencyBinCount),canvas=$('waveform'),ctx=canvas.getContext('2d');
     $('audio-stage').textContent=label==='MICROPHONE'?'Listening':'Speaking';
-    $('audio-note').textContent='Live audio level only. It does not verify words or crew clearance.';
+    $('audio-note').textContent=label==='MICROPHONE'?'Auto-stops after 1.5s silence · Max 15s · Visual level only.':'Live audio level only. It does not verify words or crew clearance.';
     const draw=()=>{if(!analyser||!ctx)return;analyser.getByteTimeDomainData(data);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.beginPath();ctx.lineWidth=3;ctx.strokeStyle=label==='MICROPHONE'?'#276BD7':'#15734E';const step=canvas.width/data.length;data.forEach((v,i)=>{const y=(v/255)*canvas.height;i?ctx.lineTo(i*step,y):ctx.moveTo(0,y)});ctx.stroke();if(!reducedMotion)visualFrame=requestAnimationFrame(draw)};draw();
   }catch(_){$('audio-stage').textContent='Visualiser unavailable';$('audio-note').textContent='Audio continues; waveform display is not supported by this browser.'}
 }
-function updateElapsed(){const seconds=Math.max(0,Math.floor((Date.now()-voiceStartedAt)/1000));$('audio-stage').textContent=(ttsPlaying?'Speaking · ':'Listening · ')+seconds+'s'}
+function updateElapsed(){
+  const seconds=Math.max(0,Math.floor((Date.now()-voiceStartedAt)/1000));
+  if(ttsPlaying){$('audio-stage').textContent='Speaking · '+seconds+'s';return}
+  if(rec&&rec.state==='recording'){
+    const maxSec=Math.round(MAX_REC_MS/1000);
+    const st=vadTracker?vadTracker.status():null;
+    const prefix=(st&&st.speakingNow)?'Speaking · ':'Listening · ';
+    $('audio-stage').textContent=prefix+seconds+'s / '+maxSec+'s';
+    return;
+  }
+  $('audio-stage').textContent='Listening · '+seconds+'s';
+}
 function startElapsed(){voiceStartedAt=Date.now();clearInterval(elapsedTimer);elapsedTimer=setInterval(updateElapsed,250);updateElapsed()}
 function stopReplyAudio(){
   // Playback-only stop: never calls an API or modifies permit state.
@@ -830,7 +870,7 @@ function stopPolling(){
   if(statusPoll){clearInterval(statusPoll);statusPoll=null}
 }
 registerSessionCleanup(()=>{
-  discardRecording=true;clearTimeout(timer);clearStageAutoCollapse();stopPolling();stopFieldMetaSync();closeFieldMoreSheet(false);stopReplyAudio();
+  discardRecording=true;stopReason='session_end';clearTimeout(timer);stopVadLoop();clearStageAutoCollapse();stopPolling();stopFieldMetaSync();closeFieldMoreSheet(false);stopReplyAudio();
   if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null}
   if(rec&&rec.state==='recording'){try{rec.stop()}catch(_){}}
   stopVisual();$('b').disabled=true;$('b').textContent='Recording discarded — sign in again';
@@ -1610,7 +1650,7 @@ async function send(chunks){
     if(!ttsPlaying){
       stopVisual();
       $('b').disabled=roleNow==='crew'&&(!crewStatus?.confirmation_required||crewStatus?.confirmed);
-      $('b').textContent=roleNow==='crew'?'Tap to speak':'Tap to talk';
+      resetMicButtonIdle();
       syncResultPlaceholder();
     }
   }
@@ -1661,29 +1701,87 @@ start(['lineman','crew'],async role=>{
   }
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&hasSession&&!authExpired)refreshAllStatus().catch(()=>{})});
+$('cancel-rec-btn')?.addEventListener('click',()=>{
+  if(!rec||rec.state!=='recording')return;
+  discardRecording=true;
+  stopReason='cancel';
+  clearTimeout(timer);
+  stopVadLoop();
+  try{rec.stop()}catch(_){}
+});
 $('b').onclick=async()=>{
   if(ttsPlaying)return;
-  if(rec&&rec.state==='recording'){rec.stop();return}
+  if(rec&&rec.state==='recording'){stopReason='manual';clearTimeout(timer);stopVadLoop();rec.stop();return}
   if(roleNow==='crew'&&(!crewStatus?.confirmation_required||crewStatus?.confirmed))return;
   try{
     if(!navigator.mediaDevices?.getUserMedia)throw new Error('This browser does not support microphone recording.');
     const stream=await navigator.mediaDevices.getUserMedia({audio:true}),chunks=[];
-    activeStream=stream;discardRecording=false;startVisual(stream,'MICROPHONE');startElapsed();
+    activeStream=stream;discardRecording=false;stopReason='manual';
+    startVisual(stream,'MICROPHONE');
     rec=new MediaRecorder(stream);
     rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
     rec.onstop=()=>{
       clearTimeout(timer);
+      const endedBy=stopReason;
+      stopVadLoop();
       if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null}
       stopVisual();$('b').className='';
-      if(discardRecording){chunks.length=0;discardRecording=false;return}
+      resetMicButtonIdle();
+      if(discardRecording||endedBy==='cancel'||endedBy==='no_speech'){
+        chunks.length=0;discardRecording=false;
+        if(endedBy==='no_speech'){
+          const prompt=NO_SPEECH_PROMPTS[voiceLanguage()]||NO_SPEECH_PROMPTS['en-IN'];
+          $('s').textContent=prompt;
+          setVoiceState('idle','No speech detected — tap to try again');
+        }else if(endedBy==='cancel'){
+          $('s').textContent='Recording cancelled — nothing sent.';
+          setVoiceState('idle','Cancelled — ready for voice input');
+        }
+        return;
+      }
       $('b').textContent=roleNow==='crew'?'Processing voice…':'Tap to talk';
       send(chunks);
     };
-    rec.start();$('b').className='on';$('b').textContent='Tap to stop';
-    $('h').textContent=$('r').textContent='';clearStaleBanners({dismissTerminalStage:true});$('s').textContent='Listening… Tap again when done (max 12s).';
-    setVoiceState('recording','Recording — tap to stop');
-    timer=setTimeout(()=>{if(rec&&rec.state==='recording')rec.stop()},12000);
+    rec.start();
+    startElapsed();
+    const cancelBtn=$('cancel-rec-btn');if(cancelBtn)cancelBtn.hidden=false;
+    $('b').className='on';
+    $('b').textContent='Listening…';
+    $('b').setAttribute('aria-label','Stop listening and send recording');
+    $('h').textContent=$('r').textContent='';
+    clearStaleBanners({dismissTerminalStage:true});
+
+    // Adaptive client-side VAD (falls back to 15s max + manual stop if AudioContext unavailable).
+    vadModeActive=Boolean(window.LCVad&&analyser&&typeof analyser.getByteTimeDomainData==='function');
+    if(vadModeActive){
+      const vadData=new Uint8Array(analyser.frequencyBinCount);
+      vadTracker=window.LCVad.createVadTracker({startedAt:Date.now()});
+      $('s').textContent='Listening… speak now.';
+      setVoiceState('recording','Auto-stops when you finish speaking');
+      vadTimer=setInterval(()=>{
+        if(!rec||rec.state!=='recording'||!analyser||!vadTracker){stopVadLoop();return}
+        analyser.getByteTimeDomainData(vadData);
+        const action=vadTracker.update(vadData,Date.now());
+        if(action==='no_speech'){
+          discardRecording=true;stopReason='no_speech';clearTimeout(timer);stopVadLoop();
+          try{rec.stop()}catch(_){}
+        }else if(action==='auto_stop'||action==='max_duration'){
+          stopReason=action;clearTimeout(timer);stopVadLoop();
+          try{rec.stop()}catch(_){}
+        }
+      },60);
+    }else{
+      $('s').textContent='Listening… speak now (tap again when done, max 15s).';
+      setVoiceState('recording','Tap again when done (max 15s)');
+    }
+    timer=setTimeout(()=>{
+      if(rec&&rec.state==='recording'){stopReason='max_duration';stopVadLoop();rec.stop()}
+    },MAX_REC_MS);
   }catch(e){
+    stopVadLoop();
+    if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null}
+    stopVisual();
+    resetMicButtonIdle();
     $('s').textContent=friendlyMicError(e);
     setVoiceState('error','Microphone unavailable — check permissions');
   }

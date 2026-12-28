@@ -76,7 +76,7 @@ def security_headers(https=False, cache_control=None):
 
 
 def _cache_policy(path):
-    if path in {"/", "/operator", "/auth.js"}:
+    if path in {"/", "/operator", "/auth.js", "/vad.js"}:
         return "no-cache"
     return "no-store"
 

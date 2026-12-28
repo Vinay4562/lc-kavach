@@ -155,6 +155,11 @@ def auth_js():
     return FileResponse("static/auth.js")
 
 
+@app.get("/vad.js")
+def vad_js():
+    return FileResponse("static/vad.js")
+
+
 def client() -> SarvamAI:
     key = os.getenv("SARVAM_API_KEY")
     if not key:
