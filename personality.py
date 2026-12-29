@@ -89,7 +89,82 @@ IDENTITY_PHRASES = (
 
 IDENTITY_SINGLE = {
     "help", "sahayam", "సహాయం", "మదద్", "madad", "मदद", "सहायता", "identity",
+    "usage", "benefit", "benefits", "guide", "tutorial",
+    "upayogam", "ఉపయోగం", "లాభం", "fayda", "faida", "फायदा", "लाभ",
 }
+
+HELP_PHRASES = (
+    # English
+    ("how", "to", "use"),
+    ("how", "do", "i", "use"),
+    ("how", "use"),
+    ("how", "does", "this", "work"),
+    ("how", "it", "works"),
+    ("how", "to", "proceed"),
+    ("how", "proceed"),
+    ("how", "should", "i", "proceed"),
+    ("how", "to", "start"),
+    ("how", "to", "request"),
+    ("how", "to", "return"),
+    ("what", "is", "the", "benefit"),
+    ("what", "is", "the", "use"),
+    ("benefit", "of"),
+    ("use", "of"),
+    ("what", "should", "i", "do"),
+    ("steps", "to"),
+    ("guide", "me"),
+    # Telugu (romanized + script)
+    ("ela", "vadali"),
+    ("ela", "use"),
+    ("ela", "proceed"),
+    ("proceed", "ela"),
+    ("ela", "cheyali"),
+    ("ela", "adagali"),
+    ("ela", "return"),
+    ("upayogam", "enti"),
+    ("labham", "enti"),
+    ("use", "enti"),
+    ("benefit", "enti"),
+    ("benefits", "enti"),
+    ("steps", "enti"),
+    ("em", "cheyali"),
+    ("emi", "cheyali"),
+    ("ఎలా", "వాడాలి"),
+    ("ఎలా", "ప్రొసీడ్"),
+    ("ఎలా", "చేయాలి"),
+    ("ఎలా", "అడగాలి"),
+    ("ఎలా", "రిటర్న్"),
+    ("ఉపయోగం", "ఏంటి"),
+    ("లాభం", "ఏంటి"),
+    ("విధానం", "ఏంటి"),
+    ("ఏం", "చేయాలి"),
+    ("ఏమి", "చేయాలి"),
+    ("సహాయం", "చేయండి"),
+    # Hindi (romanized + script)
+    ("kaise", "use"),
+    ("kaise", "istemal"),
+    ("kaise", "kare"),
+    ("kaise", "karein"),
+    ("kaise", "badhein"),
+    ("aage", "kaise"),
+    ("kya", "fayda"),
+    ("kya", "faida"),
+    ("kya", "labh"),
+    ("kya", "upayog"),
+    ("kya", "karna", "hai"),
+    ("kya", "karoon"),
+    ("kya", "karen"),
+    ("कैसे", "उपयोग"),
+    ("कैसे", "इस्तेमाल"),
+    ("कैसे", "करें"),
+    ("कैसे", "करे"),
+    ("आगे", "कैसे"),
+    ("क्या", "फायदा"),
+    ("क्या", "लाभ"),
+    ("क्या", "उपयोग"),
+    ("क्या", "करना", "है"),
+    ("कदम", "क्या"),
+)
 
 GREETING_TOKENS = {
     "hi", "hello", "hey", "namaste", "namaskar", "namaskaram", "salaam", "salam",
@@ -198,20 +273,23 @@ UNSAFE_BYPASS_PHRASES = (
 IDENTITY_FULL = {
     "te-IN": (
         "నమస్కారం సార్, నేను LC Kavach — మీ భద్రతా సహాయకుడిని. "
-        "మీ సబ్‌స్టేషన్ ఫీడర్ల కోసం మీ భాషలోనే LC అభ్యర్థన నమోదు చేయడం, ఆపరేటర్ అనుమతి తీసుకోవడం, "
-        "మరియు LC రిటర్న్ చేయడం నా పని. సిబ్బంది అందరూ లైన్ నుండి సురక్షితంగా దిగామని నిర్ధారించే వరకు "
-        "నేను LC రిటర్న్‌ను అనుమతించను."
+        "మీ భాషలోనే సురక్షితంగా LC అభ్యర్థన మరియు రిటర్న్ చేయడానికి సహాయం చేస్తాను; "
+        "సిబ్బంది అందరూ లైన్ నుండి సురక్షితంగా దిగామని నిర్ధారించే వరకు రిటర్న్ ఆపుతాను. "
+        "విధానం: ఫీడర్ మరియు పోల్ నంబర్ స్పష్టంగా చెప్పండి, రీడ్-బ్యాక్ నిర్ధారించండి, "
+        "ఆపరేటర్ అనుమతి కోసం ఆగండి, పని తర్వాత రిటర్న్ అడిగి ప్రతి సిబ్బంది వ్యక్తిగతంగా నిర్ధారించాలి."
     ),
     "hi-IN": (
         "नमस्ते सर, मैं LC Kavach हूं — आपका सुरक्षा सहायक। "
-        "आपकी ही भाषा में सबस्टेशन फीडर के लिए LC अनुरोध दर्ज करना, ऑपरेटर की अनुमति लेना, "
-        "और LC वापसी करना मेरा काम है। जब तक हर कर्मचारी लाइन से दूर होने की पुष्टि न कर दे, "
-        "मैं LC वापसी पूरी नहीं होने देता।"
+        "मैं आपकी भाषा में सुरक्षित LC अनुरोध और वापसी में मदद करता हूं और "
+        "हर कर्मचारी के लाइन से दूर होने की पुष्टि तक वापसी रोकता हूं। "
+        "कदम: फीडर और पोल नंबर साफ़ बोलें, रीड-बैक की पुष्टि करें, ऑपरेटर की अनुमति का इंतज़ार करें, "
+        "फिर वापसी शुरू कर हर कर्मचारी से अलग-अलग पुष्टि लें।"
     ),
     "en-IN": (
-        "I am LC Kavach, your safety assistant. I help you raise an LC request, "
-        "take operator approval, and raise LC return for your substation feeders — safely, "
-        "in your language. I block return until every crew member confirms they are off the line."
+        "I am LC Kavach, your safety assistant. I help you raise and return an LC safely "
+        "in your language, blocking return until every crew member confirms they are off the line. "
+        "Steps: say feeder and pole clearly, confirm the exact read-back, wait for operator approval, "
+        "then initiate return and have each crew member confirm personally."
     ),
 }
 
@@ -842,6 +920,20 @@ def _contains_phrase(token_list: list[str], phrase: tuple[str, ...]) -> bool:
     return False
 
 
+def is_help_or_identity(token_list: list[str], heard: str = "") -> bool:
+    """True when utterance asks who LC Kavach is, how to use it, steps, or benefit."""
+    if not token_list:
+        return False
+    token_set = set(token_list)
+    if token_set & IDENTITY_SINGLE:
+        return True
+    if any(_contains_phrase(token_list, p) for p in IDENTITY_PHRASES):
+        return True
+    if any(_contains_phrase(token_list, p) for p in HELP_PHRASES):
+        return True
+    return False
+
+
 def classify_non_lc(token_list: list[str], heard: str = "") -> str | None:
     """Classify a non-LC utterance into a safe personality category.
 
@@ -862,7 +954,7 @@ def classify_non_lc(token_list: list[str], heard: str = "") -> str | None:
         (token_set & ELECTRICAL_HOWTO_CUES) or "?" in (heard or "") or "？" in (heard or "")
     ):
         return "electrical_redirect"
-    if (token_set & IDENTITY_SINGLE) or any(_contains_phrase(token_list, p) for p in IDENTITY_PHRASES):
+    if is_help_or_identity(token_list, heard):
         return "identity"
     if (token_set & GRATITUDE_TOKENS) or any(_contains_phrase(token_list, p) for p in GRATITUDE_PHRASES):
         return "gratitude_farewell"

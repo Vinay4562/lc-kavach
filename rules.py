@@ -356,11 +356,30 @@ def classify_status_query(heard, state="IDLE", crew_names=None):
 
 
 def classify_personality(heard, crew_names=None):
-    """Return a non-LC personality intent ONLY when no LC signal is present."""
+    """Return a non-LC personality intent ONLY when no LC signal is present,
+    except read-only help/identity/how-to-use questions mentioning LC/app terms."""
     token_list = words(heard or "")
     if not token_list:
         return None
-    if has_lc_signal(set(token_list), heard, crew_names):
+    w = set(token_list)
+    roster = {n: (CREW[n] if n in CREW else [n.lower()]) for n in (crew_names if crew_names is not None else CREW)}
+    named = [n for n, aliases in roster.items() if any(x in w for x in aliases)]
+    feeder, section = parse(heard or "")
+    if (
+        not (w & (NEGATIONS | CANCEL))
+        and not (named and (w & CLEAR))
+        and feeder is None
+        and section is None
+        and not (w & {"kavali", "కావాలి", "chahiye", "चाहिए"})
+        and personality.is_help_or_identity(token_list, heard)
+    ):
+        # Preserve electrical how-to safety redirect (e.g. "how to isolate breaker").
+        if (w & personality.ELECTRICAL_TERMS) and (
+            (w & personality.ELECTRICAL_HOWTO_CUES) or "?" in (heard or "") or "？" in (heard or "")
+        ):
+            return "electrical_redirect"
+        return "identity"
+    if has_lc_signal(w, heard, crew_names):
         return None
     return personality.classify_non_lc(token_list, heard)
 

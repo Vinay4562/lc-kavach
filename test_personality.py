@@ -287,3 +287,51 @@ def test_empty_speech_uses_polite_sorry_reply(tmp_path, monkeypatch):
     assert body["reason_code"] == "UNCLEAR_OR_SILENCE"
     assert body["response_kind"] == "blocked_reason"
     assert "सर" in body["reply"]
+
+
+@pytest.mark.parametrize("text,lang,expected_token", [
+    ("how to use this app?", "en-IN", "Steps:"),
+    ("how do I use LC Kavach?", "en-IN", "Steps:"),
+    ("what is the benefit of this app?", "en-IN", "Steps:"),
+    ("how should I proceed?", "en-IN", "Steps:"),
+    ("what do you do?", "en-IN", "Steps:"),
+    ("how to return LC?", "en-IN", "Steps:"),
+    ("app ela vadali?", "te-IN", "విధానం:"),
+    ("proceed ela avvali?", "te-IN", "విధానం:"),
+    ("deeni upayogam enti?", "te-IN", "విధానం:"),
+    ("LC ela use cheyali?", "te-IN", "విధానం:"),
+    ("యాప్ ఎలా వాడాలి?", "te-IN", "విధానం:"),
+    ("దీని ఉపయోగం ఏంటి?", "te-IN", "విధానం:"),
+    ("LC Kavach kaise use kare?", "hi-IN", "कदम:"),
+    ("aage kaise badhein?", "hi-IN", "कदम:"),
+    ("iska kya fayda hai?", "hi-IN", "कदम:"),
+    ("यह ऐप कैसे उपयोग करें?", "hi-IN", "कदम:"),
+    ("इसका क्या फायदा है?", "hi-IN", "कदम:"),
+])
+def test_help_and_usage_phrases_answer_with_steps_in_all_languages(text, lang, expected_token):
+    assert classify_personality(text) == "identity"
+    tracker = personality.PersonalityTracker()
+    s = {}
+    reply = handle(s, text, language_code=lang, tracker=tracker, user_key="help_u")
+    assert s == {}
+    assert "LC Kavach" in reply
+    assert expected_token in reply
+    # Must never fall into blocked-question or small-talk refusal wording.
+    assert "question" not in reply.lower() or "read-back" in reply.lower()
+
+
+def test_help_intent_preserves_negation_crew_question_electrical_and_explicit_lc():
+    # Negation must never route to help/identity.
+    assert classify_personality("help vaddu") is None
+    assert classify_personality("Feeder 2 pole 5 ki LC vaddu") is None
+    # Crew-confirmation question stays blocked (not help).
+    assert classify_personality("Ramesh clear ayyada?") is None
+    # Explicit LC request with feeder + pole stays on LC workflow (not help).
+    assert classify_personality("Feeder 2 pole 5 ki LC kavali") is None
+    # Electrical how-to question still redirects to official procedure.
+    assert classify_personality("how to isolate breaker?") == "electrical_redirect"
+    # Verify explicit request still creates READBACK state cleanly.
+    s = {}
+    reply = handle(s, "Feeder 2 pole 5 ki LC kavali", language_code="te-IN", tracker=personality.PersonalityTracker(), user_key="lc_u")
+    assert s.get("state") == "READBACK"
+    assert "5" in reply

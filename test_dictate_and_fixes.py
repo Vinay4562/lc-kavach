@@ -146,6 +146,8 @@ def test_dictate_flag_off_disables_transcribe_without_calling_provider(env, monk
     ("mismatch.webm", "audio/wav", FAKE_WEBM, 415),
     ("bad.exe", "audio/wav", WAV, 415),
     ("bad.wav", "text/plain", WAV, 415),
+    ("tiny.txt", "text/plain", b"hello", 415),
+    ("tiny_bad.exe", "application/octet-stream", b"MZ\x90\x00", 415),
 ])
 def test_dictate_upload_validation(filename, mime, payload, expected_status):
     with pytest.raises(dictate_notes.DictateValidationError) as exc:

@@ -217,27 +217,8 @@ def validate_audio_upload(
             413,
             f"Audio clip exceeds the maximum allowed size of {limit / 1_000_000:.1f} MB. Nothing was changed.",
         )
-    if len(data) < 2000:
-        raise DictateValidationError(400, "Recording too short. Please speak clearly and retry.")
-
-    fmt = _sniff_format(data)
-    if fmt is None:
-        raise DictateValidationError(
-            415,
-            "Unsupported or corrupted audio format. Upload WAV, WebM, OGG, MP4/M4A, MP3, or FLAC.",
-        )
 
     clean_mime = (content_type or "").split(";", 1)[0].strip().lower()
-    if clean_mime and clean_mime != "application/octet-stream":
-        declared_fmt = MIME_TO_FORMAT.get(clean_mime)
-        if declared_fmt is not None and declared_fmt != fmt:
-            raise DictateValidationError(415, "Audio content type does not match the uploaded file data.")
-        if declared_fmt is None:
-            raise DictateValidationError(
-                415,
-                "Unsupported audio MIME type. Upload WAV, WebM, OGG, MP4/M4A, MP3, or FLAC.",
-            )
-
     if filename:
         safe_name = os.path.basename(filename).strip().lower()
         if "\x00" in safe_name:
@@ -248,8 +229,33 @@ def validate_audio_upload(
                 415,
                 "Unsupported audio file extension. Upload WAV, WebM, OGG, MP4/M4A, MP3, or FLAC.",
             )
-        if ext and EXT_TO_FORMAT.get(ext) != fmt:
-            raise DictateValidationError(415, "Audio file extension does not match the uploaded file data.")
+    else:
+        ext = ""
+
+    if clean_mime and clean_mime != "application/octet-stream":
+        if MIME_TO_FORMAT.get(clean_mime) is None:
+            raise DictateValidationError(
+                415,
+                "Unsupported audio MIME type. Upload WAV, WebM, OGG, MP4/M4A, MP3, or FLAC.",
+            )
+
+    if len(data) < 2000:
+        raise DictateValidationError(400, "Recording too short. Please speak clearly and retry.")
+
+    fmt = _sniff_format(data)
+    if fmt is None:
+        raise DictateValidationError(
+            415,
+            "Unsupported or corrupted audio format. Upload WAV, WebM, OGG, MP4/M4A, MP3, or FLAC.",
+        )
+
+    if clean_mime and clean_mime != "application/octet-stream":
+        declared_fmt = MIME_TO_FORMAT.get(clean_mime)
+        if declared_fmt is not None and declared_fmt != fmt:
+            raise DictateValidationError(415, "Audio content type does not match the uploaded file data.")
+
+    if ext and EXT_TO_FORMAT.get(ext) != fmt:
+        raise DictateValidationError(415, "Audio file extension does not match the uploaded file data.")
 
     if fmt == "wav":
         problem = wav_problem(data)

@@ -167,9 +167,18 @@ body.auth-screen .shield,body.auth-screen .mark{width:46px!important;height:46px
 .notification-error{color:#B42E3A;}
 
 @media(max-width:768px){
-  body.auth-screen .shell{padding:22px 16px 32px!important;gap:20px!important;}
-  body.auth-screen>.nav,body.auth-screen>header>.nav{padding:22px 16px 32px!important;gap:20px!important;}
-  body.auth-screen .login-panel{padding:24px 20px!important;border-radius:18px!important;}
+  body.auth-screen .shell{padding:14px 14px 20px!important;gap:12px!important;}
+  body.auth-screen>.nav,body.auth-screen>header>.nav{padding:14px 14px 20px!important;gap:12px!important;}
+  body.auth-screen .login-panel{padding:18px 18px!important;border-radius:18px!important;}
+  body.auth-screen .login-heading{gap:4px;margin-bottom:12px!important;}
+  body.auth-screen .login-heading strong{font-size:21px!important;}
+  body.auth-screen .login-form{gap:6px!important;}
+  body.auth-screen .login-form label{margin-top:3px!important;}
+  body.auth-screen .login-submit{margin-top:8px!important;}
+  body.auth-screen .role-switch-btn{margin-top:8px!important;}
+  body.auth-screen .login-demo-note{margin-top:8px!important;padding:6px 9px!important;font-size:11px!important;}
+  body.auth-screen .demo-creds-card{margin-top:8px!important;padding:8px 9px!important;gap:5px!important;}
+  body.auth-screen .demo-creds-row{padding:5px 7px!important;}
   .session-badge{flex-direction:column;align-items:stretch;gap:4px;padding:0;border:0;background:transparent;}
   .session-identity{justify-content:flex-start;width:100%;gap:6px;min-height:24px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(10px);}
   .session-user{max-width:none;flex:1 1 auto;font-size:12px;font-weight:750;}
@@ -333,6 +342,7 @@ function showLogin(roles,ready,msg=''){
         <button id="go" class="login-submit" type="submit">Sign in <span aria-hidden="true">→</span></button>
         <p id="m" class="login-message" role="alert" aria-live="polite">${safeText(msg)}</p>
       </form>
+      <a class="role-switch-btn" href="${switchHref}" aria-label="${safeText(switchAria)}">${safeText(switchText)} <span aria-hidden="true">→</span></a>
       <div id="login-demo-note" class="login-demo-note">Judges: demo PINs are in the final submission. Demo role switching — sign-in still required.</div>
       <section id="demo-creds-card" class="demo-creds-card" aria-label="Hackathon demo credentials" hidden>
         <div class="demo-creds-head">
@@ -342,7 +352,6 @@ function showLogin(roles,ready,msg=''){
         <div id="demo-creds-notice" class="demo-creds-notice"></div>
         <div id="demo-creds-list" class="demo-creds-list"></div>
       </section>
-      <a class="role-switch-btn" href="${switchHref}" aria-label="${safeText(switchAria)}">${safeText(switchText)} <span aria-hidden="true">→</span></a>
       <div class="login-foot"><span class="login-lock" aria-hidden="true">●</span><span>Protected demo session · 15-minute expiry · Synthetic data only</span></div>
     </section>`;
   const workspaceKey=isOp?'operator':'field';
