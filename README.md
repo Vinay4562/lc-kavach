@@ -5,11 +5,26 @@
 ## Hackathon demo — start here
 
 - **Live demo:** [https://lc-kavach-demo.onrender.com](https://lc-kavach-demo.onrender.com)
-- **Demo video:** [Watch the LC Kavach live demo on YouTube](https://youtu.be/kcvsRS0Ai_Q)
+- **Demo videos:** [Live end-to-end demo](https://youtu.be/kcvsRS0Ai_Q) · [Judge walkthrough / latest highlights](https://youtu.be/HRnb4dvsan8)
+- **At a glance:** Telugu / Hindi / English (+ code-mix) · **8 Sarvam products** · **787 automated tests passing** · Synthetic demo only · Adaptive VAD mic auto-stop
 
-**Cold-start note:** The live demo is hosted on Render's free instance. After a period of inactivity, the service may spin down. The first visit may take about one minute while the instance wakes up. If the page does not load immediately, wait and refresh.
+**Cold-start & storage note:** The live demo runs on Render's free tier. After inactivity, the first load may take about one minute while the instance wakes up (wait and refresh if needed). Ephemeral free-tier SQLite storage resets on restart or redeploy — synthetic data only, with honest `EPHEMERAL` / `RESET` banners shown in the UI.
 
 **Demo access:** Demo accounts use synthetic hackathon-only data. When `LC_SHOW_DEMO_PINS=on` is enabled in the demo deployment (default `off` in code; turn off after the hackathon), the sign-in pages display a compact **"Hackathon demo — synthetic data only"** card listing the current demo PINs with one-tap form-fill buttons. Actual PIN values are intentionally not published in this README.
+
+### Judge walkthrough (5 minutes)
+
+1. **Sign in:** Open [https://lc-kavach-demo.onrender.com](https://lc-kavach-demo.onrender.com). Demo PINs appear on the login card (`LC_SHOW_DEMO_PINS=on`) — tap **Use this demo account** next to **Demo Lineman** and sign in.
+2. **Negation safety block:** Tap the mic once (auto-stops after `1.5s` silence) and say `"Feeder 2 pole 5 ki LC vaddu"` — blocked as negation (`NEGATION_OR_CANCEL`), no permit created, state stays `IDLE`.
+3. **Clear LC request + read-back:** Say `"Feeder 2 pole 5 ki LC kavali"`, then confirm the exact feeder/pole read-back (`Mango (Feeder #2)`, Pole 5).
+4. **Operator approval & field safety-first reply:** Tap **Switch role** → sign in as **Demo Operator** → approve the request. Return to **Demo Lineman** to see `ACTIVE` confirmed on the field side; ask `"Can I start work now?"` and verify official procedure, testing, and earthing appear **before** *"yes"*.
+5. **Return, individual crew confirmations & audit:** Initiate LC return → sign in personally as **Ramesh**, **Suresh**, and **Mahesh** so each confirms clear (`0/3 → 1/3 → 2/3 → 3/3`) → **`RETURNED 3/3`** → switch to **Operator** to inspect the append-only audit trail.
+
+**Extra advisory tools to try (Operator console / More on mobile):**
+- **Dictate notes** (`dictate-v1`, live-verified 28 Dec 2026) — advisory-only shift-log voice notes; audio stays in memory only and never changes permit state.
+- **Document AI** (`sarvam-vision-v1`, live-verified 26 Dec 2026) — download the built-in synthetic matching/mismatched PDF samples and run **Check document** for advisory `MATCH` / `BLOCKED` verdicts without changing permit state.
+- **Languages:** Switch between **Telugu (`te-IN`)**, **Hindi (`hi-IN`)**, and **English (`en-IN`)** anytime (changes reply language only, never permit state).
+- **Mobile-first web app — works in phone browser today; installable PWA/APK packaging is roadmap, no install needed for judging.**
 
 **Sarvam products integrated (8 active products):**
 
@@ -26,7 +41,7 @@
 
 Hindi voice, English (`en-IN`) voice (synthesized voice input fed live to Render during the 28 December 2026 demo video capture: `saaras:v4` + `bulbul:v4-flash` `simran_en_customer`), and Mayura translation have all been live-verified. Document AI live verification with generated English synthetic 1-page PDFs completed on 26 December 2026: the matching sample returned `MATCH` at 92%–98% confidence, and the mismatched sample via the operator browser UI returned `BLOCKED` in about 7 seconds with permit state unchanged and audit `content=not_stored`. Scanned photos, handwriting, multi-page PDFs, and Telugu/Hindi/code-mixed documents have not yet been live-tested. Sarvam Prism live verification by the project owner (27 December 2026, `LC_PRISM_ENABLED=on` locally and on Render) passed 4 synthetic voice cases: clear Telugu (`"Feeder 2 pole 5 ki LC kavali"`) completed read-back, approval, and return; Telugu negation (`"Feeder 2 pole 5 ki LC vaddu"`) was blocked (`IDLE`, `"Negation / Cancelled — No permit created"`); ambiguous `"LC kavali"` was blocked (`IDLE`, `"Missing or Ambiguous Feeder/Pole"`); and Hindi negation (`"Feeder 2 pole 5 ke liye LC nahi chahiye"`) was blocked (`IDLE`, negation/cancelled message in Hindi). Audit records store only verdict and coarse probability bands (`content=not_stored`). Sarvam Dictate (product #8) was live-verified on Render on 28 December 2026: operator **Dictate notes** transcribed and saved `"Checked Mango feeder 2 and pole number 5, earthing and testing completed"`, audit logged `dictate_transcribed` and `dictate_note_saved` (`content=not_stored`), and permit state remained unchanged.
 
-> **Safety notice:** LC Kavach is a hackathon/research prototype using synthetic feeder, pole and crew data. It is not an electrical safety system and must not replace approved utility procedures. It does not connect to SCADA or utility infrastructure and cannot switch, isolate, test, earth, energize or certify any equipment as safe.
+> **Safety notice:** LC Kavach is a synthetic-data-only hackathon prototype. It never switches equipment, connects to SCADA or live utility infrastructure, or replaces official Line Clear procedures, testing, earthing, or field verification. AI advises or blocks only — deterministic rules decide every state change.
 
 ## Screenshots
 
@@ -526,6 +541,7 @@ Known limitations include no HTTPS in the local development setup, in-memory rat
 3. Multi-permit concurrent workflow handling beyond the single active/latest permit model.
 4. Security follow-ups documented in [Phase 11 Implementation Status](docs/PHASE_11_IMPLEMENTATION_STATUS.md): nonce-based CSP refactor, transcript retention/redaction policy, TLS proxy header verification, and monitoring the unused transitive `pillow 13.0.0` advisory.
 5. **Future roadmap only (not currently integrated):** Exploring Sarvam Voice Agents (Samvaad) for conversational multi-turn orchestration — kept strictly out of the current 8-product deterministic prototype.
+6. Mobile-first web app — works in phone browser today; installable PWA/APK packaging is roadmap, no install needed for judging.
 
 Historical Phase 4.4–9 notes are in [Phases 4.4–9 status](docs/PHASES_4_4_TO_9_STATUS.md).
 
