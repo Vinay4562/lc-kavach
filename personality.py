@@ -97,6 +97,8 @@ HELP_PHRASES = (
     # English
     ("how", "to", "use"),
     ("how", "do", "i", "use"),
+    ("how", "should", "i", "use"),
+    ("how", "can", "i", "use"),
     ("how", "use"),
     ("how", "does", "this", "work"),
     ("how", "it", "works"),
@@ -119,8 +121,15 @@ HELP_PHRASES = (
     ("ela", "proceed"),
     ("proceed", "ela"),
     ("ela", "cheyali"),
+    ("ela", "cheyyali"),
     ("ela", "adagali"),
     ("ela", "return"),
+    ("ye", "vidhanga"),
+    ("e", "vidhanga"),
+    ("use", "cheyali"),
+    ("use", "cheyyali"),
+    ("use", "చేయాలి"),
+    ("ఏ", "విధంగా"),
     ("upayogam", "enti"),
     ("labham", "enti"),
     ("use", "enti"),
@@ -147,6 +156,8 @@ HELP_PHRASES = (
     ("kaise", "karein"),
     ("kaise", "badhein"),
     ("aage", "kaise"),
+    ("kis", "tarah"),
+    ("किस", "तरह"),
     ("kya", "fayda"),
     ("kya", "faida"),
     ("kya", "labh"),
@@ -234,7 +245,7 @@ ELECTRICAL_TERMS = {
     "switch", "switching", "breaker", "isolator", "isolate", "isolating", "isolation",
     "earth", "earthing", "grounding", "energize", "energise", "charging", "charge",
     "transformer", "relay", "busbar", "substation", "voltage", "current", "ampere",
-    "trip", "tripping", "megger", "discharge", "rod", "ab", "vcb", "ocb", "ct", "pt",
+    "trip", "tripping", "megger", "discharge", "rod", "vcb", "ocb", "ct", "pt",
     "స్విచ్", "బ్రేకర్", "ఎర్తింగ్", "ట్రాన్స్ఫార్మర్", "ట్రాన్స్‌ఫార్మర్", "వోల్టేజ్", "కరెంట్", "ఐసోలేట్",
     "स्विच", "ब्रेकर", "अर्थिंग", "ट्रांसफार्मर", "ट्रांसफॉर्मर", "वोल्टेज", "करंट", "आइसोलेट", "चार्जिंग",
 }
@@ -920,6 +931,32 @@ def _contains_phrase(token_list: list[str], phrase: tuple[str, ...]) -> bool:
     return False
 
 
+HELP_HOW_WORDS = {
+    "how", "ela", "vidhanga", "vidamga", "విధంగా", "విధం", "ఎలా", "ఏవిధంగా",
+    "kaise", "tarah", "कैसे", "तरह",
+}
+HELP_USE_WORDS = {
+    "use", "using", "vadali", "vaadali", "vadadam", "వాడాలి", "వాడటం",
+    "cheyali", "cheyyali", "cheyadam", "చేయాలి", "proceed", "ప్రొసీడ్",
+    "istemal", "upayog", "उपयोग", "इस्तेमाल", "operate",
+}
+HELP_APP_WORDS = {
+    "app", "యాప్", "యాప్ని", "యాప్ను", "ऐप", "application", "kavach",
+}
+
+
+def has_electrical_term(token_list: list[str]) -> bool:
+    """True for electrical-equipment terms; requires 'ab switch' so Hindi 'ab' ('now') won't misfire."""
+    token_set = set(token_list)
+    if token_set & ELECTRICAL_TERMS:
+        return True
+    return _contains_phrase(token_list, ("ab", "switch"))
+
+
+def has_help_how_cue(token_list: list[str]) -> bool:
+    return bool(set(token_list) & HELP_HOW_WORDS)
+
+
 def is_help_or_identity(token_list: list[str], heard: str = "") -> bool:
     """True when utterance asks who LC Kavach is, how to use it, steps, or benefit."""
     if not token_list:
@@ -930,6 +967,12 @@ def is_help_or_identity(token_list: list[str], heard: str = "") -> bool:
     if any(_contains_phrase(token_list, p) for p in IDENTITY_PHRASES):
         return True
     if any(_contains_phrase(token_list, p) for p in HELP_PHRASES):
+        return True
+    if (token_set & HELP_HOW_WORDS) and (token_set & HELP_USE_WORDS):
+        return True
+    if (token_set & HELP_APP_WORDS) and (
+        token_set & (HELP_HOW_WORDS | HELP_USE_WORDS | {"steps", "విధానం", "कदम"})
+    ):
         return True
     return False
 
@@ -950,7 +993,7 @@ def classify_non_lc(token_list: list[str], heard: str = "") -> str | None:
     token_set = set(token_list)
     if (token_set & ABUSE_TOKENS) or any(_contains_phrase(token_list, p) for p in UNSAFE_BYPASS_PHRASES):
         return "abuse_refusal"
-    if (token_set & ELECTRICAL_TERMS) and (
+    if has_electrical_term(token_list) and (
         (token_set & ELECTRICAL_HOWTO_CUES) or "?" in (heard or "") or "？" in (heard or "")
     ):
         return "electrical_redirect"

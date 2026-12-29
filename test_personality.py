@@ -291,21 +291,28 @@ def test_empty_speech_uses_polite_sorry_reply(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("text,lang,expected_token", [
     ("how to use this app?", "en-IN", "Steps:"),
+    ("How should I use this app?", "en-IN", "Steps:"),
+    ("how can I use this app now?", "en-IN", "Steps:"),
     ("how do I use LC Kavach?", "en-IN", "Steps:"),
     ("what is the benefit of this app?", "en-IN", "Steps:"),
     ("how should I proceed?", "en-IN", "Steps:"),
     ("what do you do?", "en-IN", "Steps:"),
     ("how to return LC?", "en-IN", "Steps:"),
     ("app ela vadali?", "te-IN", "విధానం:"),
+    ("ee app ni nenu ippudu ye vidhanga use cheyali?", "te-IN", "విధానం:"),
     ("proceed ela avvali?", "te-IN", "విధానం:"),
     ("deeni upayogam enti?", "te-IN", "విధానం:"),
     ("LC ela use cheyali?", "te-IN", "విధానం:"),
+    ("ఈ app-ని నేను ఇప్పుడు ఏ విధంగా use చేయాలి?", "te-IN", "విధానం:"),
     ("యాప్ ఎలా వాడాలి?", "te-IN", "విధానం:"),
     ("దీని ఉపయోగం ఏంటి?", "te-IN", "విధానం:"),
     ("LC Kavach kaise use kare?", "hi-IN", "कदम:"),
+    ("ab is app ko kaise use karna chahiye?", "hi-IN", "कदम:"),
+    ("is app ko kis tarah istemal karein?", "hi-IN", "कदम:"),
     ("aage kaise badhein?", "hi-IN", "कदम:"),
     ("iska kya fayda hai?", "hi-IN", "कदम:"),
     ("यह ऐप कैसे उपयोग करें?", "hi-IN", "कदम:"),
+    ("इस ऐप को कैसे इस्तेमाल करना चाहिए?", "hi-IN", "कदम:"),
     ("इसका क्या फायदा है?", "hi-IN", "कदम:"),
 ])
 def test_help_and_usage_phrases_answer_with_steps_in_all_languages(text, lang, expected_token):
@@ -328,8 +335,9 @@ def test_help_intent_preserves_negation_crew_question_electrical_and_explicit_lc
     assert classify_personality("Ramesh clear ayyada?") is None
     # Explicit LC request with feeder + pole stays on LC workflow (not help).
     assert classify_personality("Feeder 2 pole 5 ki LC kavali") is None
-    # Electrical how-to question still redirects to official procedure.
+    # Electrical how-to question (incl. AB switch) still redirects to official procedure.
     assert classify_personality("how to isolate breaker?") == "electrical_redirect"
+    assert classify_personality("how to operate ab switch?") == "electrical_redirect"
     # Verify explicit request still creates READBACK state cleanly.
     s = {}
     reply = handle(s, "Feeder 2 pole 5 ki LC kavali", language_code="te-IN", tracker=personality.PersonalityTracker(), user_key="lc_u")
